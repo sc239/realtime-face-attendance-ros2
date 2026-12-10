@@ -1,0 +1,24 @@
+# Default parameters. Override with: ros2 launch face_attendance attendance.launch.py params_file:=/path/to/mine.yaml
+# Most of these can also be changed while running, e.g.
+#   ros2 param set /face_attendance/anti_spoofing liveness_threshold 0.7
+
+/**/face_recognition:
+  ros__parameters:
+    face_db_dir: "~/.ros/face_attendance/faces"   # a db/ folder of .pickle files from the old app works too
+    detector_confidence: 0.6
+    min_face_size: 40              # pixels; smaller faces are ignored
+    match_tolerance: 0.6           # max embedding distance to accept a match (face_recognition default)
+    process_every_n_frames: 1      # raise this if the CPU cannot keep up
+
+/**/anti_spoofing:
+  ros__parameters:
+    liveness_threshold: 0.5        # min probability of "real" to count a face as live
+    sync_slop_s: 0.05
+    publish_debug_image: true
+
+/**/attendance_manager:
+  ros__parameters:
+    db_path: "~/.ros/face_attendance/attendance.db"
+    min_consecutive_frames: 5      # recognized + live this many frames in a row before logging
+    max_gap_s: 1.0                 # a longer gap between sightings restarts the count
+    cooldown_s: 300.0              # do not log the same person again within this time
