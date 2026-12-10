@@ -2,7 +2,7 @@
 
 ![build-and-test](https://github.com/sc239/realtime-face-attendance-ros2/actions/workflows/ci.yml/badge.svg)
 
-ROS2 rebuild of my [original standalone app (v1.0)](https://github.com/sc239/realtime-face-identification-ros2/tree/v1.0).
+ROS2 rebuild of my [original standalone app (v1.0)](https://github.com/sc239/realtime-face-attendance-ros2/tree/v1.0).
 A camera stream is processed continuously: faces are detected and identified, every face is checked for
 liveness (real person vs. printed photo or phone screen), and a person is marked present only after being
 recognized **and** judged live over several consecutive frames.
