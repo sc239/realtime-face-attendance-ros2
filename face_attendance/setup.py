@@ -21,10 +21,9 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='Swarnava Chowdhury',
-    maintainer_email='swarnava.chowdhury154@gmail..com',
+    maintainer_email='swarnava.chowdhury154@gmail.com',
     description='Real-time face recognition attendance with anti-spoofing, as ROS 2 nodes.',
     license='MIT',
-    tests_require=['pytest'],
     entry_points={
         'console_scripts': [
             'face_recognition_node = face_attendance.face_recognition_node:main',

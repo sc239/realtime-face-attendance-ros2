@@ -4,7 +4,7 @@
   <name>face_attendance_interfaces</name>
   <version>1.0.0</version>
   <description>Messages and services for the face_attendance ROS 2 package.</description>
-  <maintainer email="swarnava.chowdhury154@gmail..com">Swarnava Chowdhury</maintainer>
+  <maintainer email="swarnava.chowdhury154@gmail.com">Swarnava Chowdhury</maintainer>
   <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>

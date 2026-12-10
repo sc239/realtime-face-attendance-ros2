@@ -4,7 +4,7 @@
   <name>face_attendance</name>
   <version>1.0.0</version>
   <description>Real-time face recognition attendance with anti-spoofing, as ROS 2 nodes.</description>
-  <maintainer email="swarnava.chowdhury154@gmail..com">Swarnava Chowdhury</maintainer>
+  <maintainer email="swarnava.chowdhury154@gmail.com">Swarnava Chowdhury</maintainer>
   <license>MIT</license>
 
   <exec_depend>rclpy</exec_depend>

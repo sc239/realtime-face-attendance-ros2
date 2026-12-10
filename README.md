@@ -1,6 +1,6 @@
 # Face Recognition Attendance with Anti-Spoofing (ROS2)
 
-![build-and-test](https://github.com/sc239/realtime-face-identification-ros2/actions/workflows/ci.yml/badge.svg)
+![build-and-test](https://github.com/sc239/realtime-face-attendance-ros2/actions/workflows/ci.yml/badge.svg)
 
 ROS2 rebuild of my [original standalone app (v1.0)](https://github.com/sc239/realtime-face-identification-ros2/tree/v1.0).
 A camera stream is processed continuously: faces are detected and identified, every face is checked for
@@ -9,7 +9,7 @@ recognized **and** judged live over several consecutive frames.
 
 ## Project history
 
-**v1.0** (2024, [code](https://github.com/sc239/realtime-face-identification-ros2/tree/v1.0)): a Tkinter desktop
+**v1.0** (2024, [code](https://github.com/sc239/realtime-face-attendance-ros2/tree/v1.0)): a Tkinter desktop
 app. Clicking "login" ran anti-spoofing and recognition on a single frame.
 
 **v2.0** (2026): rebuilt as a ROS2 system after working on robotics perception research. What changed and why:
@@ -22,7 +22,7 @@ app. Clicking "login" ran anti-spoofing and recognition on a single frame.
 | Recognition took the first match under the threshold, so file order mattered | Nearest enrolled face |
 | Hard-coded Windows paths, no tests, no packaging | ROS2 packages, parameters, launch file, 30 tests, CI on Humble and Jazzy, Docker |
 
-**Next** (tracked in [issues](https://github.com/sc239/realtime-face-identification-ros2/issues)): C++17 multi-face
+**Next** (tracked in [issues](https://github.com/sc239/realtime-face-attendance-ros2/issues)): C++17 multi-face
 tracker with a Kalman filter, camera calibration and 6-DoF head pose, latency benchmarks on rosbag replays.
 
 <!-- Add a demo GIF here: record /face_attendance/debug_image with rqt_image_view or a screen recorder. -->
@@ -54,7 +54,7 @@ face boxes use the standard `vision_msgs/BoundingBox2D`.
 
 ```bash
 mkdir -p ~/ros2_ws/src && cd ~/ros2_ws/src
-git clone https://github.com/sc239/realtime-face-identification-ros2.git
+git clone https://github.com/sc239/realtime-face-attendance-ros2.git
 cd ~/ros2_ws
 rosdep install --from-paths src -y --ignore-src
 pip install --break-system-packages torch --index-url https://download.pytorch.org/whl/cpu
