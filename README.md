@@ -1,8 +1,8 @@
-# Face Recognition Attendance with Anti-Spoofing (ROS 2)
+# Face Recognition Attendance with Anti-Spoofing (ROS2)
 
 ![build-and-test](https://github.com/sc239/realtime-face-identification-ros2/actions/workflows/ci.yml/badge.svg)
 
-ROS 2 rebuild of my [original standalone app (v1.0)](https://github.com/sc239/realtime-face-identification-ros2/tree/v1.0).
+ROS2 rebuild of my [original standalone app (v1.0)](https://github.com/sc239/realtime-face-identification-ros2/tree/v1.0).
 A camera stream is processed continuously: faces are detected and identified, every face is checked for
 liveness (real person vs. printed photo or phone screen), and a person is marked present only after being
 recognized **and** judged live over several consecutive frames.
@@ -12,7 +12,7 @@ recognized **and** judged live over several consecutive frames.
 **v1.0** (2024, [code](https://github.com/sc239/realtime-face-identification-ros2/tree/v1.0)): a Tkinter desktop
 app. Clicking "login" ran anti-spoofing and recognition on a single frame.
 
-**v2.0** (2026): rebuilt as a ROS 2 system after working on robotics perception research. What changed and why:
+**v2.0** (2026): rebuilt as a ROS2 system after working on robotics perception research. What changed and why:
 
 | v1 problem | v2 fix |
 |---|---|
@@ -20,14 +20,14 @@ app. Clicking "login" ran anti-spoofing and recognition on a single frame.
 | Anti-spoofing reloaded model weights from disk on every check | Models loaded once: 76.5 ms -> 17.3 ms per frame (detection + liveness, 2-core CPU) |
 | Only the most confident face was checked | Every detected face is scored, in batches |
 | Recognition took the first match under the threshold, so file order mattered | Nearest enrolled face |
-| Hard-coded Windows paths, no tests, no packaging | ROS 2 packages, parameters, launch file, 30 tests, CI on Humble and Jazzy, Docker |
+| Hard-coded Windows paths, no tests, no packaging | ROS2 packages, parameters, launch file, 30 tests, CI on Humble and Jazzy, Docker |
 
 **Next** (tracked in [issues](https://github.com/sc239/realtime-face-identification-ros2/issues)): C++17 multi-face
 tracker with a Kalman filter, camera calibration and 6-DoF head pose, latency benchmarks on rosbag replays.
 
 <!-- Add a demo GIF here: record /face_attendance/debug_image with rqt_image_view or a screen recorder. -->
 
-Tested with ROS 2 **Jazzy** (Ubuntu 24.04). CI also builds on **Humble** (Ubuntu 22.04).
+Tested with ROS2 **Jazzy** (Ubuntu 24.04). CI also builds on **Humble** (Ubuntu 22.04).
 
 ## Architecture
 
