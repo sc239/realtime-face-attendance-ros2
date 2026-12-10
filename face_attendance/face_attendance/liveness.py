@@ -1,0 +1,115 @@
+"""Silent anti-spoofing with Minivision's MiniFASNet ensemble.
+
+Adapted from Silent-Face-Anti-Spoofing by Minivision (Apache License 2.0),
+https://github.com/minivision-ai/Silent-Face-Anti-Spoofing (commit b6d5f04).
+Changes: models loaded once; scores any number of faces in one batch.
+
+Same models, crops and scoring as the standalone app's test(), with two changes:
+  * The models are loaded once at start-up. The original reloaded the weights
+    from disk on every prediction.
+  * It scores any number of given face boxes instead of re-running detection.
+"""
+import os
+from typing import List, Sequence, Tuple
+
+import cv2
+import numpy as np
+
+from .detector import Box
+
+REAL_CLASS = 1  # MiniFASNet classes: 0 = print attack, 1 = real, 2 = replay attack
+
+
+def parse_model_name(model_name: str) -> Tuple[int, int, str, float]:
+    """'2.7_80x80_MiniFASNetV2.pth' -> (80, 80, 'MiniFASNetV2', 2.7). scale is None for 'org_'."""
+    info = model_name.split('_')[0:-1]
+    h_input, w_input = info[-1].split('x')
+    model_type = model_name.split('.pth')[0].split('_')[-1]
+    scale = None if info[0] == 'org' else float(info[0])
+    return int(h_input), int(w_input), model_type, scale
+
+
+def expanded_crop_box(src_w: int, src_h: int, box: Box, scale: float) -> Tuple[int, int, int, int]:
+    """Grow the face box by `scale` around its centre, shifted to stay inside the image.
+
+    Same logic as CropImage._get_new_box in Silent-Face-Anti-Spoofing.
+    Returns (left, top, right, bottom), inclusive.
+    """
+    scale = min((src_h - 1) / box.h, min((src_w - 1) / box.w, scale))
+    new_w, new_h = box.w * scale, box.h * scale
+    cx, cy = box.x + box.w / 2, box.y + box.h / 2
+    left, top = cx - new_w / 2, cy - new_h / 2
+    right, bottom = cx + new_w / 2, cy + new_h / 2
+    if left < 0:
+        right -= left
+        left = 0
+    if top < 0:
+        bottom -= top
+        top = 0
+    if right > src_w - 1:
+        left -= right - src_w + 1
+        right = src_w - 1
+    if bottom > src_h - 1:
+        top -= bottom - src_h + 1
+        bottom = src_h - 1
+    return int(left), int(top), int(right), int(bottom)
+
+
+def to_model_frame(bgr: np.ndarray, boxes: Sequence[Box]) -> Tuple[np.ndarray, List[Box]]:
+    """Squash the frame to 3:4 (width:height), as the models were trained on, and rescale boxes."""
+    h, w = bgr.shape[:2]
+    new_w = int(h * 3 / 4)
+    if new_w == w:
+        return bgr, list(boxes)
+    sx = new_w / w
+    frame = cv2.resize(bgr, (new_w, h))
+    scaled = [Box(int(b.x * sx), b.y, max(1, int(b.w * sx)), b.h, b.score) for b in boxes]
+    return frame, scaled
+
+
+class LivenessClassifier:
+    def __init__(self, model_dir: str, device: str = 'cpu'):
+        import torch
+        import torch.nn.functional as F
+        from .third_party.minifasnet import MODEL_MAPPING
+
+        self._torch = torch
+        self._softmax = F.softmax
+        self.device = torch.device(device if (device == 'cpu' or torch.cuda.is_available()) else 'cpu')
+        self.models = []  # (model, h, w, scale)
+        for fname in sorted(os.listdir(model_dir)):
+            if not fname.endswith('.pth'):
+                continue
+            h, w, model_type, scale = parse_model_name(fname)
+            kernel = ((h + 15) // 16, (w + 15) // 16)
+            model = MODEL_MAPPING[model_type](conv6_kernel=kernel).to(self.device)
+            state = torch.load(os.path.join(model_dir, fname), map_location=self.device)
+            if next(iter(state)).startswith('module.'):
+                state = {k[len('module.'):]: v for k, v in state.items()}
+            model.load_state_dict(state)
+            model.eval()
+            self.models.append((model, h, w, scale))
+        if not self.models:
+            raise FileNotFoundError(f'No MiniFASNet .pth files in {model_dir}')
+
+    def score(self, bgr: np.ndarray, boxes: Sequence[Box]) -> List[float]:
+        """Probability that each face is real, in [0, 1]."""
+        if not boxes:
+            return []
+        frame, boxes = to_model_frame(bgr, boxes)
+        src_h, src_w = frame.shape[:2]
+        total = np.zeros((len(boxes), 3), dtype=np.float64)
+        torch = self._torch
+        with torch.no_grad():
+            for model, h, w, scale in self.models:
+                crops = []
+                for b in boxes:
+                    if scale is None:
+                        crop = cv2.resize(frame, (w, h))
+                    else:
+                        l, t, r, btm = expanded_crop_box(src_w, src_h, b, scale)
+                        crop = cv2.resize(frame[t:btm + 1, l:r + 1], (w, h))
+                    crops.append(crop.transpose(2, 0, 1))  # BGR, HWC -> CHW, 0..255 like the original
+                batch = torch.from_numpy(np.stack(crops)).float().to(self.device)
+                total += self._softmax(model(batch), dim=1).cpu().numpy()
+        return (total[:, REAL_CLASS] / len(self.models)).tolist()
