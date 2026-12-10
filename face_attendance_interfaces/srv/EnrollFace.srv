@@ -1,0 +1,6 @@
+# Register a new person from the current camera frame.
+# Exactly one face must be visible.
+string name
+---
+bool success
+string message

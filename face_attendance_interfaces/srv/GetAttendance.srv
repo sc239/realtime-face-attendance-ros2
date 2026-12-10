@@ -1,0 +1,4 @@
+# Date in YYYY-MM-DD (local time). Empty string = today.
+string date
+---
+face_attendance_interfaces/AttendanceEvent[] events
