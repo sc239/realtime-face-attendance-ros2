@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ros_distro: [humble, jazzy]
+        ros_distro: [humble, jazzy, lyrical]
     runs-on: ubuntu-latest
     # Official ROS image: a complete, known-good ROS install on every run.
     container: ros:${{ matrix.ros_distro }}-ros-base
@@ -38,8 +38,9 @@ jobs:
       # face_recognition (dlib) is not needed: the node imports it lazily.
       - name: Install PyTorch (CPU)
         run: |
+          # Jazzy and later run on Ubuntu 24.04+, where pip refuses the system Python without this flag (PEP 668).
           PIP_FLAGS=""
-          if [ "$ROS_DISTRO" = "jazzy" ]; then PIP_FLAGS="--break-system-packages"; fi
+          if [ "$ROS_DISTRO" != "humble" ]; then PIP_FLAGS="--break-system-packages"; fi
           python3 -m pip install $PIP_FLAGS torch --index-url https://download.pytorch.org/whl/cpu
 
       - name: Test
