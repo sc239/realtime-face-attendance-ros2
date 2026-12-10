@@ -19,6 +19,7 @@ setup(
         (os.path.join('share', package_name, 'models', 'detection'), glob('models/detection/*')),
     ],
     install_requires=['setuptools'],
+    extras_require={'test': ['pytest']},
     zip_safe=True,
     maintainer='Swarnava Chowdhury',
     maintainer_email='swarnava.chowdhury154@gmail.com',
