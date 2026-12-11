@@ -22,12 +22,13 @@ app. Clicking "login" ran anti-spoofing and recognition on a single frame.
 | Recognition took the first match under the threshold, so file order mattered | Nearest enrolled face |
 | Hard-coded Windows paths, no tests, no packaging | ROS2 packages, parameters, launch file, 30 tests, CI on Humble and Jazzy, Docker |
 
-**Next** (tracked in [issues](https://github.com/sc239/realtime-face-attendance-ros2/issues)): C++17 multi-face
-tracker with a Kalman filter, camera calibration and 6-DoF head pose, latency benchmarks on rosbag replays.
+**Next** (tracked in [issues](https://github.com/sc239/realtime-face-attendance-ros2/issues?q=label%3Amilestone)):
+offline evaluation and latency benchmarks on recorded clips, camera calibration, replay regression tests in CI,
+a C++17 multi-face tracker with a Kalman filter, a C++ hot path, and 6-DoF head pose.
 
 <!-- Add a demo GIF here: record /face_attendance/debug_image with rqt_image_view or a screen recorder. -->
 
-Tested with ROS2 **Jazzy** (Ubuntu 24.04). CI also builds on **Humble** (Ubuntu 22.04).
+Developed and tested with ROS2 **Jazzy** in Docker. CI builds and tests on **Humble**, **Jazzy** and **Lyrical**.
 
 ## Architecture
 
@@ -66,6 +67,18 @@ source install/setup.bash
 Or with Docker: `docker build -f docker/Dockerfile -t face_attendance .` then
 `docker run --rm -it --device /dev/video0 -v ~/.ros:/root/.ros face_attendance`.
 
+### Development container
+
+The dev image has every dependency but not the code: the repo is mounted, so edits on the host are built inside.
+
+```bash
+docker build -f docker/Dockerfile.dev -t fa-dev docker/
+scripts/dev_container.sh                    # shell in /ws, repo at /ws/src/repo, ~/clips at /clips, ~/bags at /bags
+colcon build --symlink-install && source install/setup.bash
+```
+
+`dev_container.sh` passes `/dev/video10` (see below), `/dev/dri` and X11 for `rqt_image_view`.
+
 ## Run
 
 ```bash
@@ -74,7 +87,8 @@ ros2 launch face_attendance attendance.launch.py view:=true
 # no camera (e.g. play a rosbag on /camera/image_raw):  camera:=false
 ```
 
-Enroll a person (exactly one face in view):
+Enroll a person (exactly one face in view). Services and topics live in the `/face_attendance` namespace,
+not under the node names (`/face_attendance/enroll_face`, not `/face_attendance/face_recognition/enroll_face`):
 
 ```bash
 ros2 service call /face_attendance/enroll_face face_attendance_interfaces/srv/EnrollFace "{name: 'Swarnava'}"
@@ -94,9 +108,62 @@ ros2 param set /face_attendance/anti_spoofing liveness_threshold 0.7
 ros2 param set /face_attendance/face_recognition process_every_n_frames 2
 ```
 
+### Replay an image or video file
+
+No camera needed. `image_publisher` publishes the file on `/camera/image_raw`:
+
+```bash
+ros2 launch face_attendance replay.launch.py file:=/ws/src/repo/face_attendance/test/data/image_T1.jpg   # path in the dev container
+ros2 launch face_attendance replay.launch.py file:=/clips/my_clip.mkv rate:=30.0
+```
+
+With `image_T1.jpg` (a real face) enrollment succeeds and an attendance event follows about a second later;
+with `image_F1.jpg` or `image_F2.jpg` (spoofs) `faces_verified` shows `is_live: false` and no event is logged.
+When testing spoofs right after a real face, set `cooldown_s` to 0 first, otherwise the cooldown would hide
+a wrongly accepted spoof:
+
+```bash
+ros2 param set /face_attendance/attendance_manager cooldown_s 0.0
+```
+
+### Live test with a webcam on another machine
+
+The dev machine has no camera, so a Windows laptop streams its webcam over the network into a
+[v4l2loopback](https://github.com/umlaeute/v4l2loopback) device. `v4l2_camera` reads it like a local camera.
+
+```
+Windows webcam -> ffmpeg (H.264, UDP) -> ffmpeg -> /dev/video10 -> v4l2_camera -> pipeline
+```
+
+Start in this order; `v4l2_camera` fails if nothing is writing into `/dev/video10` when it starts:
+
+1. Windows (PowerShell, ffmpeg on PATH): `.\scripts\stream_windows.ps1 -ReceiverIp <linux-ip>`
+2. Linux host (`sudo apt install ffmpeg v4l2loopback-dkms` once): `scripts/stream_receive.sh`
+   (loads v4l2loopback as `/dev/video10` if needed, which is required after every reboot)
+3. Linux host: `scripts/dev_container.sh`, then inside:
+   `ros2 launch face_attendance attendance.launch.py video_device:=/dev/video10`
+
+To repeat a test exactly, record a clip on Windows and loop it into the same device in place of steps 1 and 2:
+`scripts/play_clip.sh ~/clips/my_clip.mkv`. The rest of the pipeline is unchanged.
+
+Over Wi-Fi the stream was usable (about 1 corrupt UDP packet in 2.5 minutes, measured in M0). If corruption
+gets worse, use a LAN cable or SRT instead of plain UDP.
+
 All parameters and their defaults are in [`config/params.yaml`](face_attendance/config/params.yaml).
 Enrolled faces are stored in `~/.ros/face_attendance/faces/`; the `.pickle` files from the standalone app can be
 copied there and load as-is.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `v4l2_camera`: "Failed opening device /dev/video10" | The container was started without the device. Devices cannot be added to a running container: start the receiver first, then `scripts/dev_container.sh`. |
+| `v4l2_camera`: "Failed mapping device memory", pixel format "@ 0x0" | Nothing is writing into `/dev/video10`. Start the sender and receiver before the launch. |
+| `face_recognition`: "No images received ..." | No camera frames on `image_topic`; same causes as above, or a wrong `image_topic`. |
+| `ros2 node list` or rqt_graph empty although nodes run | Stale ROS daemon cache: `ros2 daemon stop && ros2 daemon start`. |
+| "permission denied" on the Docker socket in new terminals | After `sudo usermod -aG docker $USER`, log out and back in (`newgrp docker` only fixes the current terminal). |
+| amdgpu / radeonsi errors from rqt in Docker | No GPU access in the container; rqt falls back to CPU rendering. Harmless. |
+| Service not found | Use the namespace path, e.g. `/face_attendance/enroll_face`. |
 
 ## How it works
 
