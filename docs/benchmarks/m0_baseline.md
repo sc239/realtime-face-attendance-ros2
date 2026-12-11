@@ -4,8 +4,8 @@ Every number measured during M0 (milestone #2), by hand: `ros2 topic hz`, `ros2 
 own timing logs, `docker stats` and counted attempts. Single person, single camera, single machine: these
 describe this setup, not general accuracy. M1 (#3) replaces the hand measurements with a script.
 
-Package code measured: commit `c34cec1` (v2.0 merge). The runs used the dev container from
-`docker/Dockerfile.dev`; the only later commit before them (`ef2bf50`) changed CI, not the package.
+Repo HEAD during the runs: `ef2bf50`, no uncommitted package changes. Its package code is identical to
+`c34cec1` (v2.0 merge); `ef2bf50` only changed CI. The runs used the dev container from `docker/Dockerfile.dev`.
 Recordings, bags and echo logs named below stay on the test machine (they show my face), not in the repo.
 
 ## 1. Setup
