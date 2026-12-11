@@ -164,6 +164,7 @@ copied there and load as-is.
 | "permission denied" on the Docker socket in new terminals | After `sudo usermod -aG docker $USER`, log out and back in (`newgrp docker` only fixes the current terminal). |
 | amdgpu / radeonsi errors from rqt in Docker | No GPU access in the container; rqt falls back to CPU rendering. Harmless. |
 | Service not found | Use the namespace path, e.g. `/face_attendance/enroll_face`. |
+| Pipeline suddenly much slower, or boxes that do not fit the image | A second launch is still running in another terminal: it doubles the CPU load and publishes a second image stream on `/camera/image_raw`. Check `ros2 node list` (or `ps`) and stop leftovers before each run. |
 
 ## How it works
 

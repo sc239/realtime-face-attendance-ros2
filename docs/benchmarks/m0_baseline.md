@@ -29,18 +29,26 @@ Recordings, bags and echo logs named below stay on the test machine (they show m
 
 ## 3. Replay test (image_publisher, no camera)
 
-Input: `image_T1.jpg` (640x480) published at 10 Hz, `view:=true` (rqt_image_view, CPU rendering).
+Run on 2026-12-11 with `replay.launch.py` (branch `m0-baseline`, 4ef8e1e), Docker Jazzy, no viewer. Each image is 480x640 (portrait), published at 10 Hz. Only my face is enrolled, so "unknown" is the correct identity for all three.
 
-| Item | Value |
+| Image | Face width | Identity (match distance) | Liveness | is_live | Correct? |
+|---|---|---|---|---|---|
+| T1 (real) | 207 px | unknown (0.748) | 0.995 | True | yes |
+| F1 (spoof) | 223 px | unknown (0.701) | 0.072 | False | yes |
+| F2 (spoof) | 252 px | unknown (0.734) | 0.194 | False | yes |
+
+Results are deterministic: the same image gives exactly the same numbers on every run.
+
+| Speed (steady state, one pipeline) | Value |
 |---|---|
-| Recognition (detection + dlib embedding) | 270-280 ms/frame, 2.9-3.6 FPS |
-| Anti-spoofing | 110-572 ms/frame (very variable), 1.7-3.3 FPS |
-| Same, `process_every_n_frames 3` | not measured |
-| Same, `view:=false` | not measured |
-| Enroll on T1, attendance event fired | not tested on the image (enrollment and events tested live, section 6) |
-| F1 spoof: is_live false, no event | not tested yet |
+| Recognition (detection + dlib embedding) | 3.4-3.9 FPS, 255-290 ms/frame |
+| Anti-spoofing | usually 3.0-4.0 FPS, 190-265 ms/frame; some 5 s windows drop to 1.7-2.4 FPS, 400-560 ms |
 
-Likely causes of the slow speed: dlib embedding on every frame; PyTorch, OpenCV and dlib competing for 4 cores; viewer rendering on CPU.
+The same image every frame still gives varying anti-spoofing times, so the variation comes from CPU contention between the nodes, not from the input (newest-frame processing and thread limits, #3).
+
+Pitfall seen: a second launch left running in another terminal doubled the CPU load (anti-spoofing fell to 0.6-1.1 FPS) and mixed the two images on `/camera/image_raw`, so the synchronizer can pair boxes from one image with the other. Check `ps` for leftover nodes before each run.
+
+Not done yet: `process_every_n_frames 3`, `view:=true` vs `false`, enroll-on-T1 attendance event.
 
 ## 4. Stream (Windows to Linux)
 
