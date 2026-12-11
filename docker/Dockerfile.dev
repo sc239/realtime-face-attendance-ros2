@@ -1,0 +1,17 @@
+# Development image: dependencies only, the repo is mounted at runtime (see scripts/dev_container.sh).
+# Build: docker build -f docker/Dockerfile.dev -t fa-dev docker/
+FROM osrf/ros:jazzy-desktop
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential cmake python3-pip python3-opencv python3-pytest \
+        ros-jazzy-cv-bridge ros-jazzy-vision-msgs ros-jazzy-v4l2-camera ros-jazzy-message-filters \
+        ros-jazzy-image-publisher ros-jazzy-rqt-image-view \
+    && rm -rf /var/lib/apt/lists/*
+
+# CPU PyTorch, then face_recognition (compiles dlib). -j2 keeps memory use low.
+RUN pip3 install --break-system-packages --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
+ && MAKEFLAGS=-j2 pip3 install --break-system-packages --no-cache-dir face_recognition
+
+RUN echo 'source /opt/ros/jazzy/setup.bash' >> /root/.bashrc \
+ && echo '[ -f /ws/install/setup.bash ] && source /ws/install/setup.bash' >> /root/.bashrc
+WORKDIR /ws
