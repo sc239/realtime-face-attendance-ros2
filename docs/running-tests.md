@@ -89,7 +89,8 @@ Write down any parameter you change for a test (e.g. `cooldown_s 0.0`) and set i
 
 ### Throwaway data for tests and demos
 
-Every launch writes enrollments and attendance records to `~/.ros/face_attendance/` by default. Add
+Every launch writes enrollments and attendance records to `~/.ros/face_attendance/` by default (in the dev
+container that is `~/fa_data` on the host, so your real enrollment is kept there). Add
 `data_dir:=/tmp/fa_test` (both launch files) to use `/tmp/fa_test/faces` and `/tmp/fa_test/attendance.db`
 instead. `rm -rf /tmp/fa_test` in BOX undoes every enrollment and record of the test. Use it for replays:
 a replayed bag logs "present" records with the time of the recorded frames.
@@ -157,11 +158,12 @@ container and over SSH. The container has no ffmpeg, so the GIF is built on the 
    `ros2 launch face_attendance replay.launch.py file:=/ws/src/repo/face_attendance/test/data/image_T1.jpg data_dir:=/tmp/fa_gif`
 3. BOX (C): `ros2 service call /face_attendance/enroll_face face_attendance_interfaces/srv/EnrollFace "{name: 'sample_T1'}"`,
    wait for the "Marked present" line in B, then
-   `python3 /ws/src/repo/scripts/capture_topic.py /clips/gif_frames --max-frames 4 --seconds 20`
+   `python3 /ws/src/repo/scripts/capture_topic.py /clips/gif_frames --max-frames 3 --seconds 20`
 4. BOX (B): Ctrl+C, then the same launch with `image_F1.jpg` (same `data_dir`). After the first `anti-spoofing:`
    line, BOX (C): the same `capture_topic.py` command again (same folder; files sort by time).
-5. HOST: `FPS=2 WIDTH=360 scripts/make_gif.sh ~/clips/gif_frames docs/media/demo_t1_f1.gif`
-   (4 frames each at 2 fps = 2 s per image; warns above 5 MB). Then `rm -rf /tmp/fa_gif` in BOX.
+5. Repeat step 4 with `image_F2.jpg`.
+6. HOST: `FPS=2 WIDTH=360 scripts/make_gif.sh ~/clips/gif_frames docs/media/demo_t1_f1_f2.gif`
+   (3 frames each at 2 fps = 1.5 s per image; warns above 5 MB). Then `rm -rf /tmp/fa_gif` in BOX.
 
 The same capture works for a bag replay (`ros2 bag play ...`) with a longer `--seconds` and no `--max-frames`.
 
