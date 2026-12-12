@@ -235,6 +235,8 @@ class Settings:
     min_consecutive: int = 5
     max_gap_s: float = 1.0
     cooldown_s: float = 300.0
+    min_streak_s: float = 1.5
+    min_mean_liveness: float = 0.6
 
 
 def decide(face: Face, s: Settings) -> Tuple[str, bool]:
@@ -325,27 +327,16 @@ def subsample(frames: Sequence[Frame], fps: Optional[float]) -> List[Frame]:
 def simulate_voter(frames: Sequence[Frame], s: Settings) -> List[Dict[str, object]]:
     """Feed the frames into TemporalVoter. Returns events with the delay since their streak began.
 
-    The delay is measured from the first frame of the unbroken run of recognized, live frames that
-    led to the event, so it shows how long a person must be in view before being logged.
+    The delay is measured from the first frame of the live streak that led to the event, so it shows
+    how long a person must be in view before being logged.
     """
-    voter = TemporalVoter(s.min_consecutive, s.max_gap_s, s.cooldown_s)
-    streak_start: Dict[str, float] = {}
-    last_seen: Dict[str, float] = {}
+    voter = TemporalVoter(s.min_consecutive, s.max_gap_s, s.cooldown_s, s.min_streak_s, s.min_mean_liveness)
     events = []
     for fr in frames:
-        observations = [decide(f, s) for f in kept(fr, s)]
-        live = {n for n, is_live in observations if is_live and n != UNKNOWN}
-        for name in live:
-            if name not in streak_start or fr.t - last_seen[name] > s.max_gap_s:
-                streak_start[name] = fr.t
-            last_seen[name] = fr.t
-        for name in list(streak_start):
-            if name not in live:
-                del streak_start[name]
-                del last_seen[name]
+        observations = [decide(f, s) + (f.liveness,) for f in kept(fr, s)]
         for name in voter.update(fr.t, observations):
             events.append({'identity': name, 't': fr.t, 'frame': fr.index,
-                           'delay_s': fr.t - streak_start[name]})
+                           'delay_s': fr.t - voter.streak_start(name)})
     return events
 
 
@@ -405,7 +396,8 @@ def format_summary(header: Dict[str, str], frames: Sequence[Frame], s: Settings,
     voter_frames = subsample(frames, voter_fps)
     rate = f'{voter_fps:g} fps' if voter_fps else 'every frame'
     events = simulate_voter(voter_frames, s)
-    lines.append(f'voter ({s.min_consecutive} in a row, max gap {s.max_gap_s} s, cooldown {s.cooldown_s} s, '
+    lines.append(f'voter ({s.min_consecutive} in a row AND at least {s.min_streak_s:g} s AND mean liveness >= '
+                 f'{s.min_mean_liveness:g}, max gap {s.max_gap_s} s, cooldown {s.cooldown_s} s, '
                  f'{rate}, {len(voter_frames)} frames): {len(events)} event(s)')
     for e in events:
         lines.append(f'  {e["identity"]} at {e["t"]:.2f} s (frame {e["frame"]}), '

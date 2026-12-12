@@ -23,3 +23,5 @@
     min_consecutive_frames: 5      # recognized + live this many frames in a row before logging
     max_gap_s: 1.0                 # a longer gap between sightings restarts the count
     cooldown_s: 300.0              # do not log the same person again within this time
+    min_streak_s: 1.5              # the live streak must also last this long (s), whatever the frame rate
+    min_mean_liveness: 0.6         # mean liveness over the streak must reach this

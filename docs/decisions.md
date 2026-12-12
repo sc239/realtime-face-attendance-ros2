@@ -1,0 +1,147 @@
+# Decisions
+
+Design and process decisions made during M1, with the evidence behind each one. Newest last. Every number
+names the commit and parameters it was measured with. Machine: i5-4570, CPU only.
+
+Format: **Context** (what we saw), **Decision**, **Alternatives** (and why not), **Evidence**, **Revisit
+when**.
+
+Offline evaluation results below come from the `eval_clip run` CSVs made at `07232f2` (models and detection
+code unchanged since). `summarize` only re-applies thresholds and the voter to those CSVs, so voter changes
+can be checked without running the models again.
+
+---
+
+## D1. Time-based vote (B8)
+
+**Context.** The attendance manager logged a person after 5 recognized and live frames in a row. At the
+current speed (about 3 processed frames per second) that takes about 1.4 s, but at 30 fps it takes 0.13 s.
+Every M1 speed-up would therefore make spoofing easier. On `spoof_screen_P0` (iPad playing a video of me,
+from 22 s, cooldown 0) the 5-frame vote fired 0, 2, 6, 4 and 14 times at 3, 6, 10, 15 fps and every frame.
+
+**Decision.** A streak must meet three conditions:
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `min_consecutive_frames` | 5 (unchanged) | at least this many live frames |
+| `min_streak_s` (new) | 1.5 | first to latest live frame spans at least this many seconds |
+| `min_mean_liveness` (new) | 0.6 | mean liveness over the streak, i.e. `liveness_threshold` 0.5 plus 0.1 |
+
+All three are parameters of `attendance_manager`, settable at run time, and the same names exist in
+`eval_clip summarize` (`--min-consecutive`, `--min-streak`, `--min-mean-liveness`). Setting the two new
+ones to 0 gives a pure frame-count vote again.
+
+**Alternatives.**
+- Raise the frame count (for example 15 frames): still tied to the frame rate, so it would need retuning
+  after every speed change.
+- Smooth liveness (moving average) and threshold that: harder to reason about, and a slow spoof could
+  still pass at a high frame rate.
+- Time only, no frame count: at a very low frame rate two frames 1.5 s apart would be enough. The frame
+  count stays as a floor.
+
+**Evidence** (`summarize`, commit with this change, CSVs from `07232f2`, detector_confidence 0.6,
+match_tolerance 0.6, liveness_threshold 0.5, max gap 1 s).
+
+Spoof clips, cooldown 0, events at 3 / 6 / 10 / 15 fps / every frame:
+
+| Vote | `spoof_screen_P0` from 22 s | `spoof_photo_held_by_P0` from 23 s |
+|---|---|---|
+| 5 frames only | 0 / 2 / 6 / 4 / 14 | 0 / 0 / 0 / 0 / 0 |
+| 5 frames, 1.0 s, mean 0.6 | 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 |
+| **5 frames, 1.5 s, mean 0.6 (chosen)** | **0 / 0 / 0 / 0 / 0** | **0 / 0 / 0 / 0 / 0** |
+| 5 frames, 2.0 s, mean 0.6 | 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 |
+
+The longest live run in the screen attack, every frame: 0.53 s (17 frames, mean liveness 0.541). It fails
+both the time and the mean condition. In the photo attack the longest run is 0.07 s (2 frames).
+
+Real faces, cooldown 300, delay from the start of the live streak to the event (first event time in the
+clip in brackets), at 3 / 6 / 10 / 15 fps / every frame, chosen vote:
+
+| Clip | Delay s | First event at s |
+|---|---|---|
+| `far_upright_P0` | 1.7 / 1.5 / 1.5 / 1.5 / 1.5 | 1.7 / 1.5 / 1.5 / 1.5 / 1.5 |
+| `pose_grid_P0` | 1.7 / 1.7 / 1.6 / 1.6 / 1.6 | 1.7 / 1.7 / 1.6 / 1.6 / 1.6 |
+| `accessories_P0` | 1.7 / 1.5 / 1.5 / 1.5 / 1.5 | 3.3 / 3.0 / 2.4 / 2.5 / 2.1 |
+| `sweep_lossless`, `sweep_stream` | 1.7 / 1.5 / 1.5 / 1.5 / 1.5 | same |
+| `sweep_dim` | 2.0 / 1.7 / 1.9 / 1.6 / 1.5 | 6.3 / 5.5 / 5.5 / 2.0 / 1.9 |
+| `sweep_tilt` | no event | no event (5 frames only: 18.7 s at 3 fps) |
+
+So a real, upright person is logged within about 1.5 to 1.7 s of a clean streak at every rate, against
+0.1 to 1.3 s before. That is the price of the protection.
+
+Why 0.6 for the mean: it changes no first-event time above. With cooldown 0 at 3 fps it removes 14 of 141
+real streak events in `sweep_lossless` (the morning session with thin margins) and none in the other upright
+clips. 0.7 would remove 80 of 141 there and 46 of 147 in `sweep_stream`, so it is too strict for days with a
+thin margin.
+
+Why 1.5 s and not 1.0 s: both stop the recorded attacks, but the margin over the longest spoof run (0.53 s)
+is 3 times at 1.5 s and only 2 times at 1.0 s, and the recorded spoofs are all small fake faces (under
+95 px). Large, close spoofs are untested (B9). The extra 0.5 s wait is cheap for attendance.
+
+**Revisit when** the close spoof clips (B9: `spoof_screen_close_P0`, `spoof_photo_P0`) and friend attacks
+exist. Check the longest live run of each attack against `min_streak_s`, and tune on some clips while
+keeping one clip per group out of the tuning.
+
+## D2. Frames where a person is not seen do not break the streak
+
+**Context.** The old voter broke a person's streak on any frame where they were not reported as live,
+including frames with no detection at all. `pose_grid_P0` has 58 frames without a face in its first 9.5 s
+while I sit upright (single-frame detector dropouts). With a frame-count vote this hardly mattered, but with a
+1.5 s vote each dropout restarted the clock. Before this decision, the 1.5 s vote first accepted me in
+`pose_grid_P0` at 8.7 to 9.0 s at 6 fps and above, against 1.8 s at 3 fps (measured before the subsample
+fix in D4). A faster pipeline sees more dropouts, so real people would have waited longer the faster we get.
+
+**Decision.** Only these break a streak: a frame where the person is recognized but judged not live (also if
+another box with the same name is live in that frame), or no live sighting for longer than `max_gap_s`
+(1.0 s). A frame without that person (no detection, or the face is "unknown" at an extreme pose) is
+neutral.
+
+**Alternatives.** Keep breaking on missing frames (punishes real users more as speed goes up); allow a fixed
+number of missing frames (again tied to frame rate).
+
+**Security reasoning.** A spoof gains nothing: every frame where the fake face is seen and judged not live
+still breaks the streak, and a gap of over 1 s restarts it. On both spoof clips the result is 0 events at
+every rate (D1 table, measured with this rule).
+
+**Evidence.** After the change, `pose_grid_P0` first event at 1.6 to 1.7 s at every rate (D1 table).
+
+## D3. E1 was not a missing width bin
+
+**Context.** The segment summaries of the spoof clips seemed to lose faces: 295 faces in the segment, but
+the width rows add up to 229 (screen); 412 against 322 (photo).
+
+**Finding.** The rows are complete. 229 is the number of faces at detector_confidence 0.6 from 22 s on (all
+under 95 px; checked with a direct count from the CSV). The 295 is the `n` in the timing table, which counts
+frames with any detection at the evaluation confidence 0.3; the other 66 only have detections between 0.3
+and 0.6, which the node drops. Photo clip from 23 s: 412 frames with a detection at 0.3, 322 faces at 0.6.
+The 115 px and larger faces in the full-clip table are my real face before 22 s.
+
+**Decision.** Make it impossible to misread: an `all` total row under the width table, a "not counted: N
+detection(s) with confidence 0.3 to 0.6" line, and the timing table now says "with a detection" and names
+the confidence. E4 is done in the same change: the time table has `unknown` and `match max` columns.
+
+## D4. Voter subsampling fixed to a fixed time grid
+
+**Context.** `--voter-fps 10` and `--voter-fps 15` both kept 381 frames of the 1141 in the screen segment.
+Cause: the CSV stores times rounded to 0.1 ms, and `subsample` measured each step from the rounded time of
+the last kept frame, so 15 fps kept every 3rd frame and 3 fps kept about 2.9 frames per second.
+
+**Decision.** Slots on a fixed grid from the first frame with a 1 ms tolerance (commit `c4a14f2`, with a
+test on rounded times).
+
+**Effect on logged numbers.** The 3 fps voter lines in 7h were at about 2.9 fps. The conclusions there do
+not change: the spoof clips still give 0 events at 3 fps with the old vote, and the screen attack still
+passes at every frame (14 events).
+
+## D5. Enrolled faces in `~/fa_data`, mounted at the default path
+
+**Context.** The container runs with `--rm`, so enrollments and `attendance.db` were lost on every restart.
+
+**Decision.** `scripts/dev_container.sh` mounts `FA_DATA` (default `~/fa_data`) at
+`/root/.ros/face_attendance`, the default `face_db_dir` and `db_path` (PR #15).
+
+**Alternatives.** Mount all of `~/.ros` (also mixes logs and other ROS state into the host folder); pass
+`data_dir` to every launch (easy to forget, and `eval_clip` would need it too). Mounting at the default
+path makes the launch files and `eval_clip` work with no extra arguments.
+
+**Known cost.** Files written by the container are owned by root on the host.

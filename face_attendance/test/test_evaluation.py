@@ -47,7 +47,7 @@ def test_width_table_bins_and_counts():
 def test_voter_event_and_delay():
     # 3 empty frames, then alice live in every frame: event on her 5th live frame.
     frames = frames_at(10, [[]] * 3 + [[face()]] * 10)
-    events = ev.simulate_voter(frames, ev.Settings(min_consecutive=5))
+    events = ev.simulate_voter(frames, ev.Settings(min_consecutive=5, min_streak_s=0.0, min_mean_liveness=0.0))
     assert len(events) == 1
     assert events[0]['frame'] == 7
     assert events[0]['delay_s'] == pytest.approx(0.4)
@@ -55,9 +55,19 @@ def test_voter_event_and_delay():
 
 def test_spoof_frame_restarts_streak_in_simulation():
     seq = [[face()]] * 4 + [[face(live=0.1)]] + [[face()]] * 5
-    events = ev.simulate_voter(frames_at(10, seq), ev.Settings(min_consecutive=5))
+    events = ev.simulate_voter(frames_at(10, seq), ev.Settings(min_consecutive=5, min_streak_s=0.0,
+                                                               min_mean_liveness=0.0))
     assert [e['frame'] for e in events] == [9]
     assert events[0]['delay_s'] == pytest.approx(0.4)
+
+
+def test_default_vote_is_time_based():
+    # Live at 30 fps: the old 5-frame vote fired after 0.13 s, the default vote needs 1.5 s.
+    events = ev.simulate_voter(frames_at(30, [[face()]] * 90), ev.Settings())
+    assert events[0]['delay_s'] == pytest.approx(1.5)
+    # A short live burst inside a spoof (0.5 s at 30 fps) never fires, however fast the pipeline is.
+    seq = [[face(live=0.1)]] * 10 + [[face(live=0.55)]] * 15 + [[face(live=0.1)]] * 10
+    assert ev.simulate_voter(frames_at(30, seq), ev.Settings(cooldown_s=0.0)) == []
 
 
 def test_subsample_keeps_requested_rate():

@@ -1,43 +1,107 @@
 """Attendance logic: temporal voting, cooldown and an SQLite log.
 
 The standalone app made its decision from one frame when "login" was clicked.
-Here frames arrive continuously, so a person is marked present only after they
-are recognized AND judged live in `min_consecutive` frames in a row. One spoofed
-or misrecognized frame cannot log anyone.
+Here frames arrive continuously, so a person is marked present only after an
+unbroken streak of frames in which they are recognized AND judged live. The
+streak must be long in frames (`min_consecutive`) AND in time (`min_streak_s`),
+and its mean liveness must reach `min_mean_liveness`. One spoofed or
+misrecognized frame cannot log anyone.
+
+What breaks a streak: a frame where the person is recognized but judged NOT
+live, or no live sighting for longer than `max_gap_s`. A frame where the person
+is simply not seen (no detection, or "unknown" at an extreme pose) is neutral:
+single-frame detection dropouts are common (about 1 frame in 3 in some clips)
+and must not restart the clock, or a faster pipeline would make real people
+wait longer while not making spoofs any harder.
+
+The time condition keeps the vote independent of the frame rate: 5 frames take
+about 1.7 s at 3 fps but only 0.13 s at 30 fps, so a frame-count vote gets
+weaker every time the pipeline gets faster.
 """
 import datetime as dt
 import os
 import sqlite3
-from typing import Dict, List, Optional, Tuple
+from dataclasses import dataclass
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from .recognizer import UNKNOWN
 
 
+@dataclass
+class _Streak:
+    count: int
+    start: float
+    last: float
+    score_sum: float = 0.0
+    scored: int = 0
+
+
 class TemporalVoter:
-    def __init__(self, min_consecutive: int = 5, max_gap_s: float = 1.0, cooldown_s: float = 300.0):
+    """Decides when a person is present.
+
+    `update` takes one frame of observations, each (identity, is_live) or (identity, is_live, liveness).
+    A name fires when its live streak (see the module docstring for what breaks one) has at least
+    `min_consecutive` frames, spans at least `min_streak_s` seconds from its first to its latest frame,
+    and has a mean liveness of at least `min_mean_liveness` (scores given as the third element; frames
+    without one are not averaged). With `min_streak_s` 0 and `min_mean_liveness` 0 only the frame count
+    is checked.
+    """
+
+    def __init__(self, min_consecutive: int = 5, max_gap_s: float = 1.0, cooldown_s: float = 300.0,
+                 min_streak_s: float = 0.0, min_mean_liveness: float = 0.0):
         self.min_consecutive = min_consecutive
         self.max_gap_s = max_gap_s
         self.cooldown_s = cooldown_s
-        self._streak: Dict[str, Tuple[int, float]] = {}   # name -> (count, last_seen)
+        self.min_streak_s = min_streak_s
+        self.min_mean_liveness = min_mean_liveness
+        self._streak: Dict[str, _Streak] = {}
         self._last_logged: Dict[str, float] = {}
 
-    def update(self, t: float, observations: List[Tuple[str, bool]]) -> List[str]:
-        """Feed one frame of (identity, is_live) pairs at time t (seconds). Returns names to log now."""
+    def update(self, t: float, observations: Sequence[tuple]) -> List[str]:
+        """Feed one frame at time t (seconds). Returns names to log now."""
         to_log = []
-        # A name counts once per frame, even if two boxes matched the same person.
-        seen_live = {name for name, is_live in observations if is_live and name != UNKNOWN}
-        for name in sorted(seen_live):
-            count, last = self._streak.get(name, (0, t))
-            count = count + 1 if (t - last) <= self.max_gap_s else 1
-            self._streak[name] = (count, t)
-            if count >= self.min_consecutive and self._cooled_down(name, t):
+        # A name counts once per frame, even if two boxes matched the same person (best score kept).
+        live: Dict[str, Optional[float]] = {}
+        spoofed = set()
+        for obs in observations:
+            name, is_live = obs[0], obs[1]
+            if name == UNKNOWN:
+                continue
+            if not is_live:
+                spoofed.add(name)
+                continue
+            score = float(obs[2]) if len(obs) > 2 else None
+            if name not in live or (score is not None and (live[name] is None or score > live[name])):
+                live[name] = score
+        for name in sorted(set(live) - spoofed):
+            st = self._streak.get(name)
+            if st is None or (t - st.last) > self.max_gap_s:
+                st = _Streak(0, t, t)
+            st.count += 1
+            st.last = t
+            if live[name] is not None:
+                st.score_sum += live[name]
+                st.scored += 1
+            self._streak[name] = st
+            if self._ready(st) and self._cooled_down(name, t):
                 self._last_logged[name] = t
                 to_log.append(name)
-        # A frame where a tracked person is missing or not live breaks their streak.
+        # Seen but not live breaks the streak, also when another box of the same name was live.
+        # Not seen at all is neutral until max_gap_s has passed.
         for name in list(self._streak):
-            if name not in seen_live:
+            if name in spoofed or (t - self._streak[name].last) > self.max_gap_s:
                 del self._streak[name]
         return to_log
+
+    def streak_start(self, name: str) -> Optional[float]:
+        """Start time of the current live streak of `name`, or None."""
+        st = self._streak.get(name)
+        return None if st is None else st.start
+
+    def _ready(self, st: _Streak) -> bool:
+        if st.count < self.min_consecutive or (st.last - st.start) < self.min_streak_s - 1e-9:
+            return False
+        return st.scored == 0 or st.score_sum / st.scored >= self.min_mean_liveness
 
     def _cooled_down(self, name: str, t: float) -> bool:
         last = self._last_logged.get(name)

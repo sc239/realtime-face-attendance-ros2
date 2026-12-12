@@ -51,6 +51,39 @@ def test_two_people_tracked_independently():
     assert sorted(v.update(0.03, [('alice', True), ('bob', True)])) == ['alice', 'bob']
 
 
+def test_missing_frame_is_neutral_but_spoof_frame_breaks():
+    v = TemporalVoter(min_consecutive=3, max_gap_s=1.0)
+    frames = [[('alice', True)], [], [('alice', True)], [(UNKNOWN, True)], [('alice', True)]]
+    assert feed(v, frames) == [(4, 'alice')]          # no detection / unknown: streak goes on
+    v = TemporalVoter(min_consecutive=3, max_gap_s=1.0)
+    frames = [[('alice', True)], [('alice', True)], [('alice', True), ('alice', False)], [('alice', True)]]
+    assert feed(v, frames) == []   # a spoofed box of alice breaks it, even next to a live one
+
+
+def test_long_gap_restarts_even_without_spoof():
+    v = TemporalVoter(min_consecutive=2, max_gap_s=0.5)
+    assert v.update(0.0, [('alice', True)]) == []
+    assert v.update(0.3, []) == []
+    assert v.update(0.9, [('alice', True)]) == []      # 0.9 s since the last live sighting
+    assert v.update(1.0, [('alice', True)]) == ['alice']
+    assert v.streak_start('alice') == 0.9
+
+
+def test_streak_must_last_min_streak_s_at_any_frame_rate():
+    for fps in (3.0, 10.0, 30.0):
+        v = TemporalVoter(min_consecutive=5, min_streak_s=1.5)
+        logged = feed(v, [[('alice', True, 0.9)]] * 100, fps=fps)
+        first = logged[0][0]
+        assert first / fps >= 1.5 - 1e-9 and (first - 1) / fps < 1.5
+        assert first >= 4                                # and never fewer than 5 frames
+
+
+def test_mean_liveness_over_the_streak():
+    frames = [[('alice', True, 0.55)]] * 60
+    assert feed(TemporalVoter(min_consecutive=5, min_streak_s=1.0, min_mean_liveness=0.6), frames) == []
+    assert feed(TemporalVoter(min_consecutive=5, min_streak_s=1.0, min_mean_liveness=0.5), frames)[0] == (30, 'alice')
+
+
 def test_log_roundtrip(tmp_path):
     import datetime as dt
     log = AttendanceLog(str(tmp_path / 'sub' / 'att.db'))

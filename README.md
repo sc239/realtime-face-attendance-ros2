@@ -5,7 +5,7 @@
 ROS2 rebuild of my [original standalone app (v1.0)](https://github.com/sc239/realtime-face-attendance-ros2/tree/v1.0).
 A camera stream is processed continuously: faces are detected and identified, every face is checked for
 liveness (real person vs. printed photo or phone screen), and a person is marked present only after being
-recognized **and** judged live over several consecutive frames.
+recognized **and** judged live over an unbroken streak of at least 1.5 s.
 
 ## Project history
 
@@ -16,7 +16,7 @@ app. Clicking "login" ran anti-spoofing and recognition on a single frame.
 
 | v1 problem | v2 fix |
 |---|---|
-| Decision from one frame on a button click | Continuous stream; a person is logged only after 5 consecutive recognized and live frames |
+| Decision from one frame on a button click | Continuous stream; a person is logged only after a 1.5 s streak of recognized and live frames |
 | Anti-spoofing reloaded model weights from disk on every check | Models loaded once: 76.5 ms -> 17.3 ms per frame (detection + liveness, 2-core CPU) |
 | Only the most confident face was checked | Every detected face is scored, in batches |
 | Recognition took the first match under the threshold, so file order mattered | Nearest enrolled face |
@@ -203,9 +203,14 @@ copied there and load as-is.
 - **Anti-spoofing:** ensemble of two MiniFASNet models from
   [Silent-Face-Anti-Spoofing](https://github.com/minivision-ai/Silent-Face-Anti-Spoofing), on crops at two scales
   around each face. Models are loaded once at start-up.
-- **Decision:** a person is logged after `min_consecutive_frames` (default 5) frames in a row where they are both
-  recognized and live, then not again for `cooldown_s` (default 5 min). A single spoofed or misrecognized frame
-  cannot log anyone.
+- **Decision:** a person is logged after a streak of frames where they are both recognized and live that has at
+  least `min_consecutive_frames` (default 5) frames, lasts at least `min_streak_s` (default 1.5 s) and has a mean
+  liveness of at least `min_mean_liveness` (default 0.6); then not again for `cooldown_s` (default 5 min). A frame
+  where they are seen but judged not live breaks the streak; a frame where they are not detected does not, unless
+  nothing is seen for `max_gap_s` (1 s). The time condition keeps the vote equally strict however fast the
+  pipeline runs: on a recorded phone-screen attack, 5 frames in a row passed 14 times when every frame was
+  processed, and the time-based vote passed 0 times at 3, 6, 10, 15 and 30 fps
+  ([decisions](docs/decisions.md#d1-time-based-vote-b8)).
 
 ## Performance
 
