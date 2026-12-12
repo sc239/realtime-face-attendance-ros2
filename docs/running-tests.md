@@ -149,10 +149,24 @@ Smaller bags for sharing: `scripts/shrink_bag.sh <in> <out> [start-s] [duration-
 
 ### Demo GIF
 
-1. Start a replay (image test or bag) with `view:=true` so `rqt_image_view` shows `/face_attendance/debug_image`.
-2. HOST: `scripts/capture_window.sh /tmp/demo.mkv 15`, then click the rqt window.
-3. HOST: `START=1 DURATION=12 scripts/make_gif.sh /tmp/demo.mkv /tmp/demo.gif` (warns above 5 MB; lower
-   `WIDTH`, `FPS` or `DURATION`).
+Display-free: the frames come straight from the `debug_image` topic, so this works under Wayland, in the
+container and over SSH. The container has no ffmpeg, so the GIF is built on the host.
+
+1. HOST: `scripts/check_clean.sh` (must be clean).
+2. BOX (B): T1 replay with throwaway data:
+   `ros2 launch face_attendance replay.launch.py file:=/ws/src/repo/face_attendance/test/data/image_T1.jpg data_dir:=/tmp/fa_gif`
+3. BOX (C): `ros2 service call /face_attendance/enroll_face face_attendance_interfaces/srv/EnrollFace "{name: 'sample_T1'}"`,
+   wait for the "Marked present" line in B, then
+   `python3 /ws/src/repo/scripts/capture_topic.py /clips/gif_frames --max-frames 4 --seconds 20`
+4. BOX (B): Ctrl+C, then the same launch with `image_F1.jpg` (same `data_dir`). After the first `anti-spoofing:`
+   line, BOX (C): the same `capture_topic.py` command again (same folder; files sort by time).
+5. HOST: `FPS=2 WIDTH=360 scripts/make_gif.sh ~/clips/gif_frames docs/media/demo_t1_f1.gif`
+   (4 frames each at 2 fps = 2 s per image; warns above 5 MB). Then `rm -rf /tmp/fa_gif` in BOX.
+
+The same capture works for a bag replay (`ros2 bag play ...`) with a longer `--seconds` and no `--max-frames`.
+
+`scripts/capture_window.sh` (screen recording of a window) only works in an X11 session: under Wayland,
+x11grab records black frames.
 
 ## Symptoms
 
