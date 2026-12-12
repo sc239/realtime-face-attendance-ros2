@@ -220,6 +220,9 @@ ros2 topic hz /face_attendance/faces_verified
 | Detection + liveness per frame, this package | 2-core cloud CPU | 17.3 ms |
 | End-to-end pipeline FPS | _your machine_ | _fill in_ |
 
+Offline evaluation of a recording, every frame and repeatable: `ros2 run face_attendance eval_clip run <video|bag> <prefix>`
+(see [docs/running-tests.md](docs/running-tests.md)).
+
 First hand measurements on an i5-4570 (CPU only), including accuracy sweeps over distance, head pose, light and
 stream compression: [docs/benchmarks/m0_baseline.md](docs/benchmarks/m0_baseline.md). Scripted latency numbers follow in M1.
 
