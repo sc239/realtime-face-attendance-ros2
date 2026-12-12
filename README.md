@@ -108,12 +108,19 @@ ros2 param set /face_attendance/anti_spoofing liveness_threshold 0.7
 ros2 param set /face_attendance/face_recognition process_every_n_frames 2
 ```
 
+### Test data
+
+Enrollments and attendance records go to `~/.ros/face_attendance/` by default. For tests, replays and demos,
+add `data_dir:=/tmp/fa_test` to either launch file: faces and `attendance.db` then live in that folder, and
+deleting it undoes the test.
+
 ### Replay an image or video file
 
 No camera needed. `image_publisher` publishes the file on `/camera/image_raw`:
 
 ```bash
-ros2 launch face_attendance replay.launch.py file:=/ws/src/repo/face_attendance/test/data/image_T1.jpg   # path in the dev container
+ros2 launch face_attendance replay.launch.py data_dir:=/tmp/fa_test \
+    file:=/ws/src/repo/face_attendance/test/data/image_T1.jpg   # path in the dev container
 ros2 launch face_attendance replay.launch.py file:=/clips/my_clip.mkv rate:=30.0
 ```
 
@@ -125,6 +132,18 @@ a wrongly accepted spoof:
 ```bash
 ros2 param set /face_attendance/attendance_manager cooldown_s 0.0
 ```
+
+### Record and replay a bag
+
+```bash
+scripts/record_bag.sh my_run 60          # camera, faces, faces_verified, attendance_events into /bags/my_run
+ros2 launch face_attendance attendance.launch.py camera:=false data_dir:=/tmp/fa_bag
+ros2 bag play /bags/my_run --topics /camera/image_raw     # in a second terminal
+```
+
+The replayed images run through the whole pipeline again. Events carry the recorded frame time.
+Uncompressed bags are large (about 27 MB per second); `scripts/shrink_bag.sh` cuts a window and compresses
+it with the mcap preset `zstd_small` (15 s: 404 MB raw, 118 MB compressed).
 
 ### Live test with a webcam on another machine
 
@@ -145,6 +164,9 @@ Start in this order; `v4l2_camera` fails if nothing is writing into `/dev/video1
 
 To repeat a test exactly, record a clip on Windows and loop it into the same device in place of steps 1 and 2:
 `scripts/play_clip.sh ~/clips/my_clip.mkv`. The rest of the pipeline is unchanged.
+
+Step-by-step procedures (clean-slate check, start order, image, cooldown and bag tests, demo GIF):
+[docs/running-tests.md](docs/running-tests.md). Run `scripts/check_clean.sh` on the host before every run.
 
 Over Wi-Fi the stream was usable (about 1 corrupt UDP packet in 2.5 minutes, measured in M0). If corruption
 gets worse, use a LAN cable or SRT instead of plain UDP.
