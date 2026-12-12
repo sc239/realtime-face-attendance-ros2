@@ -89,7 +89,8 @@ Write down any parameter you change for a test (e.g. `cooldown_s 0.0`) and set i
 
 ### Throwaway data for tests and demos
 
-Every launch writes enrollments and attendance records to `~/.ros/face_attendance/` by default. Add
+Every launch writes enrollments and attendance records to `~/.ros/face_attendance/` by default (in the dev
+container that is `~/fa_data` on the host, so your real enrollment is kept there). Add
 `data_dir:=/tmp/fa_test` (both launch files) to use `/tmp/fa_test/faces` and `/tmp/fa_test/attendance.db`
 instead. `rm -rf /tmp/fa_test` in BOX undoes every enrollment and record of the test. Use it for replays:
 a replayed bag logs "present" records with the time of the recorded frames.

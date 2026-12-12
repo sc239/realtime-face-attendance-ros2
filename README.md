@@ -82,7 +82,9 @@ scripts/dev_container.sh                    # shell in /ws, repo at /ws/src/repo
 colcon build --symlink-install && source install/setup.bash
 ```
 
-`dev_container.sh` passes `/dev/video10` (see below), `/dev/dri` and X11 for `rqt_image_view`.
+`dev_container.sh` passes `/dev/video10` (see below), `/dev/dri` and X11 for `rqt_image_view`. Enrolled faces and
+`attendance.db` go to `~/fa_data` on the host (mounted at the default `~/.ros/face_attendance` inside), so they
+survive the container. Set `FA_DATA` to use another folder.
 
 ## Run
 
