@@ -279,6 +279,31 @@ def width_table(frames: Sequence[Frame], s: Settings) -> List[Dict[str, object]]
     return table
 
 
+def segment(frames: Sequence[Frame], from_s: Optional[float] = None, to_s: Optional[float] = None) -> List[Frame]:
+    """Frames with from_s <= t < to_s (either limit may be None)."""
+    return [fr for fr in frames
+            if (from_s is None or fr.t >= from_s) and (to_s is None or fr.t < to_s)]
+
+
+def time_table(frames: Sequence[Frame], s: Settings, bin_s: float) -> List[Dict[str, object]]:
+    """Per time bin of bin_s seconds: frames, empty frames, faces, live count, liveness and width medians."""
+    bins: Dict[int, List[Frame]] = {}
+    for fr in frames:
+        bins.setdefault(int(math.floor(fr.t / bin_s + 1e-9)), []).append(fr)
+    table = []
+    for k in sorted(bins):
+        frs = bins[k]
+        faces = [f for fr in frs for f in kept(fr, s)]
+        table.append({
+            'start': k * bin_s, 'end': (k + 1) * bin_s, 'frames': len(frs),
+            'empty': sum(1 for fr in frs if not kept(fr, s)),
+            'faces': len(faces), 'live': sum(1 for f in faces if decide(f, s)[1]),
+            'liveness_median': statistics.median(f.liveness for f in faces) if faces else None,
+            'width_median': statistics.median(f.w for f in faces) if faces else None,
+        })
+    return table
+
+
 def subsample(frames: Sequence[Frame], fps: Optional[float]) -> List[Frame]:
     """Keep frames at most `fps` per second (all frames if fps is None), to mimic a slower pipeline."""
     if not fps:
@@ -322,11 +347,13 @@ def percentile(values: Sequence[float], q: float) -> float:
     return float(np.percentile(np.asarray(values, dtype=float), q)) if values else float('nan')
 
 
-def read_timing(path: str) -> Dict[str, List[float]]:
-    """Per-stage ms lists, split into frames with and without a face."""
+def read_timing(path: str, frame_indices: Optional[set] = None) -> Dict[str, List[float]]:
+    """Per-stage ms lists, split into frames with and without a face (only `frame_indices` if given)."""
     out: Dict[str, List[float]] = {}
     with open(path, newline='') as f:
         for row in csv.DictReader(f):
+            if frame_indices is not None and int(row['frame']) not in frame_indices:
+                continue
             kind = 'face' if int(row['faces']) > 0 else 'no_face'
             for stage in ('detect_ms', 'embed_ms', 'liveness_ms'):
                 out.setdefault(f'{stage}:{kind}', []).append(float(row[stage]))
@@ -334,11 +361,18 @@ def read_timing(path: str) -> Dict[str, List[float]]:
 
 
 def format_summary(header: Dict[str, str], frames: Sequence[Frame], s: Settings,
-                   voter_fps: Optional[float] = None, timing: Optional[Dict[str, List[float]]] = None) -> str:
+                   voter_fps: Optional[float] = None, timing: Optional[Dict[str, List[float]]] = None,
+                   by_time: Optional[float] = None, from_s: Optional[float] = None,
+                   to_s: Optional[float] = None) -> str:
+    """Summary text. `frames` should already be cut to [from_s, to_s); the limits are only printed."""
     lines = []
     lines.append(f'input: {header.get("input", "?")}   commit: {header.get("commit", "?")}')
     lines.append(f'settings: detector_confidence {s.detector_confidence}, match_tolerance {s.match_tolerance}, '
                  f'liveness_threshold {s.liveness_threshold}, enrolled: {header.get("enrolled", "?")}')
+    if from_s is not None or to_s is not None:
+        lo = 'start' if from_s is None else f'{from_s:g} s'
+        hi = 'end' if to_s is None else f'{to_s:g} s'
+        lines.append(f'segment: {lo} to {hi} only')
     empty = sum(1 for fr in frames if not kept(fr, s))
     lines.append(f'frames: {len(frames)}, with no face: {empty} of {len(frames)} '
                  f'({100.0 * empty / max(len(frames), 1):.1f} %)')
@@ -350,6 +384,17 @@ def format_summary(header: Dict[str, str], frames: Sequence[Frame], s: Settings,
         mx = '-' if r['match_max'] is None else f'{r["match_max"]:.3f}'
         lines.append(f'{r["bin"]:>13} | {r["faces"]:5d} | {r["live"]:4d} ({100.0 * r["live"] / r["faces"]:5.1f} %) '
                      f'| {r["liveness_median"]:15.3f} | {mm:>12} | {mx:>9} | {ids}')
+    if by_time:
+        lines.append('')
+        lines.append('time s        | frames | no face | faces | judged live    | liveness median | width median')
+        for r in time_table(frames, s, by_time):
+            span = f'{r["start"]:g}-{r["end"]:g}'
+            if r['faces']:
+                live = f'{r["live"]:4d} ({100.0 * r["live"] / r["faces"]:5.1f} %)'
+                med = f'{r["liveness_median"]:15.3f} | {r["width_median"]:12.0f}'
+            else:
+                live, med = f'{"-":>14}', f'{"-":>15} | {"-":>12}'
+            lines.append(f'{span:>13} | {r["frames"]:6d} | {r["empty"]:7d} | {r["faces"]:5d} | {live} | {med}')
     lines.append('')
     voter_frames = subsample(frames, voter_fps)
     rate = f'{voter_fps:g} fps' if voter_fps else 'every frame'

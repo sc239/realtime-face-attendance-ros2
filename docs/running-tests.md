@@ -156,14 +156,21 @@ with no ROS nodes running. Stop any running launch first (section 2) so the timi
 ```bash
 ros2 run face_attendance eval_clip run /clips/sweep_lossless.mkv /clips/eval/lossless
 ros2 run face_attendance eval_clip run /bags/m0_live_60s /clips/eval/bag          # bag: /camera/image_raw
-ros2 run face_attendance eval_clip summarize /clips/eval/lossless --liveness-threshold 0.4 --voter-fps 3
+ros2 run face_attendance eval_clip summarize /clips/eval/lossless --liveness-threshold 0.4
+ros2 run face_attendance eval_clip summarize /clips/eval/lossless --by-time 5     # table per 5 s of clip time
+ros2 run face_attendance eval_clip summarize /clips/eval/spoof --from-s 10 --to-s 50 --cooldown 0
 ```
 
 Input: a video, an image, a folder of images or a rosbag2 folder. Output: `<prefix>.csv` (one row per face,
 one row per frame without a face; byte-identical for identical input), `<prefix>_timing.csv`, and a
 summary by face width with a voter simulation. The detector runs at confidence 0.3 and every score is kept,
 so `summarize` can apply any `--detector-confidence`, `--match-tolerance` or `--liveness-threshold` in
-seconds. Recognition uses the faces enrolled in `~/.ros/face_attendance/faces` (`--face-db-dir` to change).
+seconds. `--by-time S` adds a table per S seconds (frames, empty frames, faces, judged live, liveness
+median, median face width). `--from-s` and `--to-s` judge only that part of the clip (for example only
+while the spoof is held up); every table, the voter and the timing then use only those frames. The voter is
+fed 3 frames per second by default, about what the live pipeline processes with a face in view
+(`--voter-fps 0` for every frame). `--cooldown 0` lets every live streak fire, so a spoof clip shows each
+event the voter would have logged. Recognition uses the faces enrolled in `~/.ros/face_attendance/faces` (`--face-db-dir` to change).
 About 0.35 s per frame with a face on an i5-4570, so roughly 10 minutes for a 60 s clip.
 
 ### Demo GIF

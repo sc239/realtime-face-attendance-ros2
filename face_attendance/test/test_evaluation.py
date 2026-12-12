@@ -67,6 +67,32 @@ def test_subsample_keeps_requested_rate():
     assert ev.subsample(frames, None) == frames
 
 
+def test_segment_limits():
+    frames = frames_at(10, [[]] * 100)
+    assert [fr.index for fr in ev.segment(frames, 2.0, 3.0)] == list(range(20, 30))
+    assert len(ev.segment(frames, None, 1.0)) == 10
+    assert len(ev.segment(frames, 9.5, None)) == 5
+
+
+def test_time_table_bins():
+    # 10 fps: first 5 s alice live at 100 px, next 5 s empty, then 5 s at 200 px with liveness 0.2.
+    frames = frames_at(10, [[face(w=100)]] * 50 + [[]] * 50 + [[face(w=200, live=0.2)]] * 50)
+    table = ev.time_table(frames, ev.Settings(), 5.0)
+    assert [(r['start'], r['frames'], r['empty'], r['faces'], r['live']) for r in table] == [
+        (0.0, 50, 0, 50, 50), (5.0, 50, 50, 0, 0), (10.0, 50, 0, 50, 0)]
+    assert table[0]['width_median'] == 100 and table[2]['liveness_median'] == pytest.approx(0.2)
+    assert table[1]['liveness_median'] is None
+
+
+def test_summary_prints_segment_and_time_table():
+    frames = ev.segment(frames_at(10, [[face()]] * 100), 2.0, 6.0)
+    text = ev.format_summary({}, frames, ev.Settings(), 3.0, by_time=2.0, from_s=2.0, to_s=6.0)
+    assert 'segment: 2 s to 6 s only' in text
+    assert 'frames: 40,' in text
+    assert '2-4 |' in text and '4-6 |' in text
+    assert '3 fps' in text
+
+
 class FakeEvaluator:
     """Two faces on even frames, none on odd frames; no models needed."""
 
@@ -92,6 +118,7 @@ def test_run_writes_rows_and_reads_back(tmp_path):
     assert header['input'] == 'fake'
     assert [len(f.faces) for f in frames] == [2, 0, 2, 0, 2, 0]
     assert len(ev.read_timing(timing)['embed_ms:face']) == 3
+    assert ev.read_timing(timing, {0, 1})['embed_ms:face'] == [200.0]   # only the chosen frames
     summary = ev.format_summary(header, frames, ev.Settings(), timing=ev.read_timing(timing))
     assert 'with no face: 3 of 6' in summary
 
