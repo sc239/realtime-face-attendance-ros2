@@ -9,6 +9,7 @@
     min_face_size: 40              # pixels; smaller faces are ignored
     match_tolerance: 0.6           # max embedding distance to accept a match (face_recognition default)
     process_every_n_frames: 1      # raise this if the CPU cannot keep up
+    no_image_warn_s: 5.0           # warn when no image arrives for this long (0 = off)
 
 /**/anti_spoofing:
   ros__parameters:

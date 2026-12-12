@@ -22,6 +22,7 @@ from face_attendance_interfaces.srv import EnrollFace
 from .detector import FaceDetector
 from .recognizer import FaceDatabase, FaceEncoder
 from .ros_utils import box_to_msg, RateMeter
+from .watchdog import InputWatchdog
 
 
 class FaceRecognitionNode(Node):
@@ -38,6 +39,7 @@ class FaceRecognitionNode(Node):
         self.declare_parameter('min_face_size', 40)
         self.declare_parameter('match_tolerance', 0.6)
         self.declare_parameter('process_every_n_frames', 1)
+        self.declare_parameter('no_image_warn_s', 5.0)
 
         p = lambda name: self.get_parameter(name).value  # noqa: E731
         self.detector = FaceDetector(p('detector_prototxt'), p('detector_model'),
@@ -51,6 +53,8 @@ class FaceRecognitionNode(Node):
         self.latest_bgr = None
         self.frame_count = 0
         self.meter = RateMeter(self.get_logger(), 'recognition')
+        self.watchdog = InputWatchdog(float(p('no_image_warn_s')))
+        self.create_timer(1.0, self._check_input)
 
         self.pub = self.create_publisher(FaceResultArray, 'faces', 10)
         self.create_subscription(Image, p('image_topic'), self._on_image, qos_profile_sensor_data)
@@ -66,13 +70,24 @@ class FaceRecognitionNode(Node):
                 self.detector.confidence_threshold = float(prm.value)
             elif prm.name == 'min_face_size':
                 self.detector.min_face_size = int(prm.value)
+            elif prm.name == 'no_image_warn_s':
+                self.watchdog.timeout_s = float(prm.value)
             elif prm.name == 'process_every_n_frames':
                 if int(prm.value) < 1:
                     return SetParametersResult(successful=False, reason='must be >= 1')
                 self.every_n = int(prm.value)
         return SetParametersResult(successful=True)
 
+    def _check_input(self):
+        warning = self.watchdog.check()
+        if warning:
+            self.get_logger().warning(
+                f'{warning} Is the camera running and publishing on {self.get_parameter("image_topic").value}?')
+
     def _on_image(self, msg: Image):
+        recovered = self.watchdog.feed()
+        if recovered:
+            self.get_logger().info(recovered)
         self.frame_count += 1
         bgr = self.bridge.imgmsg_to_cv2(msg, desired_encoding='bgr8')
         self.latest_bgr = bgr

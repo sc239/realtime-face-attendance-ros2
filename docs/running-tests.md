@@ -1,0 +1,168 @@
+# Running tests on the live and replay setup
+
+Step-by-step procedures for the setup in the README ("Live test with a webcam on another machine"):
+a Windows laptop streams its webcam to a Linux host, which runs the pipeline in the `fa-dev` container.
+
+Most failed runs so far came from stray processes, not from the code: an old replay still writing to
+`/dev/video10`, a second launch running next to the first (anti-spoofing fell from about 3.5 to 0.6 FPS and
+two image streams got mixed), or a launch started before any video was on the device. Hence the clean slate
+before every run.
+
+Where each command runs:
+
+| Label | Where |
+|---|---|
+| WIN | Windows PowerShell on the camera laptop |
+| HOST | normal terminal on the Linux host |
+| BOX | inside the container: `docker exec -it fa bash`, then `source /ws/install/setup.bash` |
+
+Placeholders: `<linux-ip>` is the host's address (`hostname -I`; Wi-Fi addresses can change),
+`<camera-name>` the webcam name on Windows (`ffmpeg -list_devices true -f dshow -i dummy`).
+
+## 1. Container and terminals
+
+1. HOST: `ls -l /dev/video10`. If missing: `sudo modprobe v4l2loopback video_nr=10 card_label=WinCam exclusive_caps=1`
+   (needed after every reboot; `scripts/stream_receive.sh` and `scripts/play_clip.sh` do it too).
+2. HOST: `docker ps`. If `fa` is not listed: `xhost +local:` (once per login, for rqt windows), then
+   `scripts/dev_container.sh`. This terminal is now inside the container (terminal B). If Docker says the name
+   `fa` is in use, `docker rm -f fa` first.
+3. BOX (terminal B), once per session or after changes that are not symlinked:
+   `cd /ws && colcon build --symlink-install && source install/setup.bash`
+4. Every further BOX terminal: `docker exec -it fa bash`, then `source /ws/install/setup.bash`.
+
+Terminal B is the container's main shell: `exit` there stops and deletes the container (`--rm`). Files are
+safe on the host (repo, `~/clips`, `~/bags`); only the build in `/ws` is lost.
+
+| Terminal | Where | Runs |
+|---|---|---|
+| WIN | Windows | webcam sender |
+| A | HOST | receiver, or clip replay into `/dev/video10` |
+| B | BOX | `ros2 launch ...` |
+| C | BOX | parameter checks, topic echo, service calls |
+
+## 2. Clean slate (before every run)
+
+1. WIN: `Get-Process ffmpeg -ErrorAction SilentlyContinue`. If anything is listed: `Stop-Process -Name ffmpeg -Force`
+   (an old sender also blocks the webcam).
+2. HOST: `scripts/check_clean.sh`. It lists leftover `ffmpeg`, camera, replay and pipeline processes, including
+   those inside the container, and whoever holds `/dev/video10`. Good result: `Clean: ...`, exit code 0.
+3. If it lists anything: Ctrl+C the launch in terminal B, then on HOST `pkill -f "ffmpeg.*video10"`, and in BOX
+   `pkill -f face_attendance; pkill -f image_publisher; pkill -f v4l2_camera; pkill -f rqt_image_view`.
+   Run `scripts/check_clean.sh` again until it is clean.
+
+Rule: never start a second launch while another one runs.
+
+## 3. Live video (start order matters)
+
+`v4l2_camera` reads the video format once at start-up. If the launch starts before video is on
+`/dev/video10`, it fails with `Failed stream start` or pixel format `@ 0x0` and does not recover.
+
+1. HOST, terminal A: `scripts/stream_receive.sh` (waits quietly for the sender).
+2. WIN: `.\scripts\stream_windows.ps1 -ReceiverIp <linux-ip> -Camera "<camera-name>"`. Its window shows
+   `frame=... fps=30` counting up.
+3. Check video arrives: terminal A prints `frame=` lines at about 30 fps. If not: check `<linux-ip>`,
+   `ping <linux-ip>` from WIN, and the firewall (`sudo ufw allow 5000/udp`).
+
+For a recorded clip instead, skip 1 and 2: HOST, terminal A: `scripts/play_clip.sh ~/clips/<clip>.mkv`.
+
+## 4. Pipeline
+
+BOX, terminal B:
+
+```bash
+ros2 launch face_attendance attendance.launch.py video_device:=/dev/video10 view:=true
+```
+
+Good signs: `Requesting format: 640x480 YUYV` without `ERROR`, the expected number of enrolled faces, and no
+`No images received` warning. Bad sign: `Failed stream start`: Ctrl+C, check section 3, relaunch.
+
+BOX, terminal C:
+
+```bash
+ros2 param get /face_attendance/attendance_manager cooldown_s       # 300.0 for real tests
+ros2 topic hz /camera/image_raw
+ros2 topic echo /face_attendance/faces_verified --field faces --once
+ros2 topic echo /face_attendance/attendance_events
+```
+
+Write down any parameter you change for a test (e.g. `cooldown_s 0.0`) and set it back afterwards.
+
+### Throwaway data for tests and demos
+
+Every launch writes enrollments and attendance records to `~/.ros/face_attendance/` by default. Add
+`data_dir:=/tmp/fa_test` (both launch files) to use `/tmp/fa_test/faces` and `/tmp/fa_test/attendance.db`
+instead. `rm -rf /tmp/fa_test` in BOX undoes every enrollment and record of the test. Use it for replays:
+a replayed bag logs "present" records with the time of the recorded frames.
+
+## 5. After every run
+
+1. Ctrl+C the launch (B), then the receiver or clip replay (A), then the Windows sender (`q`). `exit` in C.
+2. HOST: `scripts/check_clean.sh` must report clean.
+3. Note the commit with the results: `git rev-parse --short HEAD`.
+
+## 6. Test procedures
+
+### Image test (deterministic, no camera)
+
+Sections 2 and 4 only; nothing in section 3 is needed.
+
+1. BOX, terminal B:
+   ```bash
+   ros2 launch face_attendance replay.launch.py \
+       file:=/ws/src/repo/face_attendance/test/data/image_T1.jpg data_dir:=/tmp/fa_test
+   ```
+2. BOX, terminal C: `ros2 topic echo /face_attendance/attendance_events`
+3. BOX, terminal D: `ros2 service call /face_attendance/enroll_face face_attendance_interfaces/srv/EnrollFace "{name: 't1_test'}"`
+
+Expected: the service answers `success=True, message='Enrolled "t1_test".'`, and terminal C prints one event
+with `identity: t1_test` and `liveness_score` about 0.995 a few seconds later. Repeat step 1 with
+`image_F1.jpg` and `image_F2.jpg` and the same `data_dir`: `faces_verified` shows `is_live: false`, identity
+`t1_test` or `unknown`, and no event. Afterwards: `rm -rf /tmp/fa_test`.
+
+### Cooldown (`cooldown_s` 300)
+
+With the live setup, terminal C echoing `attendance_events`. Write down the clock time of each step.
+
+| Step | Action | Expected |
+|---|---|---|
+| 1 | Sit in front of the camera, face the lens, 10 s (T0) | 1 event |
+| 2 to 5 | Leave 20 s, return 10 s, three times, all within 5 min of T0 | no new event |
+| 6 | At T0 + 5 min 30 s, sit for 10 s | a 2nd event |
+
+### Record and replay a bag
+
+Record (BOX, pipeline running): `scripts/record_bag.sh <name> 60`. It records `/camera/image_raw`, `faces`,
+`faces_verified` and `attendance_events` into `/bags/<name>` (about 27 MB per second, uncompressed).
+
+Replay (camera off, throwaway data, then in another BOX terminal play only the images):
+
+```bash
+ros2 launch face_attendance attendance.launch.py camera:=false data_dir:=/tmp/fa_bag
+ros2 bag play /bags/<name> --topics /camera/image_raw
+```
+
+The pipeline then processes the recorded frames as if they were live. Expect the first seconds to be slow
+(model warm-up) and events stamped with the recorded frame time, not the wall clock. Frame selection differs
+between replays because the pipeline is slower than 30 fps and drops frames.
+
+Smaller bags for sharing: `scripts/shrink_bag.sh <in> <out> [start-s] [duration-s]` (mcap `zstd_small`).
+
+### Demo GIF
+
+1. Start a replay (image test or bag) with `view:=true` so `rqt_image_view` shows `/face_attendance/debug_image`.
+2. HOST: `scripts/capture_window.sh /tmp/demo.mkv 15`, then click the rqt window.
+3. HOST: `START=1 DURATION=12 scripts/make_gif.sh /tmp/demo.mkv /tmp/demo.gif` (warns above 5 MB; lower
+   `WIDTH`, `FPS` or `DURATION`).
+
+## Symptoms
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| Old video appears | an old replay still writes to `/dev/video10` | section 2 |
+| `Failed stream start`, pixel format `@ 0x0` | launch started before video was on the device | section 3, then relaunch |
+| `Failed opening device /dev/video10` | container started without the device | restart the container after loading v4l2loopback |
+| Receiver idle, no `frame=` lines | nothing arrives from Windows | IP, sender running, ping, firewall |
+| Pipeline about 3 times slower than usual | two pipelines running | section 2 |
+| Odd, mixed results in a replay | two image publishers on `/camera/image_raw` | section 2 |
+| Windows sender cannot open the camera | an old Windows ffmpeg still holds it | section 2, step 1 |
+| `No images received ...` in the log | no frames on `image_topic` | sections 3 and 4 |

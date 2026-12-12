@@ -1,0 +1,343 @@
+# M0 baseline measurements
+
+Every number measured during M0 (milestone #2), by hand: `ros2 topic hz`, `ros2 topic delay`, the nodes'
+own timing logs, `docker stats`, `ros2 bag info` and counted attempts. Single person, single camera, single
+machine: these describe this setup, not general accuracy. M1 (#3) replaces the hand measurements with a script.
+
+Commits: sections 4 to 7e ran with repo HEAD `ef2bf50` and no uncommitted package changes; its package code is
+identical to `c34cec1` (v2.0 merge), `ef2bf50` only changed CI. Section 3 ran on `4ef8e1e` (and `8626cc3` for
+the enroll test). Section 7f ran on the `m0-baseline` branch; the exact commit was not noted, but the replay
+shows the no-images warning added in `f484030`, so it was that commit or later. All runs used the dev container from
+`docker/Dockerfile.dev` (ROS 2 Jazzy). Recordings, bags and echo logs named below stay on the test machine
+(they show my face), not in the repo.
+
+## 1. Setup
+
+| Item | Value |
+|---|---|
+| Processing machine | Intel Core i5-4570 (4 cores, 3.2 GHz, 2013), 7 GB RAM, AMD Radeon R7 370 (unused, CPU only) |
+| OS / ROS | Ubuntu 26.04 host, Docker `osrf/ros:jazzy-desktop` (ROS 2 Jazzy) |
+| Camera machine | Windows 10 laptop, Intel Core i5-5200U (2 cores, 2.2 GHz), 12 GB RAM |
+| Camera | "HD WebCam" (USB 04f2:b520), 640x480 @ 30 fps, YUYV |
+| Parameters | liveness_threshold 0.5, match_tolerance 0.6, detector_confidence 0.6, min_consecutive_frames 5, cooldown_s 300, process_every_n_frames 1 |
+
+## 2. Earlier reference numbers (before M0)
+
+| Item | Value | Conditions |
+|---|---|---|
+| Unit tests | 30 passed | CI: Humble + Jazzy containers, ~2 min per job |
+| Detection + liveness, v1 code | 76.5 ms/frame | 2-core cloud CPU, not this machine |
+| Detection + liveness, v2 code | 17.3 ms/frame | same 2-core cloud CPU |
+| Liveness score, v1 vs v2 | T1 0.9948 vs 0.9936, F1 0.0723 vs 0.0723, F2 0.1936 vs 0.1813 | same images, same labels |
+
+## 3. Replay test (image_publisher, no camera)
+
+Run on 2026-12-11 with `replay.launch.py` (branch `m0-baseline`, 4ef8e1e), Docker Jazzy, no viewer. Each image is 480x640 (portrait), published at 10 Hz. Only my face is enrolled, so "unknown" is the correct identity for all three.
+
+| Image | Face width | Identity (match distance) | Liveness | is_live | Correct? |
+|---|---|---|---|---|---|
+| T1 (real) | 207 px | unknown (0.748) | 0.995 | True | yes |
+| F1 (spoof) | 223 px | unknown (0.701) | 0.072 | False | yes |
+| F2 (spoof) | 252 px | unknown (0.734) | 0.194 | False | yes |
+
+Results are deterministic: the same image gives exactly the same numbers on every run.
+
+| Speed (steady state, one pipeline) | Value |
+|---|---|
+| Recognition (detection + dlib embedding) | 3.4-3.9 FPS, 255-290 ms/frame |
+| Anti-spoofing | usually 3.0-4.0 FPS, 190-265 ms/frame; some 5 s windows drop to 1.7-2.4 FPS, 400-560 ms |
+
+The same image every frame still gives varying anti-spoofing times, so the variation comes from CPU contention between the nodes, not from the input (newest-frame processing and thread limits, #3).
+
+Pitfall seen: a second launch left running in another terminal doubled the CPU load (anti-spoofing fell to 0.6-1.1 FPS) and mixed the two images on `/camera/image_raw`, so the synchronizer can pair boxes from one image with the other. Check `ps` for leftover nodes before each run.
+
+Enroll on T1 and attendance event (2026-12-12, `8626cc3`, `replay.launch.py data_dir:=/tmp/fa_test`, fresh
+container, nothing else running): enrollment succeeded, one event `t1_test` with liveness 0.9948, logged 3.2 s
+after the enroll call (node log times). Faces and database were written only under `/tmp/fa_test`.
+
+Not measured yet: `process_every_n_frames 3`, `view:=true` against `false`.
+
+## 4. Stream (Windows to Linux)
+
+| Item | Value |
+|---|---|
+| Network | Wi-Fi, ping RTT avg 43 ms (min 23, max 79), 0% loss |
+| Encode (Windows ffmpeg) | H.264 ultrafast, yuv420p, 640x480 @ 30 fps, ~1.53 Mbit/s, speed 1.01x |
+| Encode drops | 3 of ~11,600 frames in 6.5 min (~0.03%) |
+| Windows ffmpeg CPU | 4-7 % |
+| Decode (Linux ffmpeg to /dev/video10) | 30 fps, speed 1.03-1.04x |
+| Corrupt UDP packets | 1 in ~2.5 min |
+| Linux ffmpeg CPU / RAM | 8-12 % / 165 MB |
+| Stream delay, glass to ffplay (stopwatch photo) | not measured |
+
+## 5. Live pipeline speed (webcam stream, inside ROS)
+
+Run 1 conditions: stream 30 fps into /dev/video10, `view:=true` (one rqt_image_view window, rendering
+on CPU, switched between /camera/image_raw and debug_image), nobody enrolled, one face (me) in frame.
+
+| Item | How | Value |
+|---|---|---|
+| Camera input rate | `ros2 topic hz /camera/image_raw` | 7.2-12.5 Hz (settled ~7.5), gaps up to 1.57 s (stream sends 30 fps) |
+| Recognition output rate | `ros2 topic hz /face_attendance/faces` | ~3.5 Hz (3.46-3.76), gaps 0.26-0.34 s, very steady |
+| Final output rate | `ros2 topic hz /face_attendance/faces_verified` | ~2.3 Hz (1.6-3.5), gaps up to 1.11 s |
+| Processing delay | `ros2 topic delay /face_attendance/faces_verified` | mean ~1.2-1.5 s (settled 1.46 s), max 4.2 s, std dev ~1.2 s; first samples ~3.4 s (startup) |
+| Recognition time | launch log | ~285 ms/frame (272-295), 3.2-3.5 FPS, steady |
+| Anti-spoofing time | launch log | ~450 ms/frame (344-594), 1.6-2.7 FPS, very variable |
+| Container CPU / RAM | `docker stats fa` | 354 % of 400 % (all 4 cores nearly full) / 899 MiB (12 %), 106 processes/threads |
+| Total delay, glass to debug_image (stopwatch photo) | | not measured |
+| `view:=false` (no viewer), run 2 | see below | ~5 Hz in / delay ~0.4-0.5 s / CPU 343-355 % / RAM ~810 MiB |
+| `process_every_n_frames 3` | | not measured |
+
+Observations, run 1:
+- Pipeline works live: debug_image shows a box on my face, "unknown" (not enrolled yet) with liveness ~0.95.
+- debug_image visibly lags the raw camera view.
+- Only 7-12 of 30 fps reach ROS: the CPU is saturated (pipeline + ffmpeg decode + viewer drawing on CPU).
+- Delay (~1.4 s mean, up to 4.2 s) is much larger than the processing time (~0.3-0.5 s): frames wait in
+  queues (anti-spoofing sync queue_size=30, recognition queue) and old frames get processed instead of
+  the newest one. Candidate M1 fix: keep only the newest frame, limit PyTorch/OpenCV threads.
+- `ros2 topic delay` min of 0.01 s is not a meaningful processing time; use mean and max.
+- Anti-spoofing live (~450 ms) is far slower than on still images earlier (110-572 ms, 17 ms for
+  detection + liveness on the cloud CPU): the 2 MiniFASNet models compete with dlib, OpenCV and
+  ffmpeg for 4 cores. Its time swings a lot; recognition (single-threaded dlib) stays steady.
+
+### Run 2: `view:=false`, otherwise same as run 1
+
+| Item | Value |
+|---|---|
+| /camera/image_raw | 4.4-5.8 Hz (two tries, ~5.5 Hz settled), gaps up to 1.4 s |
+| /face_attendance/faces_verified | 16 Hz falling to 8.4 Hz, gaps of 0.000 s: backlog being flushed after the restart, not a steady rate |
+| `ros2 topic delay` faces_verified | first sample 4.2 s (startup), then mean settled 0.35-0.5 s, max 4.2 s |
+| Recognition time (log) | mostly 276-305 ms (3.0-3.6 FPS), sometimes 151-173 ms (5.4-5.6 FPS) |
+| Anti-spoofing time (log) | 180-564 ms (1.8-4.6 FPS) |
+| docker stats (3 samples) | CPU 343-355 %, RAM 809-811 MiB, 78 PIDs (106 with viewer) |
+
+Run 1 vs run 2:
+- Removing the viewer saved ~90 MiB RAM and 28 threads, but CPU stayed at ~350 %: the viewer is not the
+  main CPU cost, the pipeline itself is.
+- Mean delay was lower (~0.45 s vs ~1.4 s), but the camera input rate was also lower (~5 vs ~7.5 Hz) and
+  each measurement only ran 15-60 s, so this is not a clean comparison.
+- Short `ros2 topic hz` windows right after a restart are distorted by queue flushing (rates above the
+  input rate, zero-length gaps). For M1: warm up 30 s, then measure 60 s, ideally with a script on a
+  recorded bag so every run sees the same frames.
+
+## 6. Live accuracy (count attempts, don't estimate)
+
+First live check (run 3, `view:=true`):
+- Enrollment via `/face_attendance/enroll_face` {name: 'swarnava'}: success ("Enrolled "swarnava".").
+- Box turned green with my name; attendance event fired: identity swarnava, liveness_score 0.9938.
+- Phone photo of me: red box, "SPOOF" (qualitative, not counted yet).
+
+Tests with `cooldown_s 0.0`, sitting close to the camera (normal desk distance), daylight.
+
+| Test | Attempts | Correct | Notes |
+|---|---|---|---|
+| Me, normal light: recognized and logged | 10 | 10 | event ~1 s after sitting down (rough, by eye) |
+| Me, low light | see 7e | | measured as a sweep instead of counted attempts |
+| Me, side face | not counted | | shown as "unknown" at any distance (recognition, not liveness) |
+| Me at ~1 m from the camera | not counted | | red box "SPOOF": real face rejected as spoof at distance |
+| Phone photo spoof: rejected (no event) | 10 | 10 | 0 events in 10 tries |
+| Printed photo spoof | not tested yet | | |
+| Unknown person (live) stays "unknown" | not tested yet | | |
+| Two faces in frame | not tested yet | | |
+| Phone screen replay (video of me) | not tested yet | | |
+| Cooldown: no duplicate event (`cooldown_s` 300.0, confirmed with `ros2 param get`) | 1 run | pass | 2 events in total, 365 s apart (00:18:43 and 00:24:48 local), liveness 0.946 and 0.957. Nothing logged in between, while I left and returned to the frame (return times were not written down). Second event after the 300 s cooldown expired |
+
+## 7. Scores (`ros2 topic echo /face_attendance/faces_verified --field faces`)
+
+20 s per condition, 26 complete messages each (files: real.txt, spoof.txt). Single session, one person,
+one phone, normal daylight. Box width: real ~157-167 px, phone photo ~235-263 px (phone held closer).
+
+| Item | Median | Range | Per-frame result |
+|---|---|---|---|
+| liveness_score, real me | 0.9936 | 0.9668-0.9980 | 26/26 live |
+| liveness_score, phone photo spoof | 0.00004 | 0.000003-0.0132 | 26/26 spoof |
+| match_distance, me | 0.255 | 0.214-0.308 | 26/26 "swarnava" |
+| match_distance, phone photo of me | 0.364 | 0.343-0.538 | 26/26 "swarnava" |
+| match_distance, unknown person | 0.70-0.75 | | from the T1/F1/F2 replay images (section 3), not a live person |
+
+Findings:
+- Liveness separates real and spoof by a wide margin in this test: lowest real 0.967 vs highest spoof
+  0.013, so the 0.5 threshold sits far from both. Only one phone, one light setting, 26 frames each:
+  not a general accuracy claim.
+- Recognition alone is fooled by the photo (identified as "swarnava", distance 0.34-0.54, under the 0.6
+  tolerance). Only the anti-spoofing step stops it: this is exactly why the liveness check exists.
+- The photo's highest distance (0.538) is close to the 0.6 tolerance; an unknown person's distance will
+  show how much margin the tolerance really has.
+
+## 7b. Distance sweep (leaning back in the chair and coming back up, ~90 s)
+
+File: distance.txt (185 messages, ~2 Hz), bag: ~/bags/distance_01 (camera + faces_verified).
+Face width in pixels is the distance proxy (bigger = closer). For reference, normal desk distance in the
+earlier score test gave ~157-167 px.
+
+| Face width | Frames | Judged live | Liveness median | Liveness range | Match distance median |
+|---|---|---|---|---|---|
+| 115-140 px | 32 | 32/32 (100 %) | 0.985 | 0.916-0.999 | 0.34 |
+| 105-115 px | 23 | 23/23 (100 %) | 0.774 | 0.566-0.988 | 0.34 |
+| 95-105 px | 56 | 26/56 (46 %) | 0.492 | 0.360-0.943 | 0.34 |
+| 85-95 px | 62 | 15/62 (24 %) | 0.440 | 0.107-0.714 | 0.35 |
+| 75-85 px | 12 | 0/12 (0 %) | 0.184 | 0.114-0.379 | 0.34 |
+
+Findings:
+- Recognition holds over the whole sweep: always "swarnava", match distance max 0.49 (tolerance 0.6).
+- Liveness is the stage that fails with distance: reliable down to ~105 px face width, about a coin flip
+  at ~95-105 px, mostly rejected below ~95 px, always rejected below ~85 px. This is the "SPOOF at ~1 m"
+  seen by eye.
+- Since attendance needs 5 live frames in a row, events stop well before 50 % per-frame liveness:
+  in practice the working range ends around 105-110 px face width with this camera and stream.
+- Confounds: leaning back also tilts the head and changes the light on the face; the face also loses
+  fine texture through the 640x480 H.264 stream, which the liveness model relies on. Face width was not
+  converted to metres (camera field of view not measured).
+
+## 7c. Compression A/B on one recording (does the H.264 stream cause the far-distance SPOOF?)
+
+Method: one 60 s sweep recorded on Windows losslessly (x264 -qp 0, yuv422p, 640x480@30, 1801 frames,
+no drops). A copy was re-encoded with the live stream settings (x264 ultrafast, zerolatency, g 30,
+yuv420p, ~1.34 Mbit/s vs ~1.5 live). Each file was looped into /dev/video10 and the pipeline run with
+view:=false; faces_verified echoed for 130 s (~2 loops). Same motion, light and pose in both runs.
+Pipeline speed similar in both (recognition ~3.3-3.7 FPS, anti-spoofing ~1.4-2.0 FPS).
+
+| Face width | Lossless: live (median) | Stream-quality copy: live (median) | Earlier live sweep (7b) |
+|---|---|---|---|
+| 140-175 px | 33/33, 100 % (0.970) | 30/30, 100 % (0.986) | not reached |
+| 115-140 px | 62/62, 100 % (0.940) | 57/57, 100 % (0.973) | 100 % (0.985) |
+| 105-115 px | 20/26, 77 % (0.611) | 31/33, 94 % (0.629) | 100 % (0.774) |
+| 95-105 px | 56/56, 100 % (0.621) | 58/58, 100 % (0.697) | 46 % (0.492) |
+| 85-95 px | 47/55, 85 % (0.554) | 53/54, 98 % (0.597) | 24 % (0.440) |
+| 80-85 px | none | 7/8, 88 % (0.553) | 0 % at 75-85 (0.184) |
+
+Recognition: always "swarnava", match distance max 0.42 (lossless) / 0.40 (stream).
+
+Findings:
+- Compression is NOT the cause. The stream-quality copy is as good as lossless, slightly better
+  (differences are within noise of a few frames).
+- Distance does shrink the margin: median liveness falls from ~0.97 close up to ~0.55-0.70 at
+  85-105 px, just above the 0.5 threshold, in both versions.
+- The earlier live sweep (7b) failed at the same widths that pass here, so its failures came from
+  conditions of that session, most likely head tilt while leaning back and/or different light, not from
+  the encoding. With a thin margin, small changes in pose or light flip the decision.
+- Not yet isolated: live Wi-Fi path (packet loss/corruption) vs offline re-encode. Unlikely to matter
+  (1 corrupt packet in ~2.5 min measured earlier).
+
+## 7d. Head-tilt sweep (lossless, chin up ~20 deg)
+
+Recording: 60 s lossless, same light as 7c. First ~35 s leaning back in the chair with the chin tilted
+up, then rolling the chair back and coming forward (head still tilted). Replayed with view:=false,
+130 s echo (~2 loops, 300 messages). Speed: recognition ~3.4-3.7 FPS, anti-spoofing ~1.3-1.8 FPS.
+
+| Face width | Tilted: judged live (median) | Upright, same light (7c lossless) |
+|---|---|---|
+| 140-175 px | 5/45, 11 % (0.358) | 100 % (0.970) |
+| 115-140 px | 15/66, 23 % (0.365) | 100 % (0.940) |
+| 105-115 px | 13/40, 32 % (0.464) | 77 % (0.611) |
+| 95-105 px | 13/55, 24 % (0.393) | 100 % (0.621) |
+| 85-95 px | 0/11, 0 % (0.188) | 85 % (0.554) |
+
+Other numbers: 83 of 300 messages had no face at all (detector lost the tilted face, both loops at
+the same part of the clip). Identity still always "swarnava", but match distance went up to 0.55
+(tolerance 0.6; upright max was 0.42).
+
+Findings:
+- Head pose is a strong cause on its own: with the chin up, a real face is mostly called SPOOF even
+  close up (11 % live at 140-175 px vs 100 % upright). Distance is not needed to make it fail.
+- This explains the earlier live sweep (7b) well: leaning back naturally tilts the head.
+- Tilt also hurts detection (28 % of messages empty) and pushes recognition near its tolerance.
+- Lighting is not tested by this run (pose dominates). Still needs the dim-light upright sweep.
+
+## 7e. Dim-light sweep (lossless, head upright)
+
+Recording: 60 s lossless, room dimmed, head upright, same kind of lean/roll motion. Replayed with
+view:=false, 130 s echo (449 messages). Speed with a face: recognition ~3.4-3.8 FPS, anti-spoofing
+~1.7-2.1 FPS. While no face was found the meters read up to 16 FPS / 6 ms (the meter averages frames with and without faces; fix tracked in #3).
+
+| Face width | Dim: judged live (median) | Upright, normal light (7c lossless) |
+|---|---|---|
+| 140-185 px | 38/44, 86 % (0.850) | 100 % (0.970) |
+| 115-140 px | 59/108, 55 % (0.631) | 100 % (0.940) |
+| 105-115 px | 14/14, 100 % (0.759) | 77 % (0.611) |
+| 95-105 px | 15/19, 79 % (0.662) | 100 % (0.621) |
+| 85-95 px | 24/28, 86 % (0.649) | 85 % (0.554) |
+| 75-85 px | 1/19, 5 % (0.274) | not reached |
+
+Other numbers: 217 of 449 messages (48 %) had no face detected, mostly at desk distance (normal light:
+0). Identity "swarnava" 230 times, "unknown" twice (match 0.74); swarnava match distance up to 0.53.
+
+Findings:
+- Dim light mainly breaks detection: about half the time no face is found at all. That alone would
+  delay or block attendance events.
+- Liveness is hurt only in parts: most widths stay 79-100 % live, but one stretch of the clip at
+  ~125-140 px reads very low (0.04-0.4) in both loops, which pulls 115-140 px down to 55 %. Likely a
+  moment of shadow or pose in the recording; not explained yet.
+- Below ~85 px liveness fails (5 %), consistent with the "too far" limit.
+- Recognition margin shrinks in dim light (2 unknowns, max match 0.53).
+
+Overall from 7b-7e: head pose is the strongest cause of real faces being called SPOOF; dim light
+mainly costs detections; compression does not matter; distance thins the margin and fails below
+~85 px.
+
+Sampling note for 7b-7e: the pipeline is slower than the camera, so each run analysed only about
+2.3 of the 30 frames per second (~8 %, ~140 frames per 60 s loop) and drops the rest by design.
+130 s of echo covers each part of the clip about twice, so every distance/pose is sampled, but which
+exact frames are picked differs from run to run. The large effects (e.g. 11 % vs 100 %) are far
+beyond that noise; differences of a few percentage points are not. For exact, repeatable numbers,
+M1 (#3) adds an offline evaluation that processes every frame of a recording in lock-step.
+
+## 7f. 60 s rosbag (live webcam stream, `view:=true`)
+
+Recorded 2026-12-12 at 00:57:16 local (23:57:16 UTC) with `ros2 bag record -o /bags/m0_live_60s /camera/image_raw /face_attendance/faces /face_attendance/faces_verified`. Script: sit 0 to 15 s, phone photo of my face 15 to 30 s, leave the frame 30 to 40 s, come back 40 to 60 s (timing by hand, about 5 s off).
+
+| Item | Value |
+|---|---|
+| Duration | 57.6 s (the record command needs a moment to start) |
+| Size | 1.4 GiB (mcap), kept on the local machine, not in git |
+| `/camera/image_raw` | 1656 messages, about 28.7 Hz (stream is 30 fps) |
+| `/face_attendance/faces` | 277 messages |
+| `/face_attendance/faces_verified` | 245 messages (32 fewer than `faces`, about 12 %: anti-spoofing, the slower node, skips frames) |
+| `/face_attendance/attendance_events` | not recorded in this bag |
+
+What the bag shows (`faces_verified` in 5 s steps; "live" and "spoof" count faces judged live or not live):
+
+| Seconds | Messages | Empty | Live | Spoof | Liveness range | Phase |
+|---|---|---|---|---|---|---|
+| 0-5 | 18 | 0 | 18 | 0 | 0.82-0.99 | sitting |
+| 5-10 | 10 | 0 | 10 | 0 | 0.63-0.96 | sitting |
+| 10-15 | 15 | 0 | 15 | 0 | 0.88-1.00 | sitting |
+| 15-20 | 7 | 0 | 5 | 4 | 0.00-1.00 | photo raised |
+| 20-25 | 11 | 0 | 2 | 17 | 0.00-0.51 | phone photo |
+| 25-30 | 15 | 0 | 0 | 15 | 0.00-0.00 | phone photo |
+| 30-35 | 40 | 36 | 0 | 8 | 0.00-0.37 | leaving |
+| 35-40 | 57 | 57 | 0 | 0 | - | away |
+| 40-45 | 38 | 36 | 2 | 0 | 0.62-0.69 | coming back |
+| 45-50 | 10 | 0 | 4 | 6 | 0.03-0.72 | sitting down |
+| 50-55 | 13 | 0 | 12 | 1 | 0.39-0.84 | sitting |
+| 55-60 | 11 | 0 | 11 | 0 | 0.62-0.94 | sitting |
+
+Findings:
+- Phone photo: from 25 s on every face is spoof with liveness 0.00 (15 of 15), and the photo is still recognised as "swarnava", so liveness is what stops it. Over 20 to 30 s: 32 spoof against 2 live. The two live frames (liveness up to 0.51) are at the moment the photo came up; a vote of 5 live frames in a row does not fire on 2 isolated frames.
+- Real face, first 15 s: 43 of 43 frames live, but the lowest liveness is 0.63, not far above the 0.5 threshold.
+- Coming back: 6 of 10 frames in the 45 to 50 s step were judged spoof (liveness down to 0.03) while sitting down and moving; stable live only from about 50 s. This is the pose and movement effect from 7d (planned fixes: a "too far" rule in #3, head-pose gating with tracking in #6), seen live.
+- Some frames in the first 5 s and while leaving or returning were labelled "unknown" (a partly visible face), not counted.
+- Message rate: about 11 per second with nobody in front of the camera against about 3 per second with a face.
+- Events in the live run: the three events printed by the echo terminal (01:02:12, 01:07:15 and 01:12:27 local) all fall after the bag ended, so they say nothing about the recording. The echo was probably started later. The events topic was not in the bag (`scripts/record_bag.sh` now records it).
+
+Replay check (2026-12-12, about 01:39 local): the pipeline was started without a webcam and `ros2 bag play /bags/m0_live_60s --topics /camera/image_raw` fed the recorded images (rqt_image_view showed boxes). Result:
+- One attendance event, "Marked present: swarnava (liveness 0.98)". Its stamp is 1797033439.5, which is 3.4 s into the original recording, so the event carries the time of the recorded frame, not the wall clock. It fired about 6 s after playback began, because the first frames were slow while the models warmed up (0.0 FPS, 813 ms recognition, 2211 ms anti-spoofing in the first window).
+- No second event when I came back at about 40 s (cooldown 300 s).
+- Speed in the replay matches the live runs: 3.3 to 3.7 FPS (about 265 to 300 ms) recognition with a face in frame, 20 FPS and above with nobody in frame.
+- A camera warning appeared about 6 s after the bag finished (the line was cut off in the paste), most likely the no-images watchdog (B2) firing.
+- The replay writes "present" records into the same `attendance.db` with the old frame times. Clear the database before real use or demos.
+- Replaying is not deterministic frame for frame: the pipeline picks different frames each time (the M1 offline evaluation, #3, will fix this).
+
+## 8. Problems seen
+
+- `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
+- Service paths are `/face_attendance/enroll_face` and `/face_attendance/get_attendance` (not under the node names).
+- rqt shows amdgpu / radeonsi errors in Docker: no GPU access, falls back to CPU rendering (harmless).
+- v4l2_camera "Failed opening device /dev/video10": container was started without `--device /dev/video10`.
+  Devices can't be added to a running container; restart it with the flag.
+- v4l2_camera "Failed mapping device memory" / "Current pixel format: @ 0x0": nothing was writing into
+  /dev/video10 (Part C stopped). Order must be: Windows stream, then Part C, then launch.
+- New terminals get "permission denied" on the Docker socket until the user logs out and back in after
+  `usermod -aG docker` (`newgrp docker` only fixes the current terminal).
+- Stray processes (an old replay writing to /dev/video10, a second launch) slowed or corrupted runs;
+  `scripts/check_clean.sh` and `docs/running-tests.md` were added for this.
