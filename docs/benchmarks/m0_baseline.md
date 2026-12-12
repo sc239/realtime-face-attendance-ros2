@@ -1,12 +1,15 @@
 # M0 baseline measurements
 
 Every number measured during M0 (milestone #2), by hand: `ros2 topic hz`, `ros2 topic delay`, the nodes'
-own timing logs, `docker stats` and counted attempts. Single person, single camera, single machine: these
-describe this setup, not general accuracy. M1 (#3) replaces the hand measurements with a script.
+own timing logs, `docker stats`, `ros2 bag info` and counted attempts. Single person, single camera, single
+machine: these describe this setup, not general accuracy. M1 (#3) replaces the hand measurements with a script.
 
-Repo HEAD during the runs: `ef2bf50`, no uncommitted package changes. Its package code is identical to
-`c34cec1` (v2.0 merge); `ef2bf50` only changed CI. The runs used the dev container from `docker/Dockerfile.dev`.
-Recordings, bags and echo logs named below stay on the test machine (they show my face), not in the repo.
+Commits: sections 4 to 7e ran with repo HEAD `ef2bf50` and no uncommitted package changes; its package code is
+identical to `c34cec1` (v2.0 merge), `ef2bf50` only changed CI. Section 3 ran on `4ef8e1e` (and `8626cc3` for
+the enroll test). Section 7f ran on the `m0-baseline` branch; the exact commit was not noted, but the replay
+shows the no-images warning added in `f484030`, so it was that commit or later. All runs used the dev container from
+`docker/Dockerfile.dev` (ROS 2 Jazzy). Recordings, bags and echo logs named below stay on the test machine
+(they show my face), not in the repo.
 
 ## 1. Setup
 
@@ -48,7 +51,11 @@ The same image every frame still gives varying anti-spoofing times, so the varia
 
 Pitfall seen: a second launch left running in another terminal doubled the CPU load (anti-spoofing fell to 0.6-1.1 FPS) and mixed the two images on `/camera/image_raw`, so the synchronizer can pair boxes from one image with the other. Check `ps` for leftover nodes before each run.
 
-Not done yet: `process_every_n_frames 3`, `view:=true` vs `false`, enroll-on-T1 attendance event.
+Enroll on T1 and attendance event (2026-12-12, `8626cc3`, `replay.launch.py data_dir:=/tmp/fa_test`, fresh
+container, nothing else running): enrollment succeeded, one event `t1_test` with liveness 0.9948, logged 3.2 s
+after the enroll call (node log times). Faces and database were written only under `/tmp/fa_test`.
+
+Not measured yet: `process_every_n_frames 3`, `view:=true` against `false`.
 
 ## 4. Stream (Windows to Linux)
 
@@ -125,14 +132,15 @@ Tests with `cooldown_s 0.0`, sitting close to the camera (normal desk distance),
 | Test | Attempts | Correct | Notes |
 |---|---|---|---|
 | Me, normal light: recognized and logged | 10 | 10 | event ~1 s after sitting down (rough, by eye) |
-| Me, low light | not tested yet | | |
+| Me, low light | see 7e | | measured as a sweep instead of counted attempts |
 | Me, side face | not counted | | shown as "unknown" at any distance (recognition, not liveness) |
 | Me at ~1 m from the camera | not counted | | red box "SPOOF": real face rejected as spoof at distance |
 | Phone photo spoof: rejected (no event) | 10 | 10 | 0 events in 10 tries |
 | Printed photo spoof | not tested yet | | |
-| Unknown person stays "unknown" | not tested yet | | |
+| Unknown person (live) stays "unknown" | not tested yet | | |
 | Two faces in frame | not tested yet | | |
-| Cooldown: no duplicate event | not tested yet | | |
+| Phone screen replay (video of me) | not tested yet | | |
+| Cooldown: no duplicate event (`cooldown_s` 300.0, confirmed with `ros2 param get`) | 1 run | pass | 2 events in total, 365 s apart (00:18:43 and 00:24:48 local), liveness 0.946 and 0.957. Nothing logged in between, while I left and returned to the frame (return times were not written down). Second event after the 300 s cooldown expired |
 
 ## 7. Scores (`ros2 topic echo /face_attendance/faces_verified --field faces`)
 
@@ -145,7 +153,7 @@ one phone, normal daylight. Box width: real ~157-167 px, phone photo ~235-263 px
 | liveness_score, phone photo spoof | 0.00004 | 0.000003-0.0132 | 26/26 spoof |
 | match_distance, me | 0.255 | 0.214-0.308 | 26/26 "swarnava" |
 | match_distance, phone photo of me | 0.364 | 0.343-0.538 | 26/26 "swarnava" |
-| match_distance, unknown person | not tested yet | | |
+| match_distance, unknown person | 0.70-0.75 | | from the T1/F1/F2 replay images (section 3), not a live person |
 
 Findings:
 - Liveness separates real and spoof by a wide margin in this test: lowest real 0.967 vs highest spoof
@@ -274,6 +282,52 @@ exact frames are picked differs from run to run. The large effects (e.g. 11 % vs
 beyond that noise; differences of a few percentage points are not. For exact, repeatable numbers,
 M1 (#3) adds an offline evaluation that processes every frame of a recording in lock-step.
 
+## 7f. 60 s rosbag (live webcam stream, `view:=true`)
+
+Recorded 2026-12-12 at 00:57:16 local (23:57:16 UTC) with `ros2 bag record -o /bags/m0_live_60s /camera/image_raw /face_attendance/faces /face_attendance/faces_verified`. Script: sit 0 to 15 s, phone photo of my face 15 to 30 s, leave the frame 30 to 40 s, come back 40 to 60 s (timing by hand, about 5 s off).
+
+| Item | Value |
+|---|---|
+| Duration | 57.6 s (the record command needs a moment to start) |
+| Size | 1.4 GiB (mcap), kept on the local machine, not in git |
+| `/camera/image_raw` | 1656 messages, about 28.7 Hz (stream is 30 fps) |
+| `/face_attendance/faces` | 277 messages |
+| `/face_attendance/faces_verified` | 245 messages (32 fewer than `faces`, about 12 %: anti-spoofing, the slower node, skips frames) |
+| `/face_attendance/attendance_events` | not recorded in this bag |
+
+What the bag shows (`faces_verified` in 5 s steps; "live" and "spoof" count faces judged live or not live):
+
+| Seconds | Messages | Empty | Live | Spoof | Liveness range | Phase |
+|---|---|---|---|---|---|---|
+| 0-5 | 18 | 0 | 18 | 0 | 0.82-0.99 | sitting |
+| 5-10 | 10 | 0 | 10 | 0 | 0.63-0.96 | sitting |
+| 10-15 | 15 | 0 | 15 | 0 | 0.88-1.00 | sitting |
+| 15-20 | 7 | 0 | 5 | 4 | 0.00-1.00 | photo raised |
+| 20-25 | 11 | 0 | 2 | 17 | 0.00-0.51 | phone photo |
+| 25-30 | 15 | 0 | 0 | 15 | 0.00-0.00 | phone photo |
+| 30-35 | 40 | 36 | 0 | 8 | 0.00-0.37 | leaving |
+| 35-40 | 57 | 57 | 0 | 0 | - | away |
+| 40-45 | 38 | 36 | 2 | 0 | 0.62-0.69 | coming back |
+| 45-50 | 10 | 0 | 4 | 6 | 0.03-0.72 | sitting down |
+| 50-55 | 13 | 0 | 12 | 1 | 0.39-0.84 | sitting |
+| 55-60 | 11 | 0 | 11 | 0 | 0.62-0.94 | sitting |
+
+Findings:
+- Phone photo: from 25 s on every face is spoof with liveness 0.00 (15 of 15), and the photo is still recognised as "swarnava", so liveness is what stops it. Over 20 to 30 s: 32 spoof against 2 live. The two live frames (liveness up to 0.51) are at the moment the photo came up; a vote of 5 live frames in a row does not fire on 2 isolated frames.
+- Real face, first 15 s: 43 of 43 frames live, but the lowest liveness is 0.63, not far above the 0.5 threshold.
+- Coming back: 6 of 10 frames in the 45 to 50 s step were judged spoof (liveness down to 0.03) while sitting down and moving; stable live only from about 50 s. This is the pose and movement effect from 7d (planned fixes: a "too far" rule in #3, head-pose gating with tracking in #6), seen live.
+- Some frames in the first 5 s and while leaving or returning were labelled "unknown" (a partly visible face), not counted.
+- Message rate: about 11 per second with nobody in front of the camera against about 3 per second with a face.
+- Events in the live run: the three events printed by the echo terminal (01:02:12, 01:07:15 and 01:12:27 local) all fall after the bag ended, so they say nothing about the recording. The echo was probably started later. The events topic was not in the bag (`scripts/record_bag.sh` now records it).
+
+Replay check (2026-12-12, about 01:39 local): the pipeline was started without a webcam and `ros2 bag play /bags/m0_live_60s --topics /camera/image_raw` fed the recorded images (rqt_image_view showed boxes). Result:
+- One attendance event, "Marked present: swarnava (liveness 0.98)". Its stamp is 1797033439.5, which is 3.4 s into the original recording, so the event carries the time of the recorded frame, not the wall clock. It fired about 6 s after playback began, because the first frames were slow while the models warmed up (0.0 FPS, 813 ms recognition, 2211 ms anti-spoofing in the first window).
+- No second event when I came back at about 40 s (cooldown 300 s).
+- Speed in the replay matches the live runs: 3.3 to 3.7 FPS (about 265 to 300 ms) recognition with a face in frame, 20 FPS and above with nobody in frame.
+- A camera warning appeared about 6 s after the bag finished (the line was cut off in the paste), most likely the no-images watchdog (B2) firing.
+- The replay writes "present" records into the same `attendance.db` with the old frame times. Clear the database before real use or demos.
+- Replaying is not deterministic frame for frame: the pipeline picks different frames each time (the M1 offline evaluation, #3, will fix this).
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
@@ -285,3 +339,5 @@ M1 (#3) adds an offline evaluation that processes every frame of a recording in 
   /dev/video10 (Part C stopped). Order must be: Windows stream, then Part C, then launch.
 - New terminals get "permission denied" on the Docker socket until the user logs out and back in after
   `usermod -aG docker` (`newgrp docker` only fixes the current terminal).
+- Stray processes (an old replay writing to /dev/video10, a second launch) slowed or corrupted runs;
+  `scripts/check_clean.sh` and `docs/running-tests.md` were added for this.
