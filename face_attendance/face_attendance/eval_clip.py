@@ -12,7 +12,8 @@ running the models again:
 
     ros2 run face_attendance eval_clip summarize /clips/eval/lossless --liveness-threshold 0.4
     ros2 run face_attendance eval_clip summarize /clips/eval/bag --by-time 5
-    ros2 run face_attendance eval_clip summarize /clips/eval/spoof --from-s 10 --to-s 50 --cooldown 0
+    ros2 run face_attendance eval_clip summarize /clips/eval/spoof --from-s 10 --to-s 50 --cooldown 0 \\
+        --voter-fps 3,6,10,15,0
 """
 import argparse
 import os
@@ -55,13 +56,24 @@ def _add_settings_args(p):
                    help='voter: the live streak must last at least this many seconds (0: frame count only)')
     p.add_argument('--min-mean-liveness', type=float, default=0.6,
                    help='voter: mean liveness over the streak must reach this (0: off)')
-    p.add_argument('--voter-fps', type=float, default=3.0,
+    p.add_argument('--voter-fps', type=_rates, default=[3.0],
                    help='feed the voter at most this many frames per second, like the live pipeline with a face '
-                        'in view (default 3; 0 = every frame)')
+                        'in view; a comma list prints one line per rate, e.g. 3,6,10,15,0 (default 3; 0 = every '
+                        'frame)')
     p.add_argument('--by-time', type=float, default=None, metavar='S',
                    help='also print a table per S-second bin of the clip time')
     p.add_argument('--from-s', type=float, default=None, help='judge only frames from this clip time on (s)')
     p.add_argument('--to-s', type=float, default=None, help='judge only frames before this clip time (s)')
+
+
+def _rates(text):
+    try:
+        rates = [float(x) for x in text.split(',') if x.strip()]
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'not a number list: {text}')
+    if not rates or any(r < 0 for r in rates):
+        raise argparse.ArgumentTypeError('rates must be 0 or above')
+    return rates
 
 
 def _settings(a):
@@ -119,7 +131,7 @@ def _print_summary(results_csv, timing_csv, a):
     frames = ev.segment(frames, a.from_s, a.to_s)
     timing = (ev.read_timing(timing_csv, {fr.index for fr in frames})
               if os.path.exists(timing_csv) else None)
-    print(ev.format_summary(header, frames, _settings(a), a.voter_fps or None, timing,
+    print(ev.format_summary(header, frames, _settings(a), a.voter_fps, timing,
                             a.by_time, a.from_s, a.to_s))
 
 
@@ -156,8 +168,6 @@ def main(argv=None):
         parser.error('--eval-confidence must not be above --detector-confidence')
     if a.by_time is not None and a.by_time <= 0:
         parser.error('--by-time must be above 0')
-    if a.voter_fps < 0:
-        parser.error('--voter-fps must not be negative')
     if a.from_s is not None and a.to_s is not None and a.to_s <= a.from_s:
         parser.error('--to-s must be above --from-s')
     a.func(a)

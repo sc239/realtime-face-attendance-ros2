@@ -70,6 +70,17 @@ def test_default_vote_is_time_based():
     assert ev.simulate_voter(frames_at(30, seq), ev.Settings(cooldown_s=0.0)) == []
 
 
+def test_summary_total_row_and_time_columns():
+    seq = [[face(w=100)]] * 10 + [[face(w=200, name=UNKNOWN, dist=0.7)]] * 10 + [[face(det=0.4)]] * 5
+    frames = frames_at(10, seq)
+    text = ev.format_summary({'eval_confidence': '0.3'}, frames, ev.Settings(), [3.0, 0], by_time=1.0)
+    assert '          all |    20 |' in text
+    assert 'not counted: 5 detection(s)' in text
+    row = [ln for ln in text.splitlines() if ln.strip().startswith('1-2 |')][0]
+    assert row.split('|')[-2].strip() == '10' and row.split('|')[-1].strip() == '0.700'
+    assert '  at 3 fps' in text and '  at every frame' in text
+
+
 def test_subsample_keeps_requested_rate():
     frames = frames_at(30, [[]] * 90)
     kept = ev.subsample(frames, 3.0)

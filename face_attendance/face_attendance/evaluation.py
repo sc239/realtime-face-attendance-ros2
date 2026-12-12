@@ -15,7 +15,7 @@ import os
 import statistics
 import time
 from dataclasses import dataclass
-from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Tuple, Union
 
 import cv2
 import numpy as np
@@ -281,6 +281,25 @@ def width_table(frames: Sequence[Frame], s: Settings) -> List[Dict[str, object]]
     return table
 
 
+def width_total(frames: Sequence[Frame], s: Settings) -> Dict[str, object]:
+    """The same numbers as one width_table row, over every kept face."""
+    faces = [f for fr in frames for f in kept(fr, s)]
+    dists = [f.match_distance for f in faces if f.match_distance >= 0]
+    ids: Dict[str, int] = {}
+    for f in faces:
+        name = decide(f, s)[0]
+        ids[name] = ids.get(name, 0) + 1
+    return {'bin': 'all', 'faces': len(faces), 'live': sum(1 for f in faces if decide(f, s)[1]),
+            'liveness_median': statistics.median(f.liveness for f in faces) if faces else None,
+            'match_median': statistics.median(dists) if dists else None,
+            'match_max': max(dists) if dists else None, 'identities': ids}
+
+
+def weak_faces(frames: Sequence[Frame], s: Settings) -> int:
+    """Faces found at the evaluation confidence but below detector_confidence (the node drops them)."""
+    return sum(1 for fr in frames for f in fr.faces if f.det_score < s.detector_confidence)
+
+
 def segment(frames: Sequence[Frame], from_s: Optional[float] = None, to_s: Optional[float] = None) -> List[Frame]:
     """Frames with from_s <= t < to_s (either limit may be None)."""
     return [fr for fr in frames
@@ -296,12 +315,15 @@ def time_table(frames: Sequence[Frame], s: Settings, bin_s: float) -> List[Dict[
     for k in sorted(bins):
         frs = bins[k]
         faces = [f for fr in frs for f in kept(fr, s)]
+        dists = [f.match_distance for f in faces if f.match_distance >= 0]
         table.append({
             'start': k * bin_s, 'end': (k + 1) * bin_s, 'frames': len(frs),
             'empty': sum(1 for fr in frs if not kept(fr, s)),
             'faces': len(faces), 'live': sum(1 for f in faces if decide(f, s)[1]),
             'liveness_median': statistics.median(f.liveness for f in faces) if faces else None,
             'width_median': statistics.median(f.w for f in faces) if faces else None,
+            'unknown': sum(1 for f in faces if decide(f, s)[0] == UNKNOWN),
+            'match_max': max(dists) if dists else None,
         })
     return table
 
@@ -357,11 +379,25 @@ def read_timing(path: str, frame_indices: Optional[set] = None) -> Dict[str, Lis
     return out
 
 
+def _row(r: Dict[str, object]) -> str:
+    ids = ', '.join(f'{k} {v}' for k, v in sorted(r['identities'].items()))
+    mm = '-' if r['match_median'] is None else f'{r["match_median"]:.3f}'
+    mx = '-' if r['match_max'] is None else f'{r["match_max"]:.3f}'
+    if not r['faces']:
+        return f'{r["bin"]:>13} | {0:5d} | {"-":>14} | {"-":>15} | {mm:>12} | {mx:>9} |'
+    return (f'{r["bin"]:>13} | {r["faces"]:5d} | {r["live"]:4d} ({100.0 * r["live"] / r["faces"]:5.1f} %) '
+            f'| {r["liveness_median"]:15.3f} | {mm:>12} | {mx:>9} | {ids}')
+
+
 def format_summary(header: Dict[str, str], frames: Sequence[Frame], s: Settings,
-                   voter_fps: Optional[float] = None, timing: Optional[Dict[str, List[float]]] = None,
+                   voter_fps: Union[None, float, Sequence[Optional[float]]] = 3.0,
+                   timing: Optional[Dict[str, List[float]]] = None,
                    by_time: Optional[float] = None, from_s: Optional[float] = None,
-                   to_s: Optional[float] = None) -> str:
-    """Summary text. `frames` should already be cut to [from_s, to_s); the limits are only printed."""
+                   to_s: Optional[float] = None, max_events: int = 10) -> str:
+    """Summary text. `frames` should already be cut to [from_s, to_s); the limits are only printed.
+
+    `voter_fps` is one rate or a list of rates; None or 0 means every frame.
+    """
     lines = []
     lines.append(f'input: {header.get("input", "?")}   commit: {header.get("commit", "?")}')
     lines.append(f'settings: detector_confidence {s.detector_confidence}, match_tolerance {s.match_tolerance}, '
@@ -373,42 +409,52 @@ def format_summary(header: Dict[str, str], frames: Sequence[Frame], s: Settings,
     empty = sum(1 for fr in frames if not kept(fr, s))
     lines.append(f'frames: {len(frames)}, with no face: {empty} of {len(frames)} '
                  f'({100.0 * empty / max(len(frames), 1):.1f} %)')
+    weak = weak_faces(frames, s)
+    if weak:
+        lines.append(f'not counted: {weak} detection(s) with confidence {header.get("eval_confidence", "?")} '
+                     f'to {s.detector_confidence} (the node drops them)')
     lines.append('')
     lines.append('face width px | faces | judged live    | liveness median | match median | match max | identities')
     for r in width_table(frames, s):
-        ids = ', '.join(f'{k} {v}' for k, v in sorted(r['identities'].items()))
-        mm = '-' if r['match_median'] is None else f'{r["match_median"]:.3f}'
-        mx = '-' if r['match_max'] is None else f'{r["match_max"]:.3f}'
-        lines.append(f'{r["bin"]:>13} | {r["faces"]:5d} | {r["live"]:4d} ({100.0 * r["live"] / r["faces"]:5.1f} %) '
-                     f'| {r["liveness_median"]:15.3f} | {mm:>12} | {mx:>9} | {ids}')
+        lines.append(_row(r))
+    lines.append(_row(width_total(frames, s)))
     if by_time:
         lines.append('')
-        lines.append('time s        | frames | no face | faces | judged live    | liveness median | width median')
+        lines.append('time s        | frames | no face | faces | judged live    | liveness median | width median '
+                     '| unknown | match max')
         for r in time_table(frames, s, by_time):
             span = f'{r["start"]:g}-{r["end"]:g}'
             if r['faces']:
                 live = f'{r["live"]:4d} ({100.0 * r["live"] / r["faces"]:5.1f} %)'
                 med = f'{r["liveness_median"]:15.3f} | {r["width_median"]:12.0f}'
+                unk = f'{r["unknown"]:7d}'
             else:
-                live, med = f'{"-":>14}', f'{"-":>15} | {"-":>12}'
-            lines.append(f'{span:>13} | {r["frames"]:6d} | {r["empty"]:7d} | {r["faces"]:5d} | {live} | {med}')
+                live, med, unk = f'{"-":>14}', f'{"-":>15} | {"-":>12}', f'{"-":>7}'
+            mx = '-' if r['match_max'] is None else f'{r["match_max"]:.3f}'
+            lines.append(f'{span:>13} | {r["frames"]:6d} | {r["empty"]:7d} | {r["faces"]:5d} | {live} | {med} '
+                         f'| {unk} | {mx:>9}')
     lines.append('')
-    voter_frames = subsample(frames, voter_fps)
-    rate = f'{voter_fps:g} fps' if voter_fps else 'every frame'
-    events = simulate_voter(voter_frames, s)
-    lines.append(f'voter ({s.min_consecutive} in a row AND at least {s.min_streak_s:g} s AND mean liveness >= '
-                 f'{s.min_mean_liveness:g}, max gap {s.max_gap_s} s, cooldown {s.cooldown_s} s, '
-                 f'{rate}, {len(voter_frames)} frames): {len(events)} event(s)')
-    for e in events:
-        lines.append(f'  {e["identity"]} at {e["t"]:.2f} s (frame {e["frame"]}), '
-                     f'{e["delay_s"]:.2f} s after its live streak began')
+    lines.append(f'voter: {s.min_consecutive} live frames in a row AND at least {s.min_streak_s:g} s AND mean '
+                 f'liveness >= {s.min_mean_liveness:g}; max gap {s.max_gap_s:g} s, cooldown {s.cooldown_s:g} s')
+    rates = list(voter_fps) if isinstance(voter_fps, (list, tuple)) else [voter_fps]
+    for fps in rates:
+        voter_frames = subsample(frames, fps or None)
+        rate = f'{fps:g} fps' if fps else 'every frame'
+        events = simulate_voter(voter_frames, s)
+        lines.append(f'  at {rate} ({len(voter_frames)} frames): {len(events)} event(s)')
+        for e in events[:max_events]:
+            lines.append(f'    {e["identity"]} at {e["t"]:.2f} s (frame {e["frame"]}), '
+                         f'{e["delay_s"]:.2f} s after its live streak began')
+        if len(events) > max_events:
+            lines.append(f'    ... {len(events) - max_events} more')
     if timing:
         lines.append('')
-        lines.append('ms per frame      | with a face: p50 / p95 (n) | no face: p50 / p95 (n)')
+        lines.append(f'ms per frame      | with a detection: p50 / p95 (n) | no detection: p50 / p95 (n)'
+                     f'   (detections at confidence {header.get("eval_confidence", "?")})')
         for stage in ('detect_ms', 'embed_ms', 'liveness_ms'):
             parts = []
             for kind in ('face', 'no_face'):
                 v = timing.get(f'{stage}:{kind}', [])
                 parts.append(f'{percentile(v, 50):7.1f} / {percentile(v, 95):7.1f} ({len(v)})' if v else '-')
-            lines.append(f'{stage:17} | {parts[0]:>26} | {parts[1]:>22}')
+            lines.append(f'{stage:17} | {parts[0]:>31} | {parts[1]:>27}')
     return '\n'.join(lines)
