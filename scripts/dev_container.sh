@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Start the fa-dev container with the webcam loopback device, X11 for rqt and the repo, clips and bags mounted.
+# Start the fa-dev container with the webcam loopback device, X11 for rqt and the repo, clips, bags and
+# face data mounted. FA_DATA (default ~/fa_data) holds the enrolled faces and attendance.db, so they survive
+# the container; it is mounted at the default paths (/root/.ros/face_attendance). Files written there by the
+# container are owned by root.
 #
 #   scripts/dev_container.sh            # interactive shell
 #   scripts/dev_container.sh ros2 ...   # run one command
@@ -13,7 +16,8 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VIDEO_DEVICE="${VIDEO_DEVICE:-/dev/video10}"
 CLIPS="${CLIPS:-$HOME/clips}"
 BAGS="${BAGS:-$HOME/bags}"
-mkdir -p "$CLIPS" "$BAGS"
+FA_DATA="${FA_DATA:-$HOME/fa_data}"
+mkdir -p "$CLIPS" "$BAGS" "$FA_DATA"
 
 devices=()
 if [ -e "$VIDEO_DEVICE" ]; then
@@ -34,4 +38,5 @@ exec docker run "${tty_flags[@]}" --rm --name fa \
     -v "$REPO":/ws/src/repo \
     -v "$CLIPS":/clips \
     -v "$BAGS":/bags \
+    -v "$FA_DATA":/root/.ros/face_attendance \
     fa-dev "${@:-bash}"
