@@ -328,6 +328,46 @@ Replay check (2026-12-12, about 01:39 local): the pipeline was started without a
 - The replay writes "present" records into the same `attendance.db` with the old frame times. Clear the database before real use or demos.
 - Replaying is not deterministic frame for frame: the pipeline picks different frames each time (the M1 offline evaluation, #3, will fix this).
 
+## 7g. Offline evaluation (A6, `eval_clip`, every frame of each clip)
+
+Run on 2026-12-12, commit `3ceef67`, the four 60 s clips (1801 frames each), detector_confidence 0.6, match_tolerance 0.6, liveness_threshold 0.5, enrolled: swarnava. Every face was identified as swarnava, except 1 "unknown" frame in the dim clip.
+
+Lossless against stream copy (judged live in percent, liveness median in brackets, faces in the second line):
+
+| Face width | Lossless | Stream copy |
+|---|---|---|
+| 75-85 px | 71.4 % (0.532), n=14 | 45.7 % (0.495), n=35 |
+| 85-95 px | 90.5 % (0.585), n=398 | 93.0 % (0.595), n=385 |
+| 95-105 px | 99.1 % (0.632), n=464 | 99.8 % (0.718), n=458 |
+| 105-115 px | 87.6 % (0.588), n=217 | 95.8 % (0.631), n=216 |
+| 115-140 px | 100 % (0.943), n=457 | 100 % (0.966), n=461 |
+| 140-175 px | 100 % (0.975), n=251 | 100 % (0.986), n=246 |
+| Match distance max | 0.476 | 0.450 |
+
+Tilt (chin up) and dim light:
+
+| Face width | Tilt | Dim light |
+|---|---|---|
+| 75-85 px | - | 6.0 % (0.286), n=100 |
+| 85-95 px | 0.8 % (0.219), n=119 | 82.4 % (0.629), n=170 |
+| 95-105 px | 18.0 % (0.380), n=434 | 83.7 % (0.676), n=166 |
+| 105-115 px | 17.9 % (0.353), n=302 | 89.9 % (0.679), n=148 |
+| 115-140 px | 18.3 % (0.317), n=573 | 54.6 % (0.589), n=756 |
+| 140-175 px | 21.8 % (0.386), n=280 | 88.0 % (0.739), n=83 |
+| 175 px and up | - | 91.7 % (0.847), n=24 |
+| Frames with no face | 93 of 1801 (5.2 %) | 354 of 1801 (19.7 %) |
+| Match distance max | 0.547 | 0.594 (115-140 px), 0.762 (1 unknown frame) |
+
+Findings:
+- The all-frame numbers agree with the live-sampled ones in 7c, 7d and 7e within a few points, so the sampling in the live runs was fair for the live-percentages.
+- **The live empty-frame percentages were too high.** Empty frames are processed at 10 to 20 FPS and frames with a face at about 3 FPS, so empty frames are over-represented among the logged messages. Tilt: 28 % of messages against 5.2 % of frames. Dim: 48 % of messages against 19.7 % of frames. In dim light the detector misses about 1 frame in 5, not about half.
+- **Distance with an upright head:** real faces are judged live 88 to 99 % of the time down to 85 px and only 46 to 71 % at 75 to 85 px. The 24 to 46 % at 85 to 105 px in the leaning-back sweep (7b) was therefore most likely posture changing together with distance. The liveness margin is still thin at 85 to 115 px (medians 0.59 to 0.72 against 0.5).
+- **Compression:** the stream copy is not worse than lossless (median liveness 0.04 to 0.09 higher at 85 to 115 px).
+- **Pose:** chin up gives only 18 to 22 % live at every width (1708 faces). Pose is the main cause of SPOOF on real faces.
+- **Dim light** also lowers liveness at 115 to 140 px (54.6 % live against 100 % in normal light) and raises the highest genuine match distance to 0.594, close to the 0.6 tolerance. One frame went to "unknown" at 0.762.
+- **Speed per frame (frames with a face):** detection 5.5 to 6.0 ms (p50), embedding 240 to 247 ms (p50, p95 up to 255 ms), liveness 14 to 18 ms (p50, p95 62 to 113 ms). The dlib embedding is the bottleneck. The live anti-spoofing node reported 190 to 560 ms for its step, so most of that is probably CPU contention between the nodes and what the node's number covers (fix list A2, A8), not model compute.
+- **Voter:** the simulation at every frame (30 fps) fires 0.13 s after a live streak starts, which is not what the live system does (about 3 frames per second processed, so 5 frames take about 1.7 s). `summarize` now feeds the voter 3 frames per second by default (c4542f8; `--voter-fps 0` for every frame).
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
