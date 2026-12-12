@@ -179,6 +179,22 @@ the live pipeline processes with a face in view (`--voter-fps 0` for every frame
 event the voter would have logged. Recognition uses the faces enrolled in `~/.ros/face_attendance/faces` (`--face-db-dir` to change).
 About 0.35 s per frame with a face on an i5-4570, so roughly 10 minutes for a 60 s clip.
 
+### Latency benchmark (bag replay, p50 and p95)
+
+Measures how long each frame takes from the camera topic to `faces` (recognition) and to `faces_verified`
+(anti-spoofing), with queues and dropped frames included, on the `m0_live_60s` bag. How and why:
+[decisions D6](decisions.md#d6-how-latency-is-measured-a6-baseline-script).
+
+1. Close the browser and anything else heavy. HOST: `scripts/check_clean.sh` (must be clean).
+2. HOST: `scripts/bench_latency.sh <commit> <name> 3`, e.g. `scripts/bench_latency.sh 07232f2 base 3`.
+   About 8 minutes for 3 runs. It builds that commit in a throwaway container and prints the key lines of
+   each run; full summaries are in `~/clips/latency/<name>_<commit>_<i>_summary.txt`.
+3. Check each summary: `publishers` must be 1 for every topic (no `WARNING` line), and the `machine` lines
+   show free memory, swap and load at start and end. Note them with the result.
+
+Compare commits with the "with a face" rows (p50 and p95): frames without a face take a few ms and hide the
+real cost. Run-to-run spread on the same commit is the noise; a change has to beat it.
+
 ### Demo GIF
 
 Display-free: the frames come straight from the `debug_image` topic, so this works under Wayland, in the

@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Latency of the pipeline on a recorded bag (run in BOX, with nothing else running: scripts/check_clean.sh).
+#
+#   scripts/run_latency.sh <bag> <out_prefix> [warmup-s=30] [duration-s=60]
+#   scripts/run_latency.sh /bags/m0_live_60s /clips/latency/base_1
+#
+# Starts attendance.launch.py without a camera (view off, throwaway data_dir, so nothing is written to the
+# real database), waits until both models are loaded, starts scripts/latency_bench.py, then plays the bag's
+# /camera/image_raw in a loop at recorded speed. Writes <out_prefix>_summary.txt, _events.csv and
+# _launch.log. Set PIPELINE_COMMIT if the built package is not this checkout.
+set -euo pipefail
+
+if [ $# -lt 2 ]; then
+    sed -n '2,10p' "$0"
+    exit 2
+fi
+BAG="$1"
+OUT="$2"
+WARMUP="${3:-30}"
+DURATION="${4:-60}"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DATA="$(mktemp -d /tmp/fa_latency.XXXXXX)"
+mkdir -p "$(dirname "$OUT")"
+LOG="${OUT}_launch.log"
+
+NODES='face_recognition_node|anti_spoofing_node|attendance_manager_node|ros2 bag play'
+if pgrep -f "$NODES" >/dev/null; then
+    echo "Pipeline nodes or a bag player are already running; stop them first:" >&2
+    pgrep -af "$NODES" >&2
+    exit 1
+fi
+
+# Each background job runs in its own process group (setsid), so cleanup stops the launch AND its nodes:
+# stopping only `ros2 launch` can leave the nodes running, and a second run would then measure two pipelines.
+groups=()
+cleanup() {
+    for g in "${groups[@]}"; do kill -TERM -- "-$g" 2>/dev/null || true; done
+    for _ in $(seq 1 20); do pgrep -f "$NODES" >/dev/null || break; sleep 0.5; done
+    for g in "${groups[@]}"; do kill -KILL -- "-$g" 2>/dev/null || true; done
+    if pgrep -f "$NODES" >/dev/null; then
+        echo "warning: processes still running after cleanup:" >&2
+        pgrep -af "$NODES" >&2
+    fi
+    rm -rf "$DATA"
+}
+trap cleanup EXIT
+
+setsid ros2 launch face_attendance attendance.launch.py camera:=false view:=false data_dir:="$DATA" >"$LOG" 2>&1 &
+groups+=($!)
+
+ready=0
+for _ in $(seq 1 180); do
+    if grep -q 'MiniFASNet models' "$LOG" && grep -q 'Listening on' "$LOG"; then ready=1; break; fi
+    sleep 1
+done
+if [ "$ready" != 1 ]; then
+    echo "Pipeline did not start within 180 s; see $LOG" >&2
+    exit 1
+fi
+
+note="bag $BAG (/camera/image_raw, --loop, rate 1), attendance.launch.py camera:=false view:=false, default params"
+python3 "$HERE/latency_bench.py" "$OUT" --warmup "$WARMUP" --duration "$DURATION" \
+    --note "$note" ${PIPELINE_COMMIT:+--pipeline-commit "$PIPELINE_COMMIT"} &
+bench=$!
+sleep 2
+# A small read-ahead queue: the default 1000 images (about 0.9 GB) pushes a 7 GB machine into swap.
+setsid ros2 bag play "$BAG" --topics /camera/image_raw --loop --read-ahead-queue-size 30 >"${OUT}_play.log" 2>&1 &
+groups+=($!)
+wait "$bench"

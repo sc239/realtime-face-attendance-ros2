@@ -145,3 +145,50 @@ passes at every frame (14 events).
 path makes the launch files and `eval_clip` work with no extra arguments.
 
 **Known cost.** Files written by the container are owned by root on the host.
+
+## D6. How latency is measured (A6 baseline script)
+
+**Context.** Hand measurements with `ros2 topic delay` and the node logs were noisy and not comparable (M0
+sections 5 and 7f). M1 needs one repeatable number per change.
+
+**Decision.** `scripts/run_latency.sh` starts the pipeline without a camera (throwaway `data_dir`, view off),
+waits until both models are loaded, then loops `/camera/image_raw` of the `m0_live_60s` bag at recorded speed.
+`scripts/latency_bench.py` listens to the images, `faces` and `faces_verified` and matches them by header
+stamp. Warm-up 30 s, then 60 s measured (about one pass through the 57.6 s bag). Reported per stage and end to
+end: p50, p95, max and count, split into frames with and without a face, plus the message rates and how many
+images each node processed.
+
+Choices inside it:
+- **Receive time in one listener process**, not timestamps written by the nodes: one clock, no code change in
+  the nodes, so the same script measures the M1 start commit and every later commit. The numbers include
+  queueing, which is what a user feels.
+- **The listener reads only the stamp from the raw image bytes** (no deserialization), so it adds almost no
+  load at 30 Hz.
+- **Same Docker settings as the dev container** (`--net=host --ipc=host`) with its own `ROS_DOMAIN_ID`. In a
+  container with Docker's default 64 MB `/dev/shm` and its own network, large images were lost between
+  processes (recognition got its first image 41 s after playback began, then a 12 s gap), which measures
+  Docker, not the pipeline.
+- **`ros2 bag play --read-ahead-queue-size 30`.** The default queue of 1000 images (about 0.9 GB) pushed the
+  7 GB machine into swap: recognition's first frame took 23.8 s and only 1.2 images per second arrived.
+- **Machine state in every summary** (available memory, swap in use, load average at start and end). The dev
+  machine also runs a desktop and a browser; a run under memory pressure is visible in its own summary
+  instead of silently slower.
+- **The pipeline is built from a `git archive` of the commit under test** and the script from the current
+  checkout, so the M1 start commit can be measured with the new script. Both commits are printed.
+
+- **Each run stops its launch and bag player as whole process groups and refuses to start if pipeline nodes
+  are already running**, and the summary prints the publisher count per topic (a `WARNING` if any is not 1).
+  The first 3-run attempt did not do this: stopping `ros2 launch` left its nodes running, so runs 2 and 3
+  measured two and three pipelines at once (recognition published 119 % and 176 % as many `faces` messages
+  as there were images, load average up to 18). Those runs were discarded.
+- **Matches older than 10 s are dropped.** A looped bag repeats every stamp each pass; if the listener missed
+  an image on the second pass, its `faces` message was matched with the first pass (a 62 s "latency").
+
+**Alternatives.** Timestamps published by each node (more precise per stage, but needs node changes and so
+cannot measure the start commit); `ros2 topic delay` (one topic at a time, image header against wall clock,
+min of 0.01 s seen in M0, A7); a fixed list of frames fed in lock-step (that is `eval_clip`, which measures
+compute, not the live behaviour with queues and drops).
+
+**Known limits.** Best-effort image delivery drops frames under load, both for the nodes and for the
+listener; the summary prints how many `faces` messages had no image seen by the listener. Delivery of large
+images at 30 Hz is part of what is measured.
