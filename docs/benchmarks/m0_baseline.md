@@ -238,7 +238,7 @@ the same part of the clip). Identity still always "swarnava", but match distance
 (tolerance 0.6; upright max was 0.42).
 
 Findings:
-- Head pose is a strong cause on its own: with the chin up, a real face is mostly called SPOOF even
+- UPDATE (log 7h): pose_grid_P0 (chin up, chin down, left, right) did NOT reproduce this, so the claim below is unproven and the cause of this clip is open. Original text: head pose is a strong cause on its own: with the chin up, a real face is mostly called SPOOF even
   close up (11 % live at 140-175 px vs 100 % upright). Distance is not needed to make it fail.
 - This explains the earlier live sweep (7b) well: leaning back naturally tilts the head.
 - Tilt also hurts detection (28 % of messages empty) and pushes recognition near its tolerance.
@@ -363,10 +363,60 @@ Findings:
 - **The live empty-frame percentages were too high.** Empty frames are processed at 10 to 20 FPS and frames with a face at about 3 FPS, so empty frames are over-represented among the logged messages. Tilt: 28 % of messages against 5.2 % of frames. Dim: 48 % of messages against 19.7 % of frames. In dim light the detector misses about 1 frame in 5, not about half.
 - **Distance with an upright head:** real faces are judged live 88 to 99 % of the time down to 85 px and only 46 to 71 % at 75 to 85 px. The 24 to 46 % at 85 to 105 px in the leaning-back sweep (7b) was therefore most likely posture changing together with distance. The liveness margin is still thin at 85 to 115 px (medians 0.59 to 0.72 against 0.5).
 - **Compression:** the stream copy is not worse than lossless (median liveness 0.04 to 0.09 higher at 85 to 115 px).
-- **Pose:** chin up gives only 18 to 22 % live at every width (1708 faces). Pose is the main cause of SPOOF on real faces.
+- **Pose (revised in 7h):** in `sweep_tilt` (leaning back in the chair, chin up) only 18 to 22 % of 1708 faces are live at every width. `pose_grid_P0` did not reproduce it, so "pose is the main cause of SPOOF" is NOT established. Open: lean-back posture, session light or something else.
 - **Dim light** also lowers liveness at 115 to 140 px (54.6 % live against 100 % in normal light) and raises the highest genuine match distance to 0.594, close to the 0.6 tolerance. One frame went to "unknown" at 0.762.
 - **Speed per frame (frames with a face):** detection 5.5 to 6.0 ms (p50), embedding 240 to 247 ms (p50, p95 up to 255 ms), liveness 14 to 18 ms (p50, p95 62 to 113 ms). The dlib embedding is the bottleneck. The live anti-spoofing node reported 190 to 560 ms for its step, so most of that is probably CPU contention between the nodes and what the node's number covers (fix list A2, A8), not model compute.
 - **Voter:** the simulation at every frame (30 fps) fires 0.13 s after a live streak starts, which is not what the live system does (about 3 frames per second processed, so 5 frames take about 1.7 s). `summarize` now feeds the voter 3 frames per second by default (c4542f8; `--voter-fps 0` for every frame).
+
+## 7h. Offline evaluation, five new clips (commit `07232f2`, 2026-12-12 afternoon)
+
+Lossless 640x480, 1801 frames each, detector_confidence 0.6, match_tolerance 0.6, liveness_threshold 0.5, enrolled: swarnava only. All clips are with my home glasses except `accessories_P0`. Voter at 3 fps unless stated. Files: `time_tables.txt` (by-time tables, 5 s bins).
+Name note: `spoof_photo_held_by_P0` is me holding an iPad with a photo of me (no friend). The output text still says `spoof_photo_held_by_A.mkv` inside because the evaluation ran before the rename; the CSVs were renamed afterwards.
+
+**far_upright_P0** (starts close, rolls back in the chair, looks at the camera): width 187 px at 0 to 5 s down to 99 px at 55 to 60 s (last frame 91 px).
+- Judged live 100 % in every width bin down to 85 px (85-95 px: 15 of 15, 95-105: 116 of 116, 105-115: 182 of 182). Liveness medians 0.85 to 0.87 at 85 to 115 px. Match max 0.571 (all "swarnava").
+- 299 of 1801 frames (16.6 %) have no face, but not because of distance: 94 of 150 at 10 to 15 s (width about 184, close), 77 at 35 to 40 s (width 126), and none at all from 40 to 60 s (width 120 down to 99). Cause not known (maybe the face cut off by the frame edge when close, or looking away); ask me what I did then.
+- The clip never went below 91 px, so the point where a real face stops working is NOT found. Voter: 1 event at 2.83 s.
+
+**pose_grid_P0** (chin up 7 s, further up 12 s, down 19 s, further down 23 s, left 30 s, centre about 42 s, right 45 s, further right 50 s):
+- Liveness holds through every pose: 100 % live in every 5 s bin from 0 to 50 s, 97.1 % at 55 to 60 s. Lowest bin median 0.759 (25 to 30 s, after "further down").
+- Detection is lost at the extremes: no-face frames 104 of 150 at 10 to 15 s and 80 at 15 to 20 s (chin up and further up), 110 at 50 to 55 s (further right). 370 of 1801 (20.5 %) in total.
+- 173 of 1068 faces at 140 to 175 px are "unknown" (match up to 0.742). When in the clip is not known yet (needs the CSV).
+
+**accessories_P0** (sunglasses from the start, cap without specs from about 30 s, scarf without specs and cap from 48 s):
+- Liveness is not affected: 99.7 % live at 140 to 175 px, 100 % at 175 px and up, lowest 5 s bin 93.3 %.
+- Detection: 349 of 1801 (19.4 %) no-face frames, in bursts at 10 to 15 s (92), 35 to 40 s (62), 40 to 45 s (39). Recognition: 93 of 1452 faces (6.4 %) "unknown", match max 0.747. Which accessory causes which burst is not separated yet.
+
+**spoof_screen_P0** (face to the camera until about 17 s, then looking left for the iPad with a video of me, held close at about 22 s, moving back, bends for a tilt at about 55 s):
+- 0 to 20 s my real face: 99 to 100 % live (width 181 to 149).
+- iPad video phase, 20 to 35 s (255 faces): 20 to 25 s 26 of 57 live (45.6 %, median 0.357, width 89); 25 to 30 s 43 of 122 (35.2 %, 0.320, width 77); 30 to 35 s 2 of 76 (2.6 %, 0.109, width 67). From 35 s to the end no face is found at all (25 s).
+- From 22 s on, the faces under 95 px: 45 of 229 judged live (19.7 %); by width <75 px: 7 of 79, 75-85 px: 21 of 104, 85-95 px: 17 of 46. **The closer the screen, the more often it is called live.**
+- Voter at 3 fps: 0 events. **Voter at every frame, cooldown 0, from 22 s: 14 events (27.03 s, then 27.83 to 28.23 s).** The attack passes when the pipeline sees every frame.
+
+**spoof_photo_held_by_P0** (looking at the camera and often aside, iPad with my photo up at about 21 to 23 s, moves back, bends at about 55 s):
+- Photo phase 20 to 40 s: 20 to 25 s 35 of 140 live (25 %, includes the real face before the photo came up), 25 to 30 s 2 of 150 (1.3 %, median 0.010), 30 to 35 s 7 of 102 (6.9 %), 35 to 40 s 1 of 10; no face from 40 s to the end.
+- From 23 s, faces under 95 px: 10 of 322 live (about 3 %), best case 5.7 % at <75 px, 0 of 147 at 75 to 95 px. 0 events at 3 fps and also 0 at every frame with cooldown 0. The photo is the stronger case for the model.
+
+**Comparison with `sweep_tilt` (7d, 7g)** (same person, same camera, other session):
+
+| | `sweep_tilt` | `pose_grid_P0` chin up (5 to 20 s) |
+|---|---|---|
+| Judged live | 18 % (every 5 s bin 0 to 33 %) | 100 % (medians 0.93 to 0.95) |
+| No-face frames | 5.2 % | 202 of 450 |
+| Upright medians at 85 to 115 px | 0.55 to 0.65 (7g sweep clips) | 0.85 to 0.87 (far_upright_P0) |
+
+So the same person, the same camera and the same kind of chin-up tilt give opposite results, and the upright margin itself was 0.2 to 0.3 lower in the morning session. Hypotheses, not tested: (1) the light or time of day of the morning session gave a thinner margin and the tilt pushed it under 0.5; (2) leaning back in the chair (whole body, camera sees the face from below) differs from tilting the head on an upright body; (3) glasses reflections. The test is to repeat the 7d movement now (`tilt_repeat_P0`).
+
+Findings:
+1. **Upright real faces stay live down to 85 px** (88 to 99 % in the morning clips, 100 % in `far_upright_P0`). Liveness is not what limits distance down to 85 px. The farthest the upright face went is 91 px, so the limit for detection and recognition is still unmeasured.
+2. **The margin moves between sessions** (median 0.85 to 0.87 now against 0.55 to 0.65 earlier at the same width). A fixed 0.5 sits on different margins on different days. Record light and time in the clip log.
+3. **The screen video is the weak spot**: 20 % of small fake faces live, and it grows with size. No spoof clip has a fake face above 95 px, because the iPad was held at arm's length. The case "device close, fake face 140 to 250 px" is **untested**; the earlier large photo spoofs (F1 223 px 0.072, F2 252 px 0.194) were photos, not video.
+4. **The voter is only as safe as the frame rate.** 5 consecutive live frames at 3 fps need about 1.4 s; at 30 fps they need 0.13 s. Any speed-up from M1 (A3, A1, A4) makes the screen attack easier unless the vote is made time-based (fix list B8).
+   Done in M1 (B8): the vote is now time-based, 0 events on this attack at 3, 6, 10, 15 fps and every frame, see [decisions D1](../decisions.md#d1-time-based-vote-b8). The 3 fps voter lines in this section ran at about 2.9 fps because of a rounding bug in `summarize`, fixed in `c4a14f2` (D4); the conclusions do not change.
+5. **Strangers and extreme poses overlap in distance**: my own "unknown" frames reach 0.742 (pose grid) and 0.775 (looking sideways at the iPad), the same range as the stranger images (0.70 to 0.75). Harmless here (unknown means no event), but a real stranger below 0.6 is not measured at all (friend clips).
+6. **Tooling quirk to check**: in `summarize --from-s`, the width table lists only the bins up to 95 px; the segment has 295 (screen) and 412 (photo) faces, the rows add up to 229 and 322. The faces at 115 px and up after the attack began are missing from the table, which is exactly where a close iPad would show up. Check the CSV, or ask the other chat to fix the table.
+   Resolved, see [decisions D3](../decisions.md#d3-e1-was-not-a-missing-width-bin): the rows were complete; the larger count was the timing `n` (frames with a detection at confidence 0.3). `summarize` now prints an `all` row and the weak detections.
+7. Per frame with a face (all five clips): detection 6 ms, embedding 240 to 250 ms (p95 up to 254), liveness 14.5 to 30.7 ms (p95 54 to 92). Embedding is the bottleneck, as before.
 
 ## 8. Problems seen
 
