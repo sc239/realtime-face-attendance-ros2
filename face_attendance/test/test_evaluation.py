@@ -64,6 +64,8 @@ def test_subsample_keeps_requested_rate():
     frames = frames_at(30, [[]] * 90)
     kept = ev.subsample(frames, 3.0)
     assert len(kept) == 9
+    rounded = [ev.Frame(i, round(i / 30.0, 4), []) for i in range(300)]   # times as the CSV stores them
+    assert [len(ev.subsample(rounded, r)) for r in (3, 6, 10, 15)] == [30, 60, 100, 150]
     assert ev.subsample(frames, None) == frames
 
 

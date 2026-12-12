@@ -305,14 +305,20 @@ def time_table(frames: Sequence[Frame], s: Settings, bin_s: float) -> List[Dict[
 
 
 def subsample(frames: Sequence[Frame], fps: Optional[float]) -> List[Frame]:
-    """Keep frames at most `fps` per second (all frames if fps is None), to mimic a slower pipeline."""
-    if not fps:
+    """Keep frames at most `fps` per second (all frames if fps is None), to mimic a slower pipeline.
+
+    Slots lie on a fixed grid from the first frame, with a 1 ms tolerance for the rounded times in the
+    CSV, so 15 fps from a 30 fps clip keeps every 2nd frame and 3 fps every 10th.
+    """
+    if not fps or not frames:
         return list(frames)
-    out, next_t = [], -math.inf
+    period, eps = 1.0 / fps, 1e-3
+    out, next_t = [], frames[0].t
     for fr in frames:
-        if fr.t >= next_t - 1e-9:
+        if fr.t >= next_t - eps:
             out.append(fr)
-            next_t = fr.t + 1.0 / fps
+            while next_t <= fr.t + eps:
+                next_t += period
     return out
 
 
