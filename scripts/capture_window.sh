@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Screen-record one window (e.g. rqt_image_view showing /face_attendance/debug_image) on the Linux host.
+# Only works in an X11 session: under Wayland, x11grab records black frames. Use capture_topic.py there.
 #
 #   scripts/capture_window.sh demo.mkv 15      # click the window to record, records 15 s
 #
