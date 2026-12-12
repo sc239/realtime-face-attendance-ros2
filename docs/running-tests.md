@@ -161,7 +161,8 @@ container and over SSH. The container has no ffmpeg, so the GIF is built on the 
    `python3 /ws/src/repo/scripts/capture_topic.py /clips/gif_frames --max-frames 4 --seconds 20`
 4. BOX (B): Ctrl+C, then the same launch with `image_F1.jpg` (same `data_dir`). After the first `anti-spoofing:`
    line, BOX (C): the same `capture_topic.py` command again (same folder; files sort by time).
-5. HOST: `FPS=2 WIDTH=360 scripts/make_gif.sh ~/clips/gif_frames docs/media/demo_t1_f1.gif`
+5. Repeat step 4 with `image_F2.jpg`.
+6. HOST: `FPS=2 WIDTH=360 scripts/make_gif.sh ~/clips/gif_frames docs/media/demo_t1_f1_f2.gif`
    (4 frames each at 2 fps = 2 s per image; warns above 5 MB). Then `rm -rf /tmp/fa_gif` in BOX.
 
 The same capture works for a bag replay (`ros2 bag play ...`) with a longer `--seconds` and no `--max-frames`.
