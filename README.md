@@ -26,7 +26,12 @@ app. Clicking "login" ran anti-spoofing and recognition on a single frame.
 offline evaluation and latency benchmarks on recorded clips, camera calibration, replay regression tests in CI,
 a C++17 multi-face tracker with a Kalman filter, a C++ hot path, and 6-DoF head pose.
 
-<!-- Add a demo GIF here: record /face_attendance/debug_image with rqt_image_view or a screen recorder. -->
+<p align="center"><img src="docs/media/demo_t1_f1.gif" width="270"
+alt="Debug image: green box on an enrolled real face, red SPOOF box on a photo of a face"></p>
+
+`/face_attendance/debug_image` from an image replay: an enrolled real face (green, liveness 0.99) and a
+photographed face (red, SPOOF, liveness 0.07). Images: Minivision's sample images (see Credits), captured with
+`scripts/capture_topic.py`, steps in [docs/running-tests.md](docs/running-tests.md).
 
 Developed and tested with ROS2 **Jazzy** in Docker. CI builds and tests on **Humble**, **Jazzy** and **Lyrical**.
 
