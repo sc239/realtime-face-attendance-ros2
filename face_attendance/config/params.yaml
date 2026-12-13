@@ -14,6 +14,7 @@
 /**/anti_spoofing:
   ros__parameters:
     liveness_threshold: 0.5        # min probability of "real" to count a face as live
+    min_liveness_face_px: 85       # narrower faces are "too far": no live/spoof verdict, no vote (0 = off)
     sync_slop_s: 0.05
     publish_debug_image: true
 

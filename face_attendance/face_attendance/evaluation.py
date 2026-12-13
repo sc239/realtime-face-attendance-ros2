@@ -21,10 +21,12 @@ import cv2
 import numpy as np
 
 from .attendance import TemporalVoter
+from .liveness import is_too_far
 from .recognizer import UNKNOWN
 
 IMAGE_EXTENSIONS = ('.jpg', '.jpeg', '.png', '.bmp')
-WIDTH_BINS = [(0, 75), (75, 85), (85, 95), (95, 105), (105, 115), (115, 140), (140, 175), (175, 10000)]
+WIDTH_BINS = [(0, 40), (40, 55), (55, 65), (65, 75), (75, 85), (85, 95), (95, 105), (105, 115), (115, 140),
+              (140, 175), (175, 10000)]
 
 RESULT_FIELDS = ['frame', 't_s', 'face', 'x', 'y', 'w', 'h', 'det_score',
                  'nearest', 'match_distance', 'liveness']
@@ -237,10 +239,15 @@ class Settings:
     cooldown_s: float = 300.0
     min_streak_s: float = 1.5
     min_mean_liveness: float = 0.6
+    min_liveness_face_px: int = 85
 
 
 def decide(face: Face, s: Settings) -> Tuple[str, bool]:
-    """(identity, is_live) as the nodes would publish them."""
+    """(identity, liveness score above the threshold), before the min_liveness_face_px limit.
+
+    The tables count this raw result at every width, so clips stay comparable and the limit can be
+    checked against the data. Use `votes` for what reaches the attendance vote.
+    """
     known = face.nearest != UNKNOWN and 0.0 <= face.match_distance <= s.match_tolerance
     return (face.nearest if known else UNKNOWN), face.liveness >= s.liveness_threshold
 
@@ -248,6 +255,11 @@ def decide(face: Face, s: Settings) -> Tuple[str, bool]:
 def kept(frame: Frame, s: Settings) -> List[Face]:
     """Faces the node would report at `s.detector_confidence`."""
     return [f for f in frame.faces if f.det_score >= s.detector_confidence]
+
+
+def votes(frame: Frame, s: Settings) -> List[Tuple[str, bool, float]]:
+    """(identity, is_live, liveness) of each face that the attendance manager would vote on."""
+    return [decide(f, s) + (f.liveness,) for f in kept(frame, s) if not is_too_far(f.w, s.min_liveness_face_px)]
 
 
 def _bin_label(lo: int, hi: int) -> str:
@@ -273,6 +285,7 @@ def width_table(frames: Sequence[Frame], s: Settings) -> List[Dict[str, object]]
             ids[name] = ids.get(name, 0) + 1
         table.append({
             'bin': _bin_label(lo, hi), 'faces': len(faces), 'live': live,
+            'too_far': sum(1 for f in faces if is_too_far(f.w, s.min_liveness_face_px)),
             'liveness_median': statistics.median(f.liveness for f in faces),
             'match_median': statistics.median(dists) if dists else None,
             'match_max': max(dists) if dists else None,
@@ -290,6 +303,7 @@ def width_total(frames: Sequence[Frame], s: Settings) -> Dict[str, object]:
         name = decide(f, s)[0]
         ids[name] = ids.get(name, 0) + 1
     return {'bin': 'all', 'faces': len(faces), 'live': sum(1 for f in faces if decide(f, s)[1]),
+            'too_far': sum(1 for f in faces if is_too_far(f.w, s.min_liveness_face_px)),
             'liveness_median': statistics.median(f.liveness for f in faces) if faces else None,
             'match_median': statistics.median(dists) if dists else None,
             'match_max': max(dists) if dists else None, 'identities': ids}
@@ -323,6 +337,7 @@ def time_table(frames: Sequence[Frame], s: Settings, bin_s: float) -> List[Dict[
             'liveness_median': statistics.median(f.liveness for f in faces) if faces else None,
             'width_median': statistics.median(f.w for f in faces) if faces else None,
             'unknown': sum(1 for f in faces if decide(f, s)[0] == UNKNOWN),
+            'too_far': sum(1 for f in faces if is_too_far(f.w, s.min_liveness_face_px)),
             'match_max': max(dists) if dists else None,
         })
     return table
@@ -355,8 +370,7 @@ def simulate_voter(frames: Sequence[Frame], s: Settings) -> List[Dict[str, objec
     voter = TemporalVoter(s.min_consecutive, s.max_gap_s, s.cooldown_s, s.min_streak_s, s.min_mean_liveness)
     events = []
     for fr in frames:
-        observations = [decide(f, s) + (f.liveness,) for f in kept(fr, s)]
-        for name in voter.update(fr.t, observations):
+        for name in voter.update(fr.t, votes(fr, s)):
             events.append({'identity': name, 't': fr.t, 'frame': fr.index,
                            'delay_s': fr.t - voter.streak_start(name)})
     return events
@@ -384,9 +398,9 @@ def _row(r: Dict[str, object]) -> str:
     mm = '-' if r['match_median'] is None else f'{r["match_median"]:.3f}'
     mx = '-' if r['match_max'] is None else f'{r["match_max"]:.3f}'
     if not r['faces']:
-        return f'{r["bin"]:>13} | {0:5d} | {"-":>14} | {"-":>15} | {mm:>12} | {mx:>9} |'
+        return f'{r["bin"]:>13} | {0:5d} | {"-":>14} | {"-":>7} | {"-":>15} | {mm:>12} | {mx:>9} |'
     return (f'{r["bin"]:>13} | {r["faces"]:5d} | {r["live"]:4d} ({100.0 * r["live"] / r["faces"]:5.1f} %) '
-            f'| {r["liveness_median"]:15.3f} | {mm:>12} | {mx:>9} | {ids}')
+            f'| {r["too_far"]:7d} | {r["liveness_median"]:15.3f} | {mm:>12} | {mx:>9} | {ids}')
 
 
 def format_summary(header: Dict[str, str], frames: Sequence[Frame], s: Settings,
@@ -413,23 +427,27 @@ def format_summary(header: Dict[str, str], frames: Sequence[Frame], s: Settings,
     if weak:
         lines.append(f'not counted: {weak} detection(s) with confidence {header.get("eval_confidence", "?")} '
                      f'to {s.detector_confidence} (the node drops them)')
+    if s.min_liveness_face_px > 0:
+        lines.append(f'too far: faces narrower than {s.min_liveness_face_px} px get no live/spoof verdict and no '
+                     f'vote; "judged live" below is the raw score against the threshold at every width')
     lines.append('')
-    lines.append('face width px | faces | judged live    | liveness median | match median | match max | identities')
+    lines.append('face width px | faces | judged live    | too far | liveness median | match median | match max '
+                 '| identities')
     for r in width_table(frames, s):
         lines.append(_row(r))
     lines.append(_row(width_total(frames, s)))
     if by_time:
         lines.append('')
         lines.append('time s        | frames | no face | faces | judged live    | liveness median | width median '
-                     '| unknown | match max')
+                     '| too far | unknown | match max')
         for r in time_table(frames, s, by_time):
             span = f'{r["start"]:g}-{r["end"]:g}'
             if r['faces']:
                 live = f'{r["live"]:4d} ({100.0 * r["live"] / r["faces"]:5.1f} %)'
                 med = f'{r["liveness_median"]:15.3f} | {r["width_median"]:12.0f}'
-                unk = f'{r["unknown"]:7d}'
+                unk = f'{r["too_far"]:7d} | {r["unknown"]:7d}'
             else:
-                live, med, unk = f'{"-":>14}', f'{"-":>15} | {"-":>12}', f'{"-":>7}'
+                live, med, unk = f'{"-":>14}', f'{"-":>15} | {"-":>12}', f'{"-":>7} | {"-":>7}'
             mx = '-' if r['match_max'] is None else f'{r["match_max"]:.3f}'
             lines.append(f'{span:>13} | {r["frames"]:6d} | {r["empty"]:7d} | {r["faces"]:5d} | {live} | {med} '
                          f'| {unk} | {mx:>9}')

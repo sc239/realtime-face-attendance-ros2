@@ -170,7 +170,9 @@ so `summarize` can apply any `--detector-confidence`, `--match-tolerance` or `--
 seconds. The width table ends with an `all` row; detections between the evaluation confidence and
 `--detector-confidence` are reported as "not counted" (the node drops them). `--by-time S` adds a table per
 S seconds (frames, empty frames, faces, judged live, liveness median, median face width, unknown faces,
-match max). `--from-s` and `--to-s` judge only that part of the clip (for example only
+match max). Faces narrower than `--min-liveness-face-px` (default 85, 0 = off) are counted in the `too far`
+column and do not vote ([decisions D7](decisions.md#d7-no-liveness-verdict-below-85-px-face-width-b5)); "judged
+live" stays the raw score at every width, so old and new tables compare. `--from-s` and `--to-s` judge only that part of the clip (for example only
 while the spoof is held up); every table, the voter and the timing then use only those frames. The voter uses
 the node's rule (`--min-consecutive`, `--min-streak`, `--min-mean-liveness`, see
 [decisions D1](decisions.md#d1-time-based-vote-b8)) and is fed 3 frames per second by default, about what

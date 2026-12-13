@@ -70,6 +70,32 @@ def test_default_vote_is_time_based():
     assert ev.simulate_voter(frames_at(30, seq), ev.Settings(cooldown_s=0.0)) == []
 
 
+def test_too_far_faces_never_vote():
+    far, near = [face(w=84)], [face(w=85)]
+    s = ev.Settings(cooldown_s=0.0)
+    assert ev.simulate_voter(frames_at(10, [far] * 100), s) == []
+    assert ev.simulate_voter(frames_at(10, [near] * 100), s)
+    assert ev.simulate_voter(frames_at(10, [far] * 100), ev.Settings(cooldown_s=0.0, min_liveness_face_px=0))
+
+
+def test_too_far_frame_is_neutral_in_a_streak():
+    # A far frame scored as spoof neither breaks the streak nor counts as live.
+    s = ev.Settings(min_consecutive=5, min_streak_s=0.0, min_mean_liveness=0.0)
+    seq = [[face()]] * 4 + [[face(w=80, live=0.1)]] * 3 + [[face()]]
+    assert [e['frame'] for e in ev.simulate_voter(frames_at(10, seq), s)] == [7]
+    # Only far frames for longer than max_gap_s: the streak starts again.
+    seq = [[face()]] * 4 + [[face(w=80)]] * 12 + [[face()]]
+    assert ev.simulate_voter(frames_at(10, seq), s) == []
+
+
+def test_tables_show_too_far_next_to_the_raw_verdict():
+    frames = frames_at(10, [[face(w=60)]] * 10 + [[face(w=100)]] * 10)
+    table = {r['bin']: r for r in ev.width_table(frames, ev.Settings())}
+    assert (table['55-65']['live'], table['55-65']['too_far']) == (10, 10)
+    assert (table['95-105']['live'], table['95-105']['too_far']) == (10, 0)
+    assert [r['too_far'] for r in ev.time_table(frames, ev.Settings(), 1.0)] == [10, 0]
+
+
 def test_summary_total_row_and_time_columns():
     seq = [[face(w=100)]] * 10 + [[face(w=200, name=UNKNOWN, dist=0.7)]] * 10 + [[face(det=0.4)]] * 5
     frames = frames_at(10, seq)

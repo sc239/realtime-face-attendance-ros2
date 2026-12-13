@@ -9,7 +9,7 @@ import cv2
 import pytest
 
 from face_attendance.detector import Box, FaceDetector
-from face_attendance.liveness import expanded_crop_box, parse_model_name, to_model_frame
+from face_attendance.liveness import expanded_crop_box, is_too_far, parse_model_name, to_model_frame
 
 HERE = os.path.dirname(__file__)
 MODELS = os.path.join(HERE, '..', 'models')
@@ -38,6 +38,11 @@ def load(name):
 @pytest.mark.parametrize('name', ['image_T1.jpg', 'image_F1.jpg', 'image_F2.jpg'])
 def test_detects_one_face(detector, name):
     assert len(detector.detect(load(name))) == 1
+
+
+def test_is_too_far_limit():
+    assert is_too_far(84, 85) and not is_too_far(85, 85)
+    assert not is_too_far(1, 0)      # 0 turns the limit off
 
 
 def test_no_face_in_blank_image(detector):

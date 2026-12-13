@@ -9,7 +9,8 @@ misrecognized frame cannot log anyone.
 
 What breaks a streak: a frame where the person is recognized but judged NOT
 live, or no live sighting for longer than `max_gap_s`. A frame where the person
-is simply not seen (no detection, or "unknown" at an extreme pose) is neutral:
+is simply not seen (no detection, "unknown" at an extreme pose, or too far away
+for a liveness verdict, which the caller leaves out) is neutral:
 single-frame detection dropouts are common (about 1 frame in 3 in some clips)
 and must not restart the clock, or a faster pipeline would make real people
 wait longer while not making spoofs any harder.

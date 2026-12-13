@@ -207,7 +207,9 @@ copied there and load as-is.
   least `min_consecutive_frames` (default 5) frames, lasts at least `min_streak_s` (default 1.5 s) and has a mean
   liveness of at least `min_mean_liveness` (default 0.6); then not again for `cooldown_s` (default 5 min). A frame
   where they are seen but judged not live breaks the streak; a frame where they are not detected does not, unless
-  nothing is seen for `max_gap_s` (1 s). The time condition keeps the vote equally strict however fast the
+  nothing is seen for `max_gap_s` (1 s). Faces narrower than `min_liveness_face_px` (default 85 px in a
+  640x480 image) are too small for a liveness verdict: they are marked `too_far` (grey box) and do not vote
+  ([why](docs/decisions.md#d7-no-liveness-verdict-below-85-px-face-width-b5)). The time condition keeps the vote equally strict however fast the
   pipeline runs: on a recorded phone-screen attack, 5 frames in a row passed 14 times when every frame was
   processed, and the time-based vote passed 0 times at 3, 6, 10, 15 and 30 fps
   ([decisions](docs/decisions.md#d1-time-based-vote-b8)).

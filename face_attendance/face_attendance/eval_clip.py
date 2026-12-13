@@ -49,6 +49,8 @@ def _add_settings_args(p):
     p.add_argument('--detector-confidence', type=float, default=0.6)
     p.add_argument('--match-tolerance', type=float, default=0.6)
     p.add_argument('--liveness-threshold', type=float, default=0.5)
+    p.add_argument('--min-liveness-face-px', type=int, default=85,
+                   help='faces narrower than this are "too far": no verdict, no vote (0: off)')
     p.add_argument('--min-consecutive', type=int, default=5)
     p.add_argument('--max-gap', type=float, default=1.0)
     p.add_argument('--cooldown', type=float, default=300.0, help='voter cooldown in s (0: every streak can fire)')
@@ -78,7 +80,8 @@ def _rates(text):
 
 def _settings(a):
     return ev.Settings(a.detector_confidence, a.match_tolerance, a.liveness_threshold,
-                       a.min_consecutive, a.max_gap, a.cooldown, a.min_streak, a.min_mean_liveness)
+                       a.min_consecutive, a.max_gap, a.cooldown, a.min_streak, a.min_mean_liveness,
+                       a.min_liveness_face_px)
 
 
 def _paths(prefix):

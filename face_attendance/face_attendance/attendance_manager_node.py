@@ -64,7 +64,9 @@ class AttendanceManagerNode(Node):
         stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         if stamp == 0.0:
             stamp = self.get_clock().now().nanoseconds * 1e-9
-        names = self.voter.update(stamp, [(f.identity, f.is_live, f.liveness_score) for f in msg.faces])
+        # Too-far faces have no liveness verdict: like an unseen face, they neither feed nor break a streak.
+        names = self.voter.update(stamp, [(f.identity, f.is_live, f.liveness_score)
+                                          for f in msg.faces if not f.too_far])
         for name in names:
             liveness = max(f.liveness_score for f in msg.faces if f.identity == name)
             self.log.add(name, stamp, liveness)

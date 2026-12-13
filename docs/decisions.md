@@ -192,3 +192,51 @@ compute, not the live behaviour with queues and drops).
 **Known limits.** Best-effort image delivery drops frames under load, both for the nodes and for the
 listener; the summary prints how many `faces` messages had no image seen by the listener. Delivery of large
 images at 30 Hz is part of what is measured.
+
+## D7. No liveness verdict below 85 px face width (B5)
+
+**Context.** Small real faces were labelled SPOOF. `far_upright_2_P0` (0.5 to 3 m) shows that liveness, not
+recognition, sets the distance limit: all 1801 faces are recognised, but the share judged live falls with
+face width. Raw liveness verdicts at threshold 0.5, every frame:
+
+| Face width | `far_upright_2_P0` | `sweep_lossless` | `sweep_stream` | `sweep_dim` | `spoof_screen_P0` from 22 s (fake) |
+|---|---|---|---|---|---|
+| <75 px | 210 of 841 (25.0 %) | - | - | - | 7 of 79 (8.9 %) |
+| 75-85 px | 191 of 223 (85.7 %) | 10 of 14 | 16 of 35 | 6 of 100 | 21 of 104 (20.2 %) |
+| 85-95 px | 195 of 198 (98.5 %) | 90.5 % of 398 | 93.0 % of 385 | 82.4 % of 170 | 17 of 46 (37.0 %) |
+
+Below 85 px the verdict is unreliable in both directions: real faces are rejected and fakes are accepted.
+
+**Decision.** New parameter `min_liveness_face_px` (default 85, 0 turns it off) on `anti_spoofing`. A narrower
+face is published with `too_far: true`, `is_live: false`, `liveness_score: -1`, drawn grey as "too far", and
+left out of the attendance vote. The liveness models are not run on it.
+
+Choices inside it:
+- **A `too_far` flag in `FaceResult`**, not a special score or an identity text: every consumer can tell "not
+  judged" from "judged fake". An enum was considered, but there is only one such state (see D8).
+- **The anti-spoofing node decides**, because the limit is a property of the liveness models. The rule is one
+  function (`liveness.is_too_far`) used by the node and by `eval_clip`.
+- **Neutral in the vote**, like an unseen face (D2): it neither feeds nor breaks a streak. Making it break the
+  streak would be stricter, because a small fake judged as spoof no longer breaks one. Both variants were run
+  on 16 clips and give the same attack results and the same first-event times, so the simpler rule that
+  matches D2 was kept. Near frames judged spoof still break the streak.
+- **`summarize` keeps the raw verdict at every width** and adds a `too far` column, so tables stay comparable
+  with 7g to 7j and the limit can be re-checked. Its voter applies the limit (`--min-liveness-face-px`).
+
+**Evidence** (CSVs from `3ceef67`, `07232f2` and `bb1bed6`, vote as in D1, cooldown 0):
+- Attack parts, events at 3 / 6 / 10 / 15 fps / every frame: 0 at every rate for `spoof_screen_P0` from 22 s,
+  `spoof_photo_held_by_P0` from 23 s, `spoof_screen_close_P0` from 8 s and `spoof_photo_P0` from 8 to 50 s.
+  They are also 0 without the limit: B8 already stops them, the limit is a second layer.
+- Real faces: in 11 of 12 clips the first event is at the same time with and without the limit (`sweep_tilt`
+  has none either way). At 3 fps the
+  number of frames on which a vote would pass drops by 3 in `far_upright_2_P0` (58 to 55) and by 1 in
+  `sweep_dim` (59 to 58).
+- `far_upright_2_P0` from 35 s (all faces under 85 px): 0 events at every rate, also 0 without the limit.
+- Nodes: T1 replay (207 px) with the limit set to 250 px at run time: `too_far=True`, 0 events. Back at
+  85 px: 1 event.
+
+**Known limits.** One person, one camera, 640x480. The limit is in pixels of the camera image, so another
+resolution or lens needs its own value. Old bags that contain `faces` or `faces_verified` use the previous
+message definition; replaying only `/camera/image_raw` (as all our scripts do) is not affected.
+
+**Revisit when** other people's `far_upright_*` clips exist, or the camera resolution changes.

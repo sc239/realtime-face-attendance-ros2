@@ -20,6 +20,11 @@ from .detector import Box
 REAL_CLASS = 1  # MiniFASNet classes: 0 = print attack, 1 = real, 2 = replay attack
 
 
+def is_too_far(face_width_px: float, min_liveness_face_px: int) -> bool:
+    """True if the face is too small for a liveness verdict (0 turns the limit off)."""
+    return face_width_px < min_liveness_face_px
+
+
 def parse_model_name(model_name: str) -> Tuple[int, int, str, float]:
     """'2.7_80x80_MiniFASNetV2.pth' -> (80, 80, 'MiniFASNetV2', 2.7). scale is None for 'org_'."""
     info = model_name.split('_')[0:-1]
