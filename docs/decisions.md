@@ -240,3 +240,35 @@ resolution or lens needs its own value. Old bags that contain `faces` or `faces_
 message definition; replaying only `/camera/image_raw` (as all our scripts do) is not affected.
 
 **Revisit when** other people's `far_upright_*` clips exist, or the camera resolution changes.
+
+## D8. No "too close" state: the lost close faces are weak detections, not cut-off faces
+
+**Context.** `far_upright_P0` has 94 of 150 frames without a face at 10 to 15 s, at about 184 px width. The
+suspicion was that a close face is cut off at the frame edge.
+
+**Finding** (from the CSV, evaluation confidence 0.3). It is not cut off. 93 of the 94 frames do contain a
+detection, in the right place and size (median width 185 px against 184 px in the kept frames), and 0 of 149
+boxes touch the frame edge (they end at 283 px of 480 or higher up). Their confidence is just below the
+limit: median 0.51 against `detector_confidence` 0.6. The kept frames around them are close to it as well
+(median 0.65). 35 to 40 s is the same: 75 of 77 lost frames have a weak detection (median 0.50). The first
+10 s of the two lamp clips too: 219 of 220 lost frames have one, 0 at the frame edge.
+
+In this clip confidence is highest for the smaller faces (kept median 0.76 at 187 px, 0.93 at 120 px, 0.98 at
+99 px), but not in a straight line: it drops again at 126 px (0.75). Width is therefore not the only cause.
+
+**Decision.** No "too close" state, because nothing is wrong with the position of the face. The lever is
+`detector_confidence`, which is B7. Frames without a face at each value, from the same CSVs:
+
+| `detector_confidence` | 0.6 (now) | 0.5 | 0.4 | 0.3 |
+|---|---|---|---|---|
+| 12 real-face clips, 19 212 frames | 1775 | 925 | 437 | 179 |
+| of these `far_upright_P0` (1801) | 299 | 135 | 55 | 11 |
+| of these `sweep_dim` (1801) | 354 | 209 | 94 | 30 |
+| Frames with a second box, all 16 clips | 0 | 0 | 0 | 0 |
+| Events in the 4 attack parts, any rate | 0 | 0 | 0 | 0 |
+
+**Not changed yet.** 0.4 looks like a good candidate, but it is an accuracy change and must not be mixed into
+the speed measurements. More detections also mean more embeddings. Missing evidence: an empty room and a busy
+background (false boxes), which no clip covers on its own.
+
+**Revisit** with the B7 experiments (CLAHE on `sweep_dim` and the lamp clips) and an empty-room clip.
