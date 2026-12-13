@@ -196,6 +196,9 @@ class Face:
     nearest: str
     match_distance: float
     liveness: float
+    x: int = 0
+    y: int = 0
+    h: int = 0
 
 
 @dataclass
@@ -223,7 +226,8 @@ def read_results(path: str) -> Tuple[Dict[str, str], List[Frame]]:
             frames.append(Frame(index, float(row['t_s']), []))
         if int(row['face']) >= 0:
             frames[-1].faces.append(Face(int(row['w']), float(row['det_score']), row['nearest'],
-                                         float(row['match_distance']), float(row['liveness'])))
+                                         float(row['match_distance']), float(row['liveness']),
+                                         int(row['x']), int(row['y']), int(row['h'])))
     return header, frames
 
 

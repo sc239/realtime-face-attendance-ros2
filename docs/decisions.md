@@ -272,3 +272,30 @@ the speed measurements. More detections also mean more embeddings. Missing evide
 background (false boxes), which no clip covers on its own.
 
 **Revisit** with the B7 experiments (CLAHE on `sweep_dim` and the lamp clips) and an empty-room clip.
+
+## D9. Image conditions as a second pass over the recording (E5)
+
+**Context.** `sweep_tilt` has 18 % live faces, and four new clips with the same movement have 97 to 100 %. The
+question was whether brightness, contrast or motion differ between that session and the later ones.
+
+**Decision.** `eval_clip image-stats` reads the recording again and measures the pixels inside the boxes of the
+existing CSV; `eval_clip conditions` compares clips and bins. Choices inside it:
+- **A separate file (`<prefix>_image.csv`)**, so the result CSVs stay byte-identical for identical input and old
+  runs need no second model run (seconds instead of 10 minutes per clip).
+- **Frames without a detection use the last box for up to 1 s**, otherwise the missing faces could not be
+  compared with anything. Older boxes are not used, because the person may have moved.
+- **Motion over 0.2 s in face widths per second**, not between neighbouring frames: there, one pixel of box jitter
+  is as large as the real movement.
+- **Red/blue ratio added** to the requested measures, because daylight against lamp light was a suspect.
+- **The command refuses a recording whose frames do not match the CSV**, so a renamed file cannot give wrong
+  numbers silently.
+
+**Finding** ([log 7k](benchmarks/m0_baseline.md#7k-image-conditions-per-clip-e5)). None of the measures separates
+`sweep_tilt` from the good clips, so no brightness or motion rule is added to the pipeline. In `sweep_dim` liveness
+falls where the face is partly blown out.
+
+**Alternatives.** Measuring in `eval_clip run`: every old clip would have to run again. Adding a light check to
+the node now: nothing in the data supports a threshold.
+
+**Revisit** with the planned morning clips. If they reproduce the bad result, change one thing at a time
+(camera position, window, shirt), because the cause is something these numbers do not measure.

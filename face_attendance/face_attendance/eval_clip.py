@@ -14,6 +14,11 @@ running the models again:
     ros2 run face_attendance eval_clip summarize /clips/eval/bag --by-time 5
     ros2 run face_attendance eval_clip summarize /clips/eval/spoof --from-s 10 --to-s 50 --cooldown 0 \\
         --voter-fps 3,6,10,15,0
+
+Brightness, contrast, colour and motion of the faces (second pass over the recording, no models):
+
+    ros2 run face_attendance eval_clip image-stats /clips/eval/lossless
+    ros2 run face_attendance eval_clip conditions /clips/eval/lossless /clips/eval/spoof:10-50
 """
 import argparse
 import os
@@ -21,6 +26,7 @@ import subprocess
 import sys
 
 from . import evaluation as ev
+from . import image_stats
 
 DEFAULT_FACE_DB = '~/.ros/face_attendance/faces'
 
@@ -143,6 +149,45 @@ def cmd_summarize(a):
     _print_summary(results_csv, timing_csv, a)
 
 
+def _clip_range(text):
+    """'prefix' or 'prefix:from-to' (seconds, either side may be empty) to (prefix, from_s, to_s)."""
+    prefix, sep, span = text.rpartition(':')
+    if not sep:
+        return text, None, None
+    lo, dash, hi = span.partition('-')
+    try:
+        if not dash:
+            raise ValueError
+        return prefix, float(lo) if lo else None, float(hi) if hi else None
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'expected prefix or prefix:from-to in seconds, got {text}')
+
+
+def cmd_image_stats(a):
+    for prefix in a.out_prefix:
+        results_csv, _ = _paths(prefix)
+        header, frames = ev.read_results(results_csv)
+        source, _, topic = header['input'].partition(' (topic ')
+        path = results_csv[:-4] + '_image.csv'
+        rows = image_stats.write_stats(
+            ev.iter_frames(a.input or source, topic.rstrip(')') or '/camera/image_raw'), frames, path)
+        print(f'{rows} rows -> {path}', file=sys.stderr)
+
+
+def cmd_conditions(a):
+    s = ev.Settings(detector_confidence=a.detector_confidence, liveness_threshold=a.liveness_threshold)
+    clips = []
+    for prefix, from_s, to_s in a.clips:
+        results_csv, _ = _paths(prefix)
+        _, frames = ev.read_results(results_csv)
+        samples = image_stats.read_samples(ev.segment(frames, from_s, to_s), results_csv[:-4] + '_image.csv', s)
+        if a.min_width or a.max_width:
+            samples = [x for x in samples if a.min_width <= x.width < (a.max_width or 10000)]
+        span = '' if from_s is None and to_s is None else f' {from_s or 0:g}-{"end" if to_s is None else f"{to_s:g}"} s'
+        clips.append((os.path.basename(results_csv)[:-4] + span, samples))
+    print(image_stats.format_conditions(clips, s, pooled=not a.no_pooled))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='eval_clip', description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -166,9 +211,28 @@ def main(argv=None):
     _add_settings_args(p)
     p.set_defaults(func=cmd_summarize)
 
+    p = sub.add_parser('image-stats', help='brightness, contrast and colour of the faces of earlier runs')
+    p.add_argument('out_prefix', nargs='+', help='writes <out_prefix>_image.csv')
+    p.add_argument('--input', help='the recording, if it was renamed or moved since the run (one prefix only)')
+    p.set_defaults(func=cmd_image_stats)
+
+    p = sub.add_parser('conditions', help='compare the image conditions of clips (needs image-stats first)')
+    p.add_argument('clips', nargs='+', type=_clip_range, metavar='prefix[:from-to]',
+                   help='earlier runs, each with an optional time range in s')
+    p.add_argument('--detector-confidence', type=float, default=0.6)
+    p.add_argument('--liveness-threshold', type=float, default=0.5)
+    p.add_argument('--min-width', type=int, default=0, help='only faces at least this wide (px)')
+    p.add_argument('--max-width', type=int, default=0, help='only faces narrower than this (px, 0: no limit)')
+    p.add_argument('--no-pooled', action='store_true', help='only the table per clip')
+    p.set_defaults(func=cmd_conditions)
+
     a = parser.parse_args(argv)
     if a.command == 'run' and a.eval_confidence > a.detector_confidence:
         parser.error('--eval-confidence must not be above --detector-confidence')
+    if a.command == 'image-stats' and a.input and len(a.out_prefix) > 1:
+        parser.error('--input needs exactly one prefix')
+    if a.command not in ('run', 'summarize'):
+        return a.func(a)
     if a.by_time is not None and a.by_time <= 0:
         parser.error('--by-time must be above 0')
     if a.from_s is not None and a.to_s is not None and a.to_s <= a.from_s:

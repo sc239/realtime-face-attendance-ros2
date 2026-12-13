@@ -181,6 +181,22 @@ the live pipeline processes with a face in view (`--voter-fps 0` for every frame
 event the voter would have logged. Recognition uses the faces enrolled in `~/.ros/face_attendance/faces` (`--face-db-dir` to change).
 About 0.35 s per frame with a face on an i5-4570, so roughly 10 minutes for a 60 s clip.
 
+**Image conditions.** To see why one clip scores worse than another, a second pass measures the picture inside
+the boxes that are already in the CSV (no models, about 8 s per 60 s clip):
+
+```bash
+ros2 run face_attendance eval_clip image-stats /clips/eval/lossless /clips/eval/dim     # writes <prefix>_image.csv
+ros2 run face_attendance eval_clip image-stats /clips/eval/old --input /clips/renamed.mkv
+ros2 run face_attendance eval_clip conditions /clips/eval/lossless /clips/eval/dim /clips/eval/spoof:22-50
+```
+
+`conditions` prints the medians per clip and, over all given clips together, live share, liveness and missing
+faces per bin of: `luma` (mean grey level of the face, 0 to 255), `luma/frame` (against the whole frame),
+`contrast` (standard deviation), `saturated %` (pixels at 250 or more), `red/blue` (higher is warmer light) and
+`motion` (face widths per second, over 0.2 s). A frame without a detection uses the last box for up to 1 s; older
+ones are left out. Compare clips at similar width (`--min-width`, `--max-width`), and give one clip alone to see
+whether a pattern also holds inside it: a pooled table can just show the difference between two clips.
+
 ### Latency benchmark (bag replay, p50 and p95)
 
 Measures how long each frame takes from the camera topic to `faces` (recognition) and to `faces_verified`

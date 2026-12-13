@@ -478,6 +478,45 @@ Consequences: `min_liveness_face_px` starts at 85 px ([decisions D7](../decision
 
 **Morning against now (frames compared).** Frames of the old and new sessions differ physically: in `sweep_lossless` and `sweep_tilt` (morning) the camera sees the bags, the bed and the table and a window at the right edge; in `pose_grid_P0` and tonight's clips the camera looks at a plain wall (laptop moved or tilted). In the morning `sweep_tilt` had an extra lamp pointing at my face and the window on the left of the room (I say it is not in the camera view, though a bright window shows at the right edge of `sweep_lossless`); tonight's lamp clips copy the lamp but not the window. Mean brightness of the face in the three single frames I measured is similar (58, 71 and 74 of 255, face against whole frame 0.48 to 0.54), so exposure alone does not stand out. Camera position or angle and the daylight from the window are the untested differences. Test: new morning clips (`morning_*`), planned.
 
+## 7k. Image conditions per clip (E5)
+
+`eval_clip image-stats` and `conditions` on the CSVs of 7c to 7j (detector confidence 0.6, liveness threshold 0.5).
+Medians for faces 85 to 140 px wide, so the clips are compared at a similar distance:
+
+| Clip | Judged live | Liveness | Luma | Luma / frame | Contrast | Saturated % | Red/blue | Motion |
+|---|---|---|---|---|---|---|---|---|
+| `sweep_lossless` | 1467 of 1536 (96 %) | 0.654 | 63.5 | 0.54 | 26.7 | 0.00 | 1.14 | 0.06 |
+| `sweep_stream` | 1483 of 1520 (98 %) | 0.716 | 63.8 | 0.54 | 26.7 | 0.00 | 1.14 | 0.05 |
+| `sweep_dim` | 825 of 1240 (67 %) | 0.643 | 82.0 | 0.61 | 42.9 | 0.40 | 1.30 | 0.08 |
+| `sweep_tilt` | 238 of 1428 (17 %) | 0.338 | 72.4 | 0.55 | 29.0 | 0.00 | 1.38 | 0.06 |
+| `far_upright_P0` | 1133 of 1133 (100 %) | 0.916 | 70.5 | 0.53 | 34.4 | 0.00 | 1.42 | 0.06 |
+| `far_upright_2_P0` | 565 of 584 (97 %) | 0.719 | 65.3 | 0.48 | 22.3 | 0.00 | 1.25 | 0.06 |
+| `tilt_lamp_glasses_P0` | 740 of 741 (100 %) | 0.927 | 70.7 | 0.51 | 32.3 | 0.00 | 1.37 | 0.04 |
+| `tilt_nolamp_glasses_P0` | 765 of 775 (99 %) | 0.940 | 56.9 | 0.43 | 31.8 | 0.00 | 1.46 | 0.04 |
+| `tilt_nolamp_noglasses_P0` | 157 of 161 (98 %) | 0.892 | 60.3 | 0.44 | 36.7 | 0.00 | 1.62 | 0.10 |
+| `tilt_lamp_noglasses_P0` | 735 of 738 (100 %) | 0.869 | 67.3 | 0.50 | 34.7 | 0.00 | 1.51 | 0.04 |
+
+`pose_grid_P0` and `accessories_P0` have only 38 and 39 faces in this width range and are left out.
+
+- **`sweep_tilt` does not stand out in any measure.** It lies inside the range of the good clips on contrast,
+  colour and motion, and just above it on luma (72.4 against at most 70.7) and luma / frame (0.55 against 0.54). It
+  is almost the same as `tilt_lamp_glasses_P0` (100 % live) except for slightly lower contrast. Its live share
+  is low in every bin with at least 50 faces (at most 27 %), and from the first 5 s on (32 of 150, width
+  146 px). Brightness, contrast, light colour and motion of the face do not explain it.
+- **The morning clips are not one group.** `sweep_lossless` and `sweep_stream` have the coldest light (1.14) and low
+  contrast, with a thin liveness margin (0.65 to 0.72) but 96 to 98 % live. `sweep_tilt` has warmer light.
+- **`sweep_dim` is different:** highest contrast, small blown-out patches, and the face is brighter, not darker, than
+  in the others. Inside this clip (faces from 85 px) liveness falls with it: luma 60 to 80 gives 496 of 528 live
+  (94 %), 80 to 100 gives 422 of 814 (52 %); saturated 0.01 to 0.5 % gives 731 of 809 (90 %), 0.5 to 2 % gives 186 of
+  525 (35 %). In other clips faces with more than 2 % saturated pixels are live (162 of 164), so this is a
+  pattern of that light, not a rule.
+- **Motion** shows no clear effect on liveness or on missing faces at these speeds.
+- **Large fakes are brighter than the frame**: luma / frame 1.13 (`spoof_screen_close_P0` from 8 s) and 1.50
+  (`spoof_photo_P0`, 8 to 50 s); the real clips are at 0.43 to 0.62. The two small-fake clips (0.62, 0.63)
+  overlap with the real ones, so it is a hint, not a test for spoofs.
+
+Neighbouring frames are nearly identical, so the counts are far fewer independent samples than they look.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
