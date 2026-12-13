@@ -182,6 +182,17 @@ All parameters and their defaults are in [`config/params.yaml`](face_attendance/
 Enrolled faces are stored in `~/.ros/face_attendance/faces/`; the `.pickle` files from the standalone app can be
 copied there and load as-is.
 
+### Camera placement and light
+
+From recorded clips of one person with one webcam (640x480), so treat it as a starting point
+([log 7j and 7k](docs/benchmarks/m0_baseline.md#7j-night-clips-2026-12-13-commit-bb1bed6)):
+
+- Do not point a lamp at a face close to the camera. At about 190 px face width, 220 of 600 frames had no
+  detected face with a lamp on the face, 33 of 600 without it. The other clips used the ceiling light only.
+- Glasses are fine in even light. With the lamp and glasses together, 197 of 218 close faces were judged live, against
+  161 of 162 with the lamp and no glasses.
+- Keep the face between about 85 and 175 px wide. Narrower faces get no liveness verdict (`min_liveness_face_px`).
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |
