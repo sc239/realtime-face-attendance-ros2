@@ -418,6 +418,66 @@ Findings:
    Resolved, see [decisions D3](../decisions.md#d3-e1-was-not-a-missing-width-bin): the rows were complete; the larger count was the timing `n` (frames with a detection at confidence 0.3). `summarize` now prints an `all` row and the weak detections.
 7. Per frame with a face (all five clips): detection 6 ms, embedding 240 to 250 ms (p95 up to 254), liveness 14.5 to 30.7 ms (p95 54 to 92). Embedding is the bottleneck, as before.
 
+Update after `bb1bed6` and my answers (2026-12-12, night):
+- Voter numbers above were computed with a sub-sampling bug in `summarize` (it used rounded CSV times, so "3 fps" was about 2.9 and 15 fps behaved like 10). Fixed (D4 in [decisions](../decisions.md)). The old vote on the screen segment from 22 s gave 0, 2, 6, 4 and 14 events at 3, 6, 10, 15 fps and every frame. The new time-based vote (B8: 5 frames, streak at least 1.5 s, mean liveness at least 0.6) gives 0 at every rate, and 0 for the photo clip. Longest live run in the screen attack: 0.53 s, mean liveness 0.541. Validated only against fakes under 95 px.
+- `far_upright_P0`: I was looking at the camera during the whole clip, so the no-face bursts are not looking away. Open: the face cut off at the frame edge when close (width 184 px of 480 px height), or detections below confidence 0.6 that the node drops. Answered from the CSV: weak detections, not a cut-off face ([decisions D8](../decisions.md#d8-no-too-close-state-the-lost-close-faces-are-weak-detections-not-cut-off-faces)).
+- `sweep_tilt` vs `pose_grid_P0` (frames compared): `sweep_tilt` was recorded with an extra lamp pointing at my face (white glint visible on a lens), dark shirt, bags on the wall; `pose_grid_P0` in natural room light, striped hoodie, plain wall, no glint. The upright clips of that morning session (same lamp, 7c) already had a median of only 0.55 to 0.65 at 85 to 115 px against 0.85 to 0.87 now. So the lamp (or the glint on the glasses) is now the leading explanation for the thin margin, and the tilt pushed it under 0.5. Not yet proven: tonight's 2x2 test (lamp on or off, glasses on or off, same movement) decides it.
+
+## 7i. Latency baseline, M1 start code (PROVISIONAL, noisy machine)
+
+`scripts/bench_latency.sh 07232f2 base 3`, 2026-12-13 night, bag `m0_live_60s` looped (30 s warm-up, 60 s measured), frames with a face, p50 / p95 / max in ms. Publishers 1 on every topic, no WARNING. But the machine was not quiet: swap used 2.6 to 3.4 GB at the start (MemAvailable 2.2 to 2.7 GB), load 1.9 to 3.9 at the start of each run.
+
+| Run | Recognition | Anti-spoofing | End to end | Images / faces / verified (Hz) |
+|---|---|---|---|---|
+| 1 | 647 / 1412 / 3469 | 648 / 1313 / 3867 | 1525 / 2621 / 4345 | 9.3 / 6.3 / 4.5 |
+| 2 | 701 / 1381 / 2262 | 600 / 1587 / 2028 | 1413 / 2407 / 2961 | 9.3 / 6.8 / 5.0 |
+| 3 | 708 / 1273 / 1538 | 1063 / 1847 / 2157 | 1912 / 2781 / 3066 | 10.2 / 6.5 / 3.9 |
+
+Spread of the p50: recognition 647 to 708 (about 9 %), anti-spoofing 600 to 1063 (about 75 %), end to end 1413 to 1912 (about 35 %). Large changes (re-identifying less often) should be visible against this noise; small ones (thread limits) are not. Repeat after a reboot with the browser closed before judging small changes.
+
+## 7j. Night clips (2026-12-13, commit `bb1bed6`)
+
+Seven lossless clips, light: room light above my head at night, extra lamp pointing at the face where marked, home glasses where marked. Overall tables first, the time tables are in the subsection "Time tables" below. Voter now time-based (5 frames, 1.5 s, mean 0.6).
+
+**Tilt 2x2** (40 s: upright 0 to 10 s, lean back with chin up 10 to 30 s, roll back and forward 30 to 40 s):
+
+| Clip | Frames with no face | Faces judged live | Not live | Note |
+|---|---|---|---|---|
+| `tilt_lamp_glasses_P0` | 85 (7.1 %) | 1087 of 1116 (97.4 %) | 29 | >=175 px: 248 of 276 live (median 0.637), 5 unknown, match max 0.665; first event at 4.67 s (streak began 2.33 s) |
+| `tilt_nolamp_glasses_P0` | 57 (4.7 %) | 1108 of 1144 (96.9 %) | 36 | 140-175 px: 27 of 50 live (median 0.578) |
+| `tilt_nolamp_noglasses_P0` | 17 (1.4 %) | 1175 of 1184 (99.2 %) | 9 | |
+| `tilt_lamp_noglasses_P0` | 151 (12.6 %) | 1045 of 1050 (99.5 %) | 5 | |
+
+- **The old tilt result (18 % live) is NOT reproduced in any of the four conditions**, including the replicate (lamp, glasses, same movement). The lamp and the posture are not the explanation. The cause of `sweep_tilt` is open again and points to something else about the morning session (daylight mix, exposure, camera angle, shirt).
+- Glasses: 65 of 2260 faces not live (2.9 %) against 14 of 2234 without (0.6 %). Lamp: no effect on liveness (34 of 2166 against 45 of 2328).
+- Lamp raises missed detections: 236 of 2402 frames with the lamp (9.8 %) against 74 of 2402 without (3.1 %).
+- All faces identified as swarnava, match max 0.47 to 0.52 (0.665 with 5 unknown at >=175 px in the lamp and glasses clip).
+
+**`spoof_screen_close_P0`** (tablet video, close to far, device meant to cover my face): 940 of 1801 frames no face (52.2 %). By width: 140-175 px 349 faces, 0 live (median 0.019); 105-140 px 80 faces, 0 live; 85-105 px 12 faces, 0 live; <75 px 92 faces, 9 live (median 0.411); >=175 px 315 faces, 177 live (median 0.727). The close, large fake face (140-175 px) is caught. The 177 live frames at >=175 px are my real face before the tablet came up (see the time tables). Voter (3 fps): 1 event at 4.00 s, which is the real face before the tablet.
+
+**`spoof_photo_P0`** (phone photo): 1156 of 1801 frames no face (64.2 %). 140-175 px: 27 faces, 22 live; >=175 px: 591 faces, 165 live (median 0.000, so most of them spoof); 105-140 px: 6 faces, 0 live. **Flag:** 21 faces at <95 px all judged live (liveness median 0.78 to 0.88), 18 of them identity "unknown" (match 0.63 to 0.74). What these are is not known. Voter (3 fps): 1 event at 2.00 s (the real face at the start).
+
+**`far_upright_2_P0`** (marks 0.5 to 3 m): no frame without a face (0 of 1801). Judged live by width: <75 px 210 of 841 (25.0 %, median 0.381), 75-85 px 191 of 223 (85.7 %, 0.596), 85-95 px 195 of 198 (98.5 %, 0.689), 95-105 px 283 of 283 (100 %, 0.786), 105-115 px 12 of 16, 115-140 px 75 of 87 (86.2 %, 0.523), 140-175 px 144 of 153 (94.1 %, 0.720). **All 1801 faces recognised as swarnava, match max 0.524, even below 75 px.** So liveness, not recognition, sets the distance limit, and it sits at about 85 px. The weaker bins at 105 to 140 px have few faces and low medians, possibly frames while moving between marks (to check with the time table).
+
+Consequences: `min_liveness_face_px` starts at 85 px ([decisions D7](../decisions.md#d7-no-liveness-verdict-below-85-px-face-width-b5)). The close fake faces are not passing in these two clips.
+
+### Time tables (added 2026-12-13, 03:00)
+
+**Tilt 2x2, by 5 s bin.** In the tilted part (15 to 35 s) every clip is 100 % live: lamp and glasses 0.88 to 0.95 median, no lamp and glasses 0.94 to 0.96, no lamp and no glasses 0.77 to 0.81, lamp and no glasses 0.81 to 0.89. **Chin-up tilt does not make a real face SPOOF in any of the four conditions.** The weak parts are somewhere else:
+- First 10 s (upright, close, width 193 to 218 px) with the lamp: `tilt_lamp_glasses_P0` 0 to 5 s 48 no-face frames and 5 unknown (match max 0.665), 5 to 10 s 34 no-face frames and 82.8 % live (median 0.584); `tilt_lamp_noglasses_P0` 48 and 90 no-face frames. Without the lamp: 4 and 29 (glasses), 0 and 0 (no glasses). No-face frames in the first 10 s: 220 of 600 with the lamp (37 %), 33 of 600 without (5.5 %). So **a lamp pointing at a close face (about 190 px or more) costs detections**, and some liveness with glasses.
+- The last 5 s (roll back and forward) of `tilt_nolamp_glasses_P0`: 79.1 % live (110 of 139, median 0.829), 11 no-face frames, width 119 px: motion.
+- The glasses effect of the overall table (29 and 36 not-live faces) sits in these two places, not in the tilted part.
+
+**`far_upright_2_P0` by time** (moved on schedule until about 1.5 m, then went back slowly without stops, in a different part of my room reaching 2.5 m, so light and background differ from `far_upright_P0`): median width and live share per 5 s: 144 px 90 %, 122 px 93 %, 95 px 100 %, 95 px 100 %, 93 px 98 %, 79 px 80.7 % (median 0.565), 67 px 52.7 %, 59 px 34.0 %, 58 px 17.3 %, 54 px 23.3 %, 54 px 44.7 %, 46 px 6.0 %. No unknown faces at any distance (match max 0.40 to 0.52). Width alone is not the whole story below 60 px (the two 54 px bins differ: 23 % and 45 %). Near the camera (0 to 10 s, while moving) liveness is also lower, 0.63 to 0.70 median.
+
+**`spoof_screen_close_P0` by time** (video of me on the tablet, bezel visible at the top of the frame, fake face about 200 to 250 px in the 640x480 frame): 0 to 5 s my real face 100 % live (114 of 114, 36 no-face); 5 to 10 s 63 of 136 live (the tablet came up at about 7 s); **10 to 25 s 0 of 446 faces live** (median 0.011 to 0.035); 25 to 30 s 7 of 137 live (5.1 %, median 0.087, width 73 px); 30 to 35 s 2 of 25; from 35 s almost no face (tablet out of view or too small). The voter run from 5 s gave events at 6.5 to 7.1 s at every rate (2, 4, 6, 9 and 18 events at 3, 6, 10, 15 fps and every frame). **Those are my real face before the tablet came up** (the streak began at 5.0 s, the start of the segment), not a pass. Run from 8 s, cooldown 0: 0 events at 3, 6, 10, 15 fps and every frame.
+
+**`spoof_photo_P0` by time** (phone photo at maximum brightness, held close to my face, hair and ears sometimes visible): 0 to 5 s real 99.3 % live; 5 to 10 s 39 of 143 live (photo came up); **10 to 25 s 0 of 446 live** (median 0.000, width 202 to 241 px); 25 to 50 s no face for 25 s: the phone held at arm's length at maximum brightness glows, the face in the photo is tiny (about 70 px) and washed out, and the detector finds nothing (frame at 30 s); 50 to 55 s 21 faces, all judged live (median 0.869), width about 88 px, 18 "unknown" (match max 0.74): **my real head partly hidden behind the phone** (the frame at 52 s shows my hair and glasses around the phone), so live and unknown is the correct verdict, not a spoof passing; 55 to 60 s no face. The voter run from 5 s gave 0 events at every rate; from 8 to 50 s also 0. The photo is a beach selfie with round sunglasses and still matched swarnava (about 0.41) at close range. At 8 s the phone fills the frame (fake face about 250 px).
+
+**Re-score of `sweep_tilt` on `bb1bed6`:** 1708 faces, 299 live (17.5 %), 93 frames without a face, identical to the first evaluation at `3ceef67`. The code is not the cause of the old result.
+
+**Morning against now (frames compared).** Frames of the old and new sessions differ physically: in `sweep_lossless` and `sweep_tilt` (morning) the camera sees the bags, the bed and the table and a window at the right edge; in `pose_grid_P0` and tonight's clips the camera looks at a plain wall (laptop moved or tilted). In the morning `sweep_tilt` had an extra lamp pointing at my face and the window on the left of the room (I say it is not in the camera view, though a bright window shows at the right edge of `sweep_lossless`); tonight's lamp clips copy the lamp but not the window. Mean brightness of the face in the three single frames I measured is similar (58, 71 and 74 of 255, face against whole frame 0.48 to 0.54), so exposure alone does not stand out. Camera position or angle and the daylight from the window are the untested differences. Test: new morning clips (`morning_*`), planned.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
