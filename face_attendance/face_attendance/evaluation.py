@@ -135,11 +135,13 @@ class FrameEvaluator:
         self.classifier = classifier
 
     def evaluate(self, bgr: np.ndarray):
-        """Returns (faces, timing): faces is a list of dicts with RESULT_FIELDS minus frame/t_s/face."""
+        """Returns (faces, timing): faces is a list of dicts with RESULT_FIELDS minus frame/t_s/face,
+        plus the embedding (None without recognition)."""
         t0 = time.perf_counter()
         boxes = self.detector.detect(bgr)
         t1 = time.perf_counter()
         nearest = [(UNKNOWN, -1.0)] * len(boxes)
+        embeddings = [None] * len(boxes)
         if self.encoder is not None and boxes:
             embeddings = self.encoder.encode(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), boxes)
             nearest = [self.database.closest(e) or (UNKNOWN, -1.0) for e in embeddings]
@@ -148,22 +150,26 @@ class FrameEvaluator:
         t3 = time.perf_counter()
 
         faces = [{'x': b.x, 'y': b.y, 'w': b.w, 'h': b.h, 'det_score': b.score,
-                  'nearest': name, 'match_distance': dist, 'liveness': score}
-                 for b, (name, dist), score in zip(boxes, nearest, scores)]
+                  'nearest': name, 'match_distance': dist, 'liveness': score,
+                  'embedding': emb}
+                 for b, (name, dist), score, emb in zip(boxes, nearest, scores, embeddings)]
         timing = {'faces': len(boxes), 'detect_ms': 1000 * (t1 - t0),
                   'embed_ms': 1000 * (t2 - t1), 'liveness_ms': 1000 * (t3 - t2)}
         return faces, timing
 
 
 def run(frames: Iterable[Tuple[int, float, np.ndarray]], evaluator: FrameEvaluator,
-        results_csv: str, timing_csv: str, header: Dict[str, str], progress=None) -> int:
+        results_csv: str, timing_csv: str, header: Dict[str, str], progress=None,
+        embeddings_npz: Optional[str] = None) -> int:
     """Evaluate every frame and write the results and timing CSV files. Returns the number of frames.
 
     Results get one row per face plus one row (face = -1) per frame without a face. They only depend
     on the input and the models, so the same input gives an identical results file. Timing goes to
-    its own file because it changes from run to run.
+    its own file because it changes from run to run. With `embeddings_npz` the face embeddings are saved
+    too, so `rematch` can score the run against another set of enrolled faces without the models.
     """
     n = 0
+    keys, vectors = [], []
     with open(results_csv, 'w', newline='') as rf, open(timing_csv, 'w', newline='') as tf:
         for key, value in header.items():
             rf.write(f'# {key}: {value}\n')
@@ -179,11 +185,17 @@ def run(frames: Iterable[Tuple[int, float, np.ndarray]], evaluator: FrameEvaluat
                 results.writerow([index, f'{t:.4f}', k, f['x'], f['y'], f['w'], f['h'],
                                   f'{f["det_score"]:.6f}', f['nearest'],
                                   f'{f["match_distance"]:.6f}', f'{f["liveness"]:.6f}'])
+                if f.get('embedding') is not None:
+                    keys.append((index, k))
+                    vectors.append(f['embedding'])
             timing.writerow([index, tm['faces'], f'{tm["detect_ms"]:.2f}', f'{tm["embed_ms"]:.2f}',
                              f'{tm["liveness_ms"]:.2f}'])
             n += 1
             if progress:
                 progress(n, index, t)
+    if embeddings_npz:
+        np.savez(embeddings_npz, keys=np.asarray(keys, dtype=np.int64).reshape(-1, 2),
+                 embeddings=np.asarray(vectors, dtype=np.float64).reshape(-1, 128))
     return n
 
 
@@ -229,6 +241,17 @@ def read_results(path: str) -> Tuple[Dict[str, str], List[Frame]]:
                                          float(row['match_distance']), float(row['liveness']),
                                          int(row['x']), int(row['y']), int(row['h'])))
     return header, frames
+
+
+def rematch(frames: Sequence[Frame], embeddings_npz: str, database) -> None:
+    """Replace the nearest name and distance of every face, using the saved embeddings and `database`."""
+    with np.load(embeddings_npz) as data:
+        saved = {tuple(key): emb for key, emb in zip(data['keys'].tolist(), data['embeddings'])}
+    for fr in frames:
+        for k, face in enumerate(fr.faces):
+            if (fr.index, k) not in saved:
+                raise ValueError(f'{embeddings_npz} has no embedding for frame {fr.index}, face {k}')
+            face.nearest, face.match_distance = database.closest(saved[(fr.index, k)]) or (UNKNOWN, -1.0)
 
 
 # ---------------------------------------------------------------- decisions and summaries

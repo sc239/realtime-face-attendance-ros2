@@ -181,6 +181,30 @@ the live pipeline processes with a face in view (`--voter-fps 0` for every frame
 event the voter would have logged. Recognition uses the faces enrolled in `~/.ros/face_attendance/faces` (`--face-db-dir` to change).
 About 0.35 s per frame with a face on an i5-4570, so roughly 10 minutes for a 60 s clip.
 
+**Another detector confidence.** The CSV keeps every detection down to 0.3, so 0.4 needs no new run:
+
+```bash
+ros2 run face_attendance eval_clip summarize /clips/eval/CLIP --detector-confidence 0.4 --by-time 5
+ros2 run face_attendance eval_clip summarize /clips/eval/SPOOF --detector-confidence 0.4 --from-s 8 \
+    --cooldown 0 --voter-fps 3,6,10,15,0                                             # attack part: 0 events wanted
+```
+
+**Other people enrolled.** `eval_clip run` also saves the face embeddings (`<prefix>_embeddings.npz`), so one
+run can be scored with a person enrolled and again with the same person as a stranger. `enroll` builds a
+throwaway face set from a still image: a new set starts with copies of the real enrolled faces, and the real
+folder is only read (the command refuses to write to it, or to any folder that it did not create).
+
+```bash
+ros2 run face_attendance eval_clip enroll /clips/enroll_P1.png P1 /clips/faces_P0_P1
+ros2 run face_attendance eval_clip run /clips/two_faces_P0_P1.mkv /clips/eval/two_faces_P0_P1
+ros2 run face_attendance eval_clip summarize /clips/eval/two_faces_P0_P1                  # P1 is a stranger
+ros2 run face_attendance eval_clip summarize /clips/eval/two_faces_P0_P1 --face-db-dir /clips/faces_P0_P1
+```
+
+Check the `enrolled:` line of every summary. Runs made before this option have no embeddings file and must be run
+again. Embeddings are biometric data like the clips: to delete a person, remove their clips, their
+`/clips/eval/<clip>*` files and the face set.
+
 **Image conditions.** To see why one clip scores worse than another, a second pass measures the picture inside
 the boxes that are already in the CSV (no models, about 8 s per 60 s clip):
 

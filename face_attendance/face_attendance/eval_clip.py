@@ -15,6 +15,11 @@ running the models again:
     ros2 run face_attendance eval_clip summarize /clips/eval/spoof --from-s 10 --to-s 50 --cooldown 0 \\
         --voter-fps 3,6,10,15,0
 
+Score the same run with other people enrolled (the real face folder is only read, never written):
+
+    ros2 run face_attendance eval_clip enroll /clips/enroll_P1.png P1 /clips/faces_P0_P1
+    ros2 run face_attendance eval_clip summarize /clips/eval/two_faces --face-db-dir /clips/faces_P0_P1
+
 Brightness, contrast, colour and motion of the faces (second pass over the recording, no models):
 
     ros2 run face_attendance eval_clip image-stats /clips/eval/lossless
@@ -95,21 +100,44 @@ def _paths(prefix):
     return prefix + '.csv', prefix + '_timing.csv'
 
 
+def _embeddings_path(results_csv):
+    return results_csv[:-4] + '_embeddings.npz'
+
+
+def _open_faces(directory):
+    """The enrolled faces of an existing folder (FaceDatabase alone would create a mistyped one)."""
+    from .recognizer import FaceDatabase
+    if not os.path.isdir(os.path.expanduser(directory)):
+        sys.exit(f'eval_clip: no face folder {directory}')
+    return FaceDatabase(directory)
+
+
+def _enrolled(database):
+    return f'{", ".join(database.names) or "nobody"} ({database.directory})'
+
+
+def _detector(confidence, min_face_size):
+    from .detector import FaceDetector
+    share = _share_dir()
+    return FaceDetector(os.path.join(share, 'models/detection/deploy.prototxt'),
+                        os.path.join(share, 'models/detection/Widerface-RetinaFace.caffemodel'),
+                        confidence, min_face_size)
+
+
 def cmd_run(a):
     import torch
-    from .detector import FaceDetector
     from .liveness import LivenessClassifier
     from .recognizer import FaceDatabase, FaceEncoder
 
-    share = _share_dir()
-    detector = FaceDetector(os.path.join(share, 'models/detection/deploy.prototxt'),
-                            os.path.join(share, 'models/detection/Widerface-RetinaFace.caffemodel'),
-                            a.eval_confidence, a.min_face_size)
-    classifier = LivenessClassifier(os.path.join(share, 'models/anti_spoof'), 'cpu')
     encoder, database = None, None
     if not a.no_recognition:
+        database = _open_faces(a.face_db_dir) if a.face_db_dir else FaceDatabase(DEFAULT_FACE_DB)
+        if not len(database):
+            print(f'warning: nobody is enrolled in {database.directory}, every face will be "unknown"',
+                  file=sys.stderr)
         encoder = FaceEncoder()
-        database = FaceDatabase(a.face_db_dir)
+    detector = _detector(a.eval_confidence, a.min_face_size)
+    classifier = LivenessClassifier(os.path.join(_share_dir(), 'models/anti_spoof'), 'cpu')
 
     results_csv, timing_csv = _paths(a.out_prefix)
     os.makedirs(os.path.dirname(os.path.abspath(results_csv)), exist_ok=True)
@@ -120,7 +148,7 @@ def cmd_run(a):
         'eval_confidence': str(a.eval_confidence),
         'min_face_size': str(a.min_face_size),
         'enrolled': ('recognition off' if a.no_recognition
-                     else f'{", ".join(database.names) or "nobody"} ({database.directory})'),
+                     else _enrolled(database)),
         'torch_threads': str(torch.get_num_threads()),
     }
 
@@ -130,13 +158,22 @@ def cmd_run(a):
 
     print(f'Evaluating {a.input} ...', file=sys.stderr)
     n = ev.run(ev.iter_frames(a.input, a.topic, a.every), ev.FrameEvaluator(detector, encoder, database, classifier),
-               results_csv, timing_csv, header, progress)
+               results_csv, timing_csv, header, progress,
+               None if a.no_recognition else _embeddings_path(results_csv))
     print(f'{n} frames -> {results_csv}, {timing_csv}\n', file=sys.stderr)
     _print_summary(results_csv, timing_csv, a)
 
 
 def _print_summary(results_csv, timing_csv, a):
     header, frames = ev.read_results(results_csv)
+    if a.command == 'summarize' and a.face_db_dir:
+        npz = _embeddings_path(results_csv)
+        if not os.path.exists(npz):
+            sys.exit(f'eval_clip: no {npz}: this run was made before embeddings were saved (or without '
+                     'recognition). Run the clip again to score it against other faces.')
+        database = _open_faces(a.face_db_dir)
+        ev.rematch(frames, npz, database)
+        header['enrolled'] = _enrolled(database)
     frames = ev.segment(frames, a.from_s, a.to_s)
     timing = (ev.read_timing(timing_csv, {fr.index for fr in frames})
               if os.path.exists(timing_csv) else None)
@@ -161,6 +198,25 @@ def _clip_range(text):
         return prefix, float(lo) if lo else None, float(hi) if hi else None
     except ValueError:
         raise argparse.ArgumentTypeError(f'expected prefix or prefix:from-to in seconds, got {text}')
+
+
+def cmd_enroll(a):
+    import cv2
+    from . import face_sets
+    from .recognizer import FaceEncoder
+
+    bgr = cv2.imread(a.image)
+    if bgr is None:
+        sys.exit(f'eval_clip: cannot read {a.image}')
+    copy_from = None if a.empty else (a.copy_from or DEFAULT_FACE_DB)
+    try:
+        database = face_sets.prepare(a.face_set, DEFAULT_FACE_DB, copy_from)
+        closest = face_sets.enroll_image(database, a.name, bgr, _detector(0.6, 40), FaceEncoder())
+    except ValueError as e:
+        sys.exit(f'eval_clip: {e}')
+    print(f'Enrolled "{a.name.strip()}". Face set: {_enrolled(database)}')
+    if closest:
+        print(f'Nearest other person: {closest[0]}, distance {closest[1]:.3f} (same person if 0.6 or less)')
 
 
 def cmd_image_stats(a):
@@ -198,7 +254,8 @@ def main(argv=None):
     p.add_argument('out_prefix', help='writes <out_prefix>.csv and <out_prefix>_timing.csv')
     p.add_argument('--topic', default='/camera/image_raw', help='image topic when the input is a bag')
     p.add_argument('--every', type=int, default=1, help='evaluate every Nth frame only (quick look)')
-    p.add_argument('--face-db-dir', default=DEFAULT_FACE_DB)
+    p.add_argument('--face-db-dir', default=None,
+                   help=f'folder with the enrolled faces (default {DEFAULT_FACE_DB}); see also `enroll`')
     p.add_argument('--no-recognition', action='store_true', help='skip dlib embeddings (faster)')
     p.add_argument('--eval-confidence', type=float, default=0.3,
                    help='detector confidence used while evaluating; higher thresholds are applied afterwards')
@@ -208,8 +265,18 @@ def main(argv=None):
 
     p = sub.add_parser('summarize', help='summary of an earlier run, with any thresholds')
     p.add_argument('out_prefix')
+    p.add_argument('--face-db-dir', default=None,
+                   help='score the run against the faces enrolled in this folder instead of those of the run')
     _add_settings_args(p)
     p.set_defaults(func=cmd_summarize)
+
+    p = sub.add_parser('enroll', help='add a person from a still image to a throwaway set of enrolled faces')
+    p.add_argument('image', help='image with exactly one face')
+    p.add_argument('name')
+    p.add_argument('face_set', help='folder of the set; a new one starts with copies of the real enrolled faces')
+    p.add_argument('--copy-from', default=None, help=f'where a new set copies faces from (default {DEFAULT_FACE_DB})')
+    p.add_argument('--empty', action='store_true', help='start a new set with nobody in it')
+    p.set_defaults(func=cmd_enroll)
 
     p = sub.add_parser('image-stats', help='brightness, contrast and colour of the faces of earlier runs')
     p.add_argument('out_prefix', nargs='+', help='writes <out_prefix>_image.csv')

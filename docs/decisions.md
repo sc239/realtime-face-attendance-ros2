@@ -299,3 +299,26 @@ the node now: nothing in the data supports a threshold.
 
 **Revisit** with the planned morning clips. If they reproduce the bad result, change one thing at a time
 (camera position, window, shirt), because the cause is something these numbers do not measure.
+
+## D10. Scoring a run against other enrolled people (E2)
+
+**Context.** A second person must be evaluated both as a stranger and as an enrolled person, without touching the
+real enrolled faces. The results CSV only holds the nearest name and distance for the faces enrolled at run time.
+
+**Decision.** `eval_clip run` also writes the embeddings (`<prefix>_embeddings.npz`), and
+`summarize --face-db-dir FOLDER` matches them again in that folder. `eval_clip enroll IMAGE NAME SET` creates or
+extends a throwaway face set. Choices inside it:
+- **Embeddings in their own file**: the results CSV keeps its format and stays byte-identical for identical input.
+- **A marker file decides what may be written.** `enroll` only writes to a folder that it created, and refuses the
+  real data folder by its resolved path (also through a link), anything inside or above it, and any other folder
+  that already has files. Checking only "is it the default path" would miss links and mistyped folders.
+- **A missing face folder is an error** for `--face-db-dir`. Before, a typing mistake created an empty folder and
+  scored every face as "unknown".
+
+**Evidence.** On the three sample images, re-scoring a run against a second set gives the same tables as running
+the models with that set.
+
+**Alternatives.** Distances to every enrolled person in the CSV: cannot handle a person added later. Running the
+models again per set: about 10 minutes per clip and set.
+
+**Known limits.** Runs made before this change have no embeddings. `enroll` uses one still, like the node.
