@@ -708,6 +708,40 @@ Match distance of the same faces, median (max):
 - Reusing "unknown" too would save 44 more embeddings of 4278 (real clips at 6 fps) but log `backlight_P0` up to 1.0 s later, so it is not done.
 - **Nodes together:** recognition, anti-spoofing and attendance ran on the `m0_live_60s` bag at 10 Hz with `identity_reuse_s` 0.75: 140 of 193 faces had a reused name, the oldest 0.70 s, and all events came before the phone photo is raised.
 
+## 7s. Name reuse: the vote rule and the first benchmark (A3)
+
+**Why `tilt_lamp_glasses_P0` was logged at 13.0 s instead of 4.7 s (3 fps).** Simulated on the same 22 clips, reuse 0.75 s, detector confidence 0.6. "Old rule" (`b6d52d3`): every event waits for a fresh identification. "New rule": an event may come on a reused name after two fresh identifications in the streak, if nothing else was identified while the name was missing. Time of the first event in s at 3, 6, 10, 15 fps and every frame (`eval_clip summarize --identity-reuse 0.75 --voter-fps ...`):
+
+| Clip | No reuse | Old rule | New rule |
+|---|---|---|---|
+| `tilt_lamp_glasses_P0` | 4.67, 3.83, 2.30, 2.27, 2.20 | 13.00, 4.17, 2.90, 3.07, 3.07 | 4.67, 3.83, 2.90, 3.07, 3.07 |
+| `sweep_dim` | 6.33, 5.50, 5.50, 2.00, 1.87 | 7.00, 5.50, 5.50, 2.33, 2.07 | 6.33, 5.50, 5.50, 2.07, 2.07 |
+| The other 12 real clips that are logged | - | up to 0.73 s later | same time |
+| `spoof_screen_fullframe_P0` (fake), events | 15, 27, 31, 57, 37 | 4, 5, 6, 5, 1 | 12, 23, 24, 43, 11 |
+| The other 6 fake parts, events | 0 | 0 | 0 |
+
+- The fresh-identification rule was the cause: with the vote ignoring whether a name is fresh, every first event comes at the time without reuse.
+- What is left (0.6 to 0.87 s at 10 fps and more) comes from a streak that may only start on a fresh identification. That rule stays.
+- The old rule had hidden part of the full-frame screen attack. That was luck, not protection: it still got through at every rate.
+
+**First benchmark** (`bench_latency.sh`, bag `m0_live_60s` at 10 Hz, 1 face enrolled, frames with a face, ms, i5-4570, CPU only, night of 2026-12-15, old rule):
+
+| Set | Run | Recognition p50 / p95 | End to end p50 / p95 | Images processed by recognition | Swap used at start |
+|---|---|---|---|---|---|
+| `4f0da11` `pre_a3_10hz` | 1 | 693 / 1558 | 1038 / 2294 | 165 of 614 (2.8 Hz) | 3139 MiB |
+| | 2 | 311 / 1449 | 626 / 2720 | 268 of 600 (4.5 Hz) | 3712 MiB |
+| | 3 | 373 / 1288 | 686 / 2416 | 252 of 600 (4.2 Hz) | 3695 MiB |
+| `b6d52d3` `a3_off` (no reuse) | 1 | 426 / 1347 | 764 / 2683 | 231 of 600 (3.9 Hz) | 3591 MiB |
+| | 2 | 734 / 1897 | 1408 / 4218 | 267 of 600 (4.5 Hz) | 3518 MiB |
+| | 3 | 446 / 1630 | 1052 / 3409 | 265 of 600 (4.4 Hz) | 3514 MiB |
+| `b6d52d3` `a3_on` (reuse 0.75 s) | 1 | 6 / 598 | 25 / 1005 | 397 of 600 (6.6 Hz) | 3506 MiB |
+| | 2 | 7 / 858 | 27 / 1283 | 374 of 600 (6.2 Hz) | 3515 MiB |
+| | 3 | 6 / 703 | 24 / 1232 | 385 of 600 (6.4 Hz) | 3429 MiB |
+
+- **Preliminary, not for the README.** The machine had 3.1 to 3.9 GB of swap in use and the p50 of the runs without reuse differs by up to a factor of 1.8 inside one set, far above the 10 % that a good set should reach. Some light work (reading files, copying the repository) also ran during `a3_off` run 1.
+- The direction is clear all the same: every run with reuse processed more images (374 to 397) than every run without (165 to 268).
+- The p50 now describes a frame with a reused name. The frames that are embedded set the p95, which is still about 1.0 to 1.3 s end to end, so report both.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.

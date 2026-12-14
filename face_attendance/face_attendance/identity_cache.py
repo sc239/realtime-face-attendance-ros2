@@ -13,8 +13,7 @@ A face reuses a name only if ALL of these hold, otherwise it must be embedded ag
   * no other face is close: the distance between the box centres is at least `near_widths` times the wider box.
 
 This class only decides who is embedded. A wrong name can live for up to `reuse_s`; that it never reaches the
-attendance log is the job of the vote, which logs only on a frame with a fresh identification
-(see attendance.TemporalVoter).
+attendance log without the real person is the job of the vote (see attendance.TemporalVoter).
 """
 import math
 from dataclasses import dataclass

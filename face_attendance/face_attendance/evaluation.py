@@ -531,7 +531,7 @@ def format_summary(header: Dict[str, str], frames: Sequence[Frame], s: Settings,
     lines.append(f'voter: {s.min_consecutive} live frames in a row AND at least {s.min_streak_s:g} s AND mean '
                  f'liveness >= {s.min_mean_liveness:g}; max gap {s.max_gap_s:g} s, cooldown {s.cooldown_s:g} s')
     if s.identity_reuse_s > 0:
-        lines.append(f'names reused for up to {s.identity_reuse_s:g} s; events need a fresh identification')
+        lines.append(f'names reused for up to {s.identity_reuse_s:g} s; a streak starts on a fresh identification')
     rates = list(voter_fps) if isinstance(voter_fps, (list, tuple)) else [voter_fps]
     for fps in rates:
         voter_frames = subsample(frames, fps or None)

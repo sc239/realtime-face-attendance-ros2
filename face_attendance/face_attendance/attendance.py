@@ -20,9 +20,12 @@ about 1.7 s at 3 fps but only 0.13 s at 30 fps, so a frame-count vote gets
 weaker every time the pipeline gets faster.
 
 When the recognition node reuses names (`identity_reuse_s`), a name can be up to
-that old. Only a fresh identification may then start a streak or log an event,
-so a person (or a photo) that takes over somebody's place can inherit the name
-for a moment but never an attendance record.
+that old. Only a fresh identification may then start a streak. An event may be
+logged on a frame with a reused name if the streak has at least
+`MIN_FRESH` fresh identifications and all of them gave that name. So a
+person (or a photo) that takes over somebody's place can inherit the name for a
+moment, but is logged under it only if the real person was identified
+`MIN_FRESH` times, live, in the same unbroken streak.
 """
 import datetime as dt
 import os
@@ -35,6 +38,7 @@ from .identity_cache import iou
 from .recognizer import UNKNOWN
 
 SAME_PLACE_IOU = 0.5
+MIN_FRESH = 2                       # fresh identifications behind an event on a frame with a reused name
 
 
 class Observation(NamedTuple):
@@ -55,6 +59,8 @@ class _Streak:
     score_sum: float = 0.0
     scored: int = 0
     box: Optional[Box] = None
+    fresh: int = 0                  # frames of the streak with a fresh identification
+    doubted: bool = False           # while the name was out of view, a face was identified as somebody else or unknown
 
 
 class TemporalVoter:
@@ -67,8 +73,10 @@ class TemporalVoter:
     without one are not averaged). With `min_streak_s` 0 and `min_mean_liveness` 0 only the frame count
     is checked.
 
-    Frames with a reused name (`fresh` False) extend a streak, but cannot start one and cannot fire. If another
-    known person is identified in the place where a name was last seen, the streak of that name ends.
+    Frames with a reused name (`fresh` False) extend a streak but cannot start one. They can fire only if the streak
+    has `MIN_FRESH` fresh identifications and is not doubted: a fresh "unknown" or other name in a frame without
+    this name means that the next event needs a fresh identification again. If another known person is identified
+    in the place where a name was last seen, the streak of that name ends.
     """
 
     def __init__(self, min_consecutive: int = 5, max_gap_s: float = 1.0, cooldown_s: float = 300.0,
@@ -88,8 +96,13 @@ class TemporalVoter:
         live: Dict[str, Observation] = {}
         fresh = set()
         spoofed = set()
-        known = [o for o in (Observation(*obs) for obs in observations) if o.name != UNKNOWN]
+        seen = [Observation(*obs) for obs in observations]
+        known = [o for o in seen if o.name != UNKNOWN]
         self._drop_replaced(known)
+        names = {o.name for o in known}
+        for name, st in self._streak.items():
+            if name not in names and any(o.fresh for o in seen):
+                st.doubted = True
         for o in known:
             if not o.is_live:
                 spoofed.add(o.name)
@@ -107,12 +120,14 @@ class TemporalVoter:
                 st = _Streak(0, t, t)
             st.count += 1
             st.last = t
+            st.fresh += name in fresh
             st.box = live[name].box
             if live[name].liveness is not None:
                 st.score_sum += float(live[name].liveness)
                 st.scored += 1
             self._streak[name] = st
-            if name in fresh and self._ready(st) and self._cooled_down(name, t):
+            sure = name in fresh or (st.fresh >= MIN_FRESH and not st.doubted)
+            if sure and self._ready(st) and self._cooled_down(name, t):
                 self._last_logged[name] = t
                 to_log.append(name)
         # Seen but not live breaks the streak, also when another box of the same name was live.

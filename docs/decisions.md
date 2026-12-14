@@ -398,11 +398,20 @@ recognition node cannot know the liveness (it runs before that step), so the rul
 `identity_age_s` (0: identified on this frame):
 1. A streak can only start on a fresh identification.
 2. A frame judged not live breaks the streak, as before.
-3. An event is only logged on a frame with a fresh identification of the same name that is live, together with the
-   usual 1.5 s and mean liveness.
+3. An event needs the usual 1.5 s and mean liveness. On a frame with a reused name it also needs at least two fresh
+   identifications in the streak, and no frame in which the name was missing while a face was freshly identified as
+   "unknown" or somebody else. Otherwise it waits for the next fresh identification of the name.
 4. If another enrolled person is identified in the place where a name was last seen, the streak of that name ends.
 
-The worst case is then a wrong name on the debug image for up to 0.75 s, not a wrong attendance record.
+The worst case is a wrong name on the debug image for up to 0.75 s. If somebody live takes over the same box
+after the second fresh identification (0.75 s or more into the streak), the first person can still be logged although
+they just left. They were really there and live, but for less than 1.5 s. The person who took over always needs a
+streak of their own.
+
+**Rule 3 was changed on 2026-12-15.** At first every event had to wait for a fresh identification. That rule, not the
+reuse itself, delayed `tilt_lamp_glasses_P0` from 4.7 s to 13.0 s at 3 fps; now it is 4.7 s again
+([log 7s](benchmarks/m0_baseline.md#7s-name-reuse-the-vote-rule-and-the-first-benchmark-a3)). The price: the full-frame
+screen attack (B14) gets more events than with the old rule, but not more than without reuse.
 
 **Changed against the first design:** the separate 0.3 s gap limit is gone (at 3 fps it would have switched reuse off,
 and a missed frame already drops the name), and "unknown" is not reused. Reusing it saved 44 more of 4278 embeddings
@@ -410,14 +419,13 @@ but logged `backlight_P0` up to 1.0 s later.
 
 **Evidence** ([log 7r](benchmarks/m0_baseline.md#7r-reusing-a-name-for-up-to-075-s-simulated-a3)), simulated on 22
 labelled clips with `summarize --identity-reuse 0.75`: 63 % (3 fps) to 93 % (30 fps) of the embeddings saved, no new fake
-event, and against today's speed no clip is logged more than 0.75 s later. Unit tests cover a live person, a photo and
-a live stranger who take over the same place, crossing faces, and leaving and returning.
+event. With the rule of 2026-12-15 (log 7s) no clip is logged later than without reuse at 3 and 6 fps, and at most
+0.87 s later at higher rates. Unit tests cover a live person, a photo and a live stranger who take over the same place
+at several moments, two faces apart, close together and crossing, and leaving and returning.
 
-**Why it is still off.** Open: (1) the latency comparison with `pre_a3_10hz` in XFCE at the same `RATE`, with the same faces
-enrolled in both (`bench_latency.sh` had nobody enrolled before; "unknown" is never reused, so it would have shown no
-gain), and `IDENTITY_REUSE_S=0.75` for the second; (2) at the
-same frame rate `tilt_lamp_glasses_P0` is logged more than 0.75 s later (13.0 s instead of 4.7 s at 3 fps), because its
-liveness flickers, so the gain in speed has to be real; (3) no clip with two people or a real swap.
+**Why it is still off.** Open: (1) a benchmark of the final commit on a quiet machine (`a3_final`); the first one (log 7s)
+shows a large gain, but the machine was swapping and the runs without reuse differ too much from each other; (2) no clip
+with a real swap (`swap_photo_P0`) or two people.
 
 **Alternatives.** Feeding `faces_verified` back to the recognition node to clear the names: a loop between two nodes
 with a delay of up to a second, so a stale name could still get through. Embedding in a second thread: more frames,
@@ -436,6 +444,9 @@ limitation in the README. The acceptance rule was fixed before the numbers, and 
 The closest one, a vote mean of 0.85 instead of 0.6, stops the fake at every rate but never logs the real person
 in `far_upright_2_P0` (nor in `sweep_dim` at 3 fps), logs them 17 s late in another clip, and was found on the same single attack clip that it
 would be judged on.
+
+**Confirmed on 2026-12-15:** no more tuning of the two models. The acceptance rule counts `spoof_screen_P0` from 22 s
+and `spoof_photo_held_by_P0` from 23 s (not 8 s and 10 s), because the real face is in view until about 20 s and 21 s.
 
 **For a stricter installation**, `min_mean_liveness: 0.85` can be set in the configuration. The price is that some real
 people are logged late or not at all in poor light, and it is not checked on a second device.

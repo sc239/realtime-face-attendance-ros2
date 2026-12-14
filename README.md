@@ -229,12 +229,19 @@ From recorded clips of one person with one webcam (640x480), so treat it as a st
 
 The anti-spoofing models do **not** reliably stop a good video of an enrolled person on a screen that fills most of the
 camera picture. In one recorded test with an iPad, 507 of 941 fake faces were judged live and the person was logged.
+Without the 5 minute pause after a log entry there would have been 15 wrong entries at 3 frames per second and 31 at 10.
 Six other recorded attack parts (photos on a phone and an iPad, iPad videos from arm's length and from close with the
 edge of the device in view) gave 0 events, also when every frame was processed. All of this is one person and a few
 devices, so it is not a general accuracy claim. Other thresholds, model weights and crops did not solve it
 ([numbers](docs/benchmarks/m0_baseline.md#7p-the-full-frame-screen-can-the-existing-models-stop-it-b14-e9-e12),
 [decision](docs/decisions.md#d14-no-change-against-the-full-frame-screen-attack-yet-b14)). Do not use this package as the
 only protection where somebody has a reason to cheat without being watched.
+
+**Optional stricter setting:** `min_mean_liveness: 0.85` instead of 0.6 (in `config/params.yaml`, or while running:
+`ros2 param set /face_attendance/attendance_manager min_mean_liveness 0.85`). It gave 0 wrong entries on that recording
+at every frame rate. The price: of 15 recordings of a real person, one was never logged (`far_upright_2_P0`), one in
+dim light was not logged at 3 frames per second, and one was logged after 21.7 s instead of 4.7 s. It was chosen on the
+same recording it is judged on and is not checked on a second device, so it is not the default.
 
 ## Performance
 
