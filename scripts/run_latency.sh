@@ -6,24 +6,27 @@
 #
 # Starts attendance.launch.py without a camera (view off, throwaway data_dir, so nothing is written to the
 # real database), waits until both models are loaded, starts scripts/latency_bench.py, then plays the bag's
-# /camera/image_raw in a loop at recorded speed. Writes <out_prefix>_summary.txt, _events.csv and
-# _launch.log. Set PIPELINE_COMMIT if the built package is not this checkout.
+# /camera/image_raw in a loop at a fixed RATE (default 10 images per second, scripts/paced_play.py), so every
+# run gets the same images at the same times. RATE=bag uses `ros2 bag play` at recorded speed instead, as all
+# runs before 2026-12-14 did; numbers from the two are not comparable. Writes <out_prefix>_summary.txt,
+# _events.csv, _offered.csv and _launch.log. Set PIPELINE_COMMIT if the built package is not this checkout.
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
-    sed -n '2,10p' "$0"
+    sed -n '2,12p' "$0"
     exit 2
 fi
 BAG="$1"
 OUT="$2"
 WARMUP="${3:-30}"
 DURATION="${4:-60}"
+RATE="${RATE:-10}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA="$(mktemp -d /tmp/fa_latency.XXXXXX)"
 mkdir -p "$(dirname "$OUT")"
 LOG="${OUT}_launch.log"
 
-NODES='face_recognition_node|anti_spoofing_node|attendance_manager_node|ros2 bag play'
+NODES='face_recognition_node|anti_spoofing_node|attendance_manager_node|ros2 bag play|paced_play.py'
 if pgrep -f "$NODES" >/dev/null; then
     echo "Pipeline nodes or a bag player are already running; stop them first:" >&2
     pgrep -af "$NODES" >&2
@@ -58,12 +61,24 @@ if [ "$ready" != 1 ]; then
     exit 1
 fi
 
-note="bag $BAG (/camera/image_raw, --loop, rate 1), attendance.launch.py camera:=false view:=false, default params"
+if [ "$RATE" = bag ]; then
+    feed="ros2 bag play --loop, recorded speed"
+    offered=()
+else
+    feed="paced_play.py, $RATE Hz, looped"
+    offered=(--offered-log "${OUT}_offered.csv")
+fi
+note="bag $BAG (/camera/image_raw, $feed), attendance.launch.py camera:=false view:=false, default params"
 python3 "$HERE/latency_bench.py" "$OUT" --warmup "$WARMUP" --duration "$DURATION" \
-    --note "$note" ${PIPELINE_COMMIT:+--pipeline-commit "$PIPELINE_COMMIT"} &
+    --note "$note" ${offered[@]+"${offered[@]}"} ${PIPELINE_COMMIT:+--pipeline-commit "$PIPELINE_COMMIT"} &
 bench=$!
 sleep 2
-# A small read-ahead queue: the default 1000 images (about 0.9 GB) pushes a 7 GB machine into swap.
-setsid ros2 bag play "$BAG" --topics /camera/image_raw --loop --read-ahead-queue-size 30 >"${OUT}_play.log" 2>&1 &
+if [ "$RATE" = bag ]; then
+    # A small read-ahead queue: the default 1000 images (about 0.9 GB) pushes a 7 GB machine into swap.
+    setsid ros2 bag play "$BAG" --topics /camera/image_raw --loop --read-ahead-queue-size 30 \
+        >"${OUT}_play.log" 2>&1 &
+else
+    setsid python3 "$HERE/paced_play.py" "$BAG" --rate "$RATE" --log "${OUT}_offered.csv" >"${OUT}_play.log" 2>&1 &
+fi
 groups+=($!)
 wait "$bench"

@@ -343,3 +343,29 @@ model and the crop scale used, and draws the exact model inputs. Choices inside 
 
 **Not decided.** No change to the models, their weights in the mean, or the threshold: one person and
 four attacks are not enough to tune on. More weight for the 4x model is a candidate for the threshold sweep (E3).
+
+## D12. Benchmark input at a fixed rate (E7)
+
+**Context.** Six clean runs had a spread of 12 to 14 % and the image rate seemed to change (7.1 to 10.7 Hz). That
+number is what the listener received. `ros2 bag play` always sent about 28.7 images per second; the rest was lost
+on the way (best-effort delivery of 0.9 MB images on a busy machine), a different part in every run.
+
+**Decision.** `scripts/paced_play.py` sends 10 images per second (`RATE`), and the summary prints the offered,
+received and processed numbers. Choices inside it:
+- **Own player instead of `ros2 bag play --rate`**: that option slows the scene down as well, which changes how long
+  a face is in view. The new player picks the first recorded image at or after every 100 ms, so the scene runs at
+  real speed and every run gets the same images at the same times.
+- **10 Hz**: still about three times what the pipeline processes with a face in view, so queues and dropped frames
+  stay part of the measurement, with much less data to lose on the way.
+- **New, always rising stamps.** A looped bag repeats its stamps and jumps back in time, which made matching
+  ambiguous (D6).
+- **The send time is logged by the player** with the same clock as the listener.
+- **`RATE=bag` keeps the old behaviour**, to reproduce old numbers.
+- `bench_latency.sh` refuses to start if a `fa_bench` container exists (a leftover one cost a set of runs).
+
+**Evidence** (player and listener alone, normal desktop session, no pipeline): 700 images offered in 70 s (10.0 Hz),
+667 received (95.3 %); 2 of 739 images more than 50 ms late; all stamps 100 ms apart. Whether the spread between runs
+gets smaller is not measured yet.
+
+**Consequence.** The fixed-rate numbers are not comparable with `pre_a3_xfce`. The commit before A3 has to be
+measured once more at 10 Hz.

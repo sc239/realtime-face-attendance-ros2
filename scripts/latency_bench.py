@@ -88,8 +88,18 @@ def stats(values: List[float]) -> str:
     return f'{np.percentile(v, 50):8.0f} {np.percentile(v, 95):8.0f} {v.max():8.0f} {len(v):6d}'
 
 
-def summarize(events: List[tuple], t_from: float, t_to: float, header: Dict[str, str]) -> str:
-    """Latency table over the events received in [t_from, t_to) (monotonic seconds)."""
+def read_offered(path: str) -> List[float]:
+    """Send times (monotonic seconds) from the log of paced_play.py; a half-written last line is ignored."""
+    with open(path) as f:
+        rows = [line.split(',') for line in f.read().split('\n')[1:-1]]
+    return [float(sent) for _, sent in rows]
+
+
+def summarize(events: List[tuple], t_from: float, t_to: float, header: Dict[str, str],
+              offered: Optional[List[float]] = None) -> str:
+    """Latency table over the events received in [t_from, t_to) (monotonic seconds).
+
+    `offered`: send times of the player, if known. The images seen here can be fewer (best-effort loss)."""
     events = sorted(events, key=lambda e: e[2])
     recog = match_latest(events, 'image', 'faces')
     anti = match_latest(events, 'faces', 'verified')
@@ -115,7 +125,15 @@ def summarize(events: List[tuple], t_from: float, t_to: float, header: Dict[str,
     lines.append(f'messages: images {count["image"]} ({count["image"] / window:.1f} Hz), '
                  f'faces {count["faces"]} ({count["faces"] / window:.1f} Hz), '
                  f'faces_verified {count["verified"]} ({count["verified"] / window:.1f} Hz)')
-    if count['image']:
+    if offered is not None:
+        n = sum(1 for t in offered if t_from <= t < t_to)
+        if n:
+            lines.append(f'offered: {n} images by the player ({n / window:.1f} Hz); received by this listener '
+                         f'{count["image"]} ({100.0 * count["image"] / n:.1f} %), processed by recognition '
+                         f'{count["faces"]} ({100.0 * count["faces"] / n:.1f} %) at {count["faces"] / window:.1f} Hz, '
+                         f'by anti-spoofing {count["verified"]} ({100.0 * count["verified"] / n:.1f} %) at '
+                         f'{count["verified"] / window:.1f} Hz')
+    elif count['image']:
         lines.append(f'processed: {count["faces"]} of {count["image"]} images by recognition '
                      f'({100.0 * count["faces"] / count["image"]:.1f} %), {count["verified"]} of {count["faces"]} '
                      f'faces messages by anti-spoofing')
@@ -168,6 +186,7 @@ def main(argv=None):
     p.add_argument('--first-image-timeout', type=float, default=120.0)
     p.add_argument('--note', default='', help='free text for the summary header (input, parameters)')
     p.add_argument('--pipeline-commit', default='', help='commit of the pipeline code, if not this checkout')
+    p.add_argument('--offered-log', default='', help='log of paced_play.py, to report the offered rate')
     a = p.parse_args(argv)
 
     state_before = machine_state()
@@ -205,7 +224,8 @@ def main(argv=None):
         header['WARNING'] = ('every topic should have exactly 1 publisher; '
                              'another pipeline or bag player is running')
     t_from, t_to = first + a.warmup, first + a.warmup + a.duration
-    text = summarize(node.events, t_from, t_to, header)
+    offered = read_offered(a.offered_log) if a.offered_log else None
+    text = summarize(node.events, t_from, t_to, header, offered)
     os.makedirs(os.path.dirname(os.path.abspath(a.out_prefix)) or '.', exist_ok=True)
     with open(a.out_prefix + '_events.csv', 'w', newline='') as f:
         w = csv.writer(f)

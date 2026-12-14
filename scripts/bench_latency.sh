@@ -8,12 +8,14 @@
 # --ipc=host as scripts/dev_container.sh, own ROS_DOMAIN_ID), and runs scripts/run_latency.sh from THIS
 # checkout once per run (30 s warm-up, 60 s measured; WARMUP and DURATION change that). Results go to
 # $OUT_DIR (default ~/clips/latency): <name>_<commit>_<i>_summary.txt, _events.csv, _launch.log.
+# The bag is fed at a fixed RATE (default 10 images per second; RATE=bag: recorded speed, as before 2026-12-14).
+# Compare only runs with the same RATE, made in the same desktop session.
 # Takes about 2 minutes per run plus the build. Needs a quiet machine: close the browser, nothing else
 # running (scripts/check_clean.sh).
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
-    sed -n '2,12p' "$0"
+    sed -n '2,14p' "$0"
     exit 2
 fi
 COMMIT="$(git -C "$(dirname "$0")/.." rev-parse --short "$1")"
@@ -21,19 +23,25 @@ NAME="$2"
 RUNS="${3:-3}"
 WARMUP="${WARMUP:-30}"
 DURATION="${DURATION:-60}"
+RATE="${RATE:-10}"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BAG_DIR="${BAG_DIR:-$HOME/bags}"
 BAG="${BAG:-m0_live_60s}"
 OUT_DIR="${OUT_DIR:-$HOME/clips/latency}"
 mkdir -p "$OUT_DIR"
 
+if [ -n "$(docker ps -aq --filter 'name=^/?fa_bench$')" ]; then
+    echo "A container named fa_bench exists: another benchmark is running, or one was interrupted." >&2
+    echo "If nothing is running: docker rm -f fa_bench" >&2
+    exit 1
+fi
 "$REPO/scripts/check_clean.sh"
 
 SRC="$(mktemp -d /tmp/fa_bench_src.XXXXXX)"
 trap 'rm -rf "$SRC"' EXIT
 git -C "$REPO" archive "$COMMIT" | tar -x -C "$SRC"
 
-docker run --rm --name fa_bench --net=host --ipc=host -e ROS_DOMAIN_ID=83 \
+docker run --rm --name fa_bench --net=host --ipc=host -e ROS_DOMAIN_ID=83 -e RATE="$RATE" \
     -v "$SRC":/src:ro -v "$REPO":/tools:ro -v "$BAG_DIR":/bags:ro -v "$OUT_DIR":/out \
     fa-dev bash -c "
 set -e
@@ -53,5 +61,5 @@ for i in $(seq 1 "$RUNS"); do
     f="$OUT_DIR/${NAME}_${COMMIT}_${i}_summary.txt"
     [ -f "$f" ] || continue
     echo "=== $f"
-    sed -n '/^machine/p;/^publishers/p;/^WARNING/p;/^messages/p;/^processed/p;/with a face/p' "$f"
+    sed -n '/^machine/p;/^publishers/p;/^WARNING/p;/^messages/p;/^offered/p;/^processed/p;/with a face/p' "$f"
 done
