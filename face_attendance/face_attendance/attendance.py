@@ -18,14 +18,33 @@ wait longer while not making spoofs any harder.
 The time condition keeps the vote independent of the frame rate: 5 frames take
 about 1.7 s at 3 fps but only 0.13 s at 30 fps, so a frame-count vote gets
 weaker every time the pipeline gets faster.
+
+When the recognition node reuses names (`identity_reuse_s`), a name can be up to
+that old. Only a fresh identification may then start a streak or log an event,
+so a person (or a photo) that takes over somebody's place can inherit the name
+for a moment but never an attendance record.
 """
 import datetime as dt
 import os
 import sqlite3
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 
+from .detector import Box
+from .identity_cache import iou
 from .recognizer import UNKNOWN
+
+SAME_PLACE_IOU = 0.5
+
+
+class Observation(NamedTuple):
+    """One face of a frame, as the vote sees it."""
+
+    name: str
+    is_live: bool
+    liveness: Optional[float] = None
+    fresh: bool = True              # identified on this frame, not reused from an earlier one
+    box: Optional[Box] = None
 
 
 @dataclass
@@ -35,17 +54,21 @@ class _Streak:
     last: float
     score_sum: float = 0.0
     scored: int = 0
+    box: Optional[Box] = None
 
 
 class TemporalVoter:
     """Decides when a person is present.
 
-    `update` takes one frame of observations, each (identity, is_live) or (identity, is_live, liveness).
+    `update` takes one frame of observations: `Observation` or a plain tuple with at least its first two fields.
     A name fires when its live streak (see the module docstring for what breaks one) has at least
     `min_consecutive` frames, spans at least `min_streak_s` seconds from its first to its latest frame,
     and has a mean liveness of at least `min_mean_liveness` (scores given as the third element; frames
     without one are not averaged). With `min_streak_s` 0 and `min_mean_liveness` 0 only the frame count
     is checked.
+
+    Frames with a reused name (`fresh` False) extend a streak, but cannot start one and cannot fire. If another
+    known person is identified in the place where a name was last seen, the streak of that name ends.
     """
 
     def __init__(self, min_consecutive: int = 5, max_gap_s: float = 1.0, cooldown_s: float = 300.0,
@@ -62,29 +85,34 @@ class TemporalVoter:
         """Feed one frame at time t (seconds). Returns names to log now."""
         to_log = []
         # A name counts once per frame, even if two boxes matched the same person (best score kept).
-        live: Dict[str, Optional[float]] = {}
+        live: Dict[str, Observation] = {}
+        fresh = set()
         spoofed = set()
-        for obs in observations:
-            name, is_live = obs[0], obs[1]
-            if name == UNKNOWN:
+        known = [o for o in (Observation(*obs) for obs in observations) if o.name != UNKNOWN]
+        self._drop_replaced(known)
+        for o in known:
+            if not o.is_live:
+                spoofed.add(o.name)
                 continue
-            if not is_live:
-                spoofed.add(name)
-                continue
-            score = float(obs[2]) if len(obs) > 2 else None
-            if name not in live or (score is not None and (live[name] is None or score > live[name])):
-                live[name] = score
+            if o.fresh:
+                fresh.add(o.name)
+            best = live.get(o.name)
+            if best is None or (o.liveness is not None and (best.liveness is None or o.liveness > best.liveness)):
+                live[o.name] = o
         for name in sorted(set(live) - spoofed):
             st = self._streak.get(name)
             if st is None or (t - st.last) > self.max_gap_s:
+                if name not in fresh:
+                    continue
                 st = _Streak(0, t, t)
             st.count += 1
             st.last = t
-            if live[name] is not None:
-                st.score_sum += live[name]
+            st.box = live[name].box
+            if live[name].liveness is not None:
+                st.score_sum += float(live[name].liveness)
                 st.scored += 1
             self._streak[name] = st
-            if self._ready(st) and self._cooled_down(name, t):
+            if name in fresh and self._ready(st) and self._cooled_down(name, t):
                 self._last_logged[name] = t
                 to_log.append(name)
         # Seen but not live breaks the streak, also when another box of the same name was live.
@@ -98,6 +126,17 @@ class TemporalVoter:
         """Start time of the current live streak of `name`, or None."""
         st = self._streak.get(name)
         return None if st is None else st.start
+
+    def _drop_replaced(self, known: Sequence[Observation]) -> None:
+        """End the streak of a name that is gone while somebody else was just identified in its place."""
+        names = {o.name for o in known}
+        for o in known:
+            if not o.fresh or o.box is None:
+                continue
+            for name in list(self._streak):
+                box = self._streak[name].box
+                if name not in names and box is not None and iou(o.box, box) >= SAME_PLACE_IOU:
+                    del self._streak[name]
 
     def _ready(self, st: _Streak) -> bool:
         if st.count < self.min_consecutive or (st.last - st.start) < self.min_streak_s - 1e-9:

@@ -20,6 +20,7 @@ from face_attendance_interfaces.msg import FaceResult, FaceResultArray
 from face_attendance_interfaces.srv import EnrollFace
 
 from .detector import FaceDetector
+from .identity_cache import Identity, IdentityCache
 from .recognizer import FaceDatabase, FaceEncoder
 from .ros_utils import box_to_msg, RateMeter
 from .watchdog import InputWatchdog
@@ -38,6 +39,7 @@ class FaceRecognitionNode(Node):
         self.declare_parameter('detector_confidence', 0.6)
         self.declare_parameter('min_face_size', 40)
         self.declare_parameter('match_tolerance', 0.6)
+        self.declare_parameter('identity_reuse_s', 0.0)
         self.declare_parameter('process_every_n_frames', 1)
         self.declare_parameter('no_image_warn_s', 5.0)
 
@@ -46,6 +48,7 @@ class FaceRecognitionNode(Node):
                                      p('detector_confidence'), p('min_face_size'))
         self.encoder = FaceEncoder()
         self.db = FaceDatabase(p('face_db_dir'), p('match_tolerance'))
+        self.cache = IdentityCache(float(p('identity_reuse_s')))
         self.every_n = max(1, int(p('process_every_n_frames')))
         self.add_on_set_parameters_callback(self._on_params)
 
@@ -66,6 +69,11 @@ class FaceRecognitionNode(Node):
         for prm in params:
             if prm.name == 'match_tolerance':
                 self.db.tolerance = float(prm.value)
+                self.cache.clear()
+            elif prm.name == 'identity_reuse_s':
+                if float(prm.value) < 0.0:
+                    return SetParametersResult(successful=False, reason='must be >= 0 (0 = off)')
+                self.cache.reuse_s = float(prm.value)
             elif prm.name == 'detector_confidence':
                 self.detector.confidence_threshold = float(prm.value)
             elif prm.name == 'min_face_size':
@@ -96,16 +104,27 @@ class FaceRecognitionNode(Node):
 
         t0 = time.perf_counter()
         boxes = self.detector.detect(bgr)
-        embeddings = self.encoder.encode(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), boxes)
+        stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        identities = self._identify(bgr, boxes, stamp)
 
         out = FaceResultArray()
         out.header = msg.header  # same stamp as the image, so the anti-spoofing node can sync on it
-        for box, emb in zip(boxes, embeddings):
-            name, distance = self.db.match(emb)
-            out.faces.append(FaceResult(bbox=box_to_msg(box), identity=name,
-                                        match_distance=distance, liveness_score=-1.0, is_live=False))
+        for box, who in zip(boxes, identities):
+            out.faces.append(FaceResult(bbox=box_to_msg(box), identity=who.name, match_distance=who.distance,
+                                        identity_age_s=stamp - who.stamp, liveness_score=-1.0, is_live=False))
         self.pub.publish(out)
         self.meter.tick(time.perf_counter() - t0)
+
+    def _identify(self, bgr, boxes, stamp):
+        """Identity of every box: the name it had a moment ago if it stayed in place, else from an embedding."""
+        identities = self.cache.lookup(stamp, boxes)
+        new = [i for i, who in enumerate(identities) if who is None]
+        if new:
+            embeddings = self.encoder.encode(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), [boxes[i] for i in new])
+            for i, emb in zip(new, embeddings):
+                identities[i] = Identity(*self.db.match(emb), stamp, boxes[i])
+        self.cache.store(identities)
+        return identities
 
     def _on_enroll(self, request, response):
         if self.latest_bgr is None:
@@ -124,6 +143,7 @@ class FaceRecognitionNode(Node):
         except ValueError as e:
             response.success, response.message = False, str(e)
             return response
+        self.cache.clear()
         response.success = True
         response.message = f'Enrolled "{request.name.strip()}".'
         if closest and closest[1] <= self.db.tolerance and closest[0] != request.name.strip():

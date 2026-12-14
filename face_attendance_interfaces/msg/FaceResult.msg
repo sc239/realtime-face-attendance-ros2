@@ -10,6 +10,10 @@ string identity
 # -1.0 when the database is empty.
 float32 match_distance
 
+# Age of the identification in seconds: 0.0 if this frame was identified itself, above 0 if the name and
+# distance were reused from an earlier frame (see identity_reuse_s of the recognition node).
+float32 identity_age_s
+
 # Probability that the face is real (0..1). -1.0 until the anti-spoofing node has scored it, and for
 # faces that are too_far.
 float32 liveness_score

@@ -689,6 +689,25 @@ Match distance of the same faces, median (max):
 - The two photo attacks of that day stay at 0 events and the full-frame screen at the same 15, 27, 31, 57, 37. The earlier attack and daylight clips have no saved embeddings, so they are not measured.
 - With more pictures the distance can only get smaller, for strangers too. No stranger has been measured yet (E10), so the node still enrolls one picture.
 
+## 7r. Reusing a name for up to 0.75 s, simulated (A3)
+
+`eval_clip summarize --identity-reuse 0.75` on the labelled parts (22 clips, one enrolled person), detector confidence 0.6. The saved identification of every frame is the right answer to compare with. This is a simulation on recordings, not a speed measurement.
+
+| Frames per second | Faces | Name reused (no embedding) |
+|---|---|---|
+| 3 | 2532 | 1597 (63 %) |
+| 6 | 5034 | 3846 (76 %) |
+| 10 | 8412 | 7076 (84 %) |
+| 15 | 12608 | 11160 (89 %) |
+| every frame (30) | 25181 | 23328 (93 %) |
+
+- **No new fake events:** the six attack parts that had 0 events still have 0 at every rate. The full-frame screen still gets through (4, 5, 6, 5, 1 events).
+- **No wrong person**, but only one person is enrolled, so this says little. A name shown for a face that its own embedding leaves unknown lasts at most 0.70 s, below the limit of 0.75 s.
+- **First event at the same rate:** at most 0.75 s later in every clip except `tilt_lamp_glasses_P0` (13.0 s instead of 4.7 s at 3 fps, 0.80 s later at 15 fps and 0.87 s at every frame). In its first 10 s the liveness flickers, and a streak that is ready is sometimes broken before the next fresh identification.
+- **First event against today's speed** (no reuse at 3 fps, against reuse at 6 or 10 fps): never more than 0.75 s later in any clip. Whether reuse really brings 6 to 10 fps is for the benchmark to show.
+- Reusing "unknown" too would save 44 more embeddings of 4278 (real clips at 6 fps) but log `backlight_P0` up to 1.0 s later, so it is not done.
+- **Nodes together:** recognition, anti-spoofing and attendance ran on the `m0_live_60s` bag at 10 Hz with `identity_reuse_s` 0.75: 140 of 193 faces had a reused name, the oldest 0.70 s, and all events came before the phone photo is raised.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.

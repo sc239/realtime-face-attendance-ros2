@@ -14,13 +14,15 @@ import math
 import os
 import statistics
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Tuple, Union
 
 import cv2
 import numpy as np
 
-from .attendance import TemporalVoter
+from .attendance import Observation, TemporalVoter
+from .detector import Box
+from .identity_cache import Identity, IdentityCache
 from .liveness import is_too_far
 from .recognizer import UNKNOWN
 
@@ -267,6 +269,7 @@ class Settings:
     min_streak_s: float = 1.5
     min_mean_liveness: float = 0.6
     min_liveness_face_px: int = 85
+    identity_reuse_s: float = 0.0
 
 
 def decide(face: Face, s: Settings) -> Tuple[str, bool]:
@@ -284,9 +287,54 @@ def kept(frame: Frame, s: Settings) -> List[Face]:
     return [f for f in frame.faces if f.det_score >= s.detector_confidence]
 
 
-def votes(frame: Frame, s: Settings) -> List[Tuple[str, bool, float]]:
-    """(identity, is_live, liveness) of each face that the attendance manager would vote on."""
-    return [decide(f, s) + (f.liveness,) for f in kept(frame, s) if not is_too_far(f.w, s.min_liveness_face_px)]
+def votes(frame: Frame, s: Settings) -> List[Observation]:
+    """Each face that the attendance manager would vote on, with a fresh identification."""
+    return [Observation(*decide(f, s), f.liveness, True, Box(f.x, f.y, f.w, f.h))
+            for f in kept(frame, s) if not is_too_far(f.w, s.min_liveness_face_px)]
+
+
+@dataclass
+class ReuseStats:
+    """What reusing names did over the frames given to the voter. The saved embedding is the right answer."""
+
+    faces: int = 0
+    reused: int = 0
+    wrong_person: int = 0           # another enrolled name than the face's own embedding gives
+    unknown_as_known: int = 0       # a name for a face that its own embedding leaves unknown
+    longest_wrong_s: float = 0.0    # longest run of frames with one of these two
+
+
+def reuse_votes(frames: Sequence[Frame], s: Settings) -> Tuple[List[List[Observation]], ReuseStats]:
+    """Like `votes` for every frame in order, with names reused as the recognition node does."""
+    cache = IdentityCache(s.identity_reuse_s)
+    stats = ReuseStats()
+    out, wrong_since = [], None
+    for fr in frames:
+        faces = kept(fr, s)
+        boxes = [Box(f.x, f.y, f.w, f.h) for f in faces]
+        who = cache.lookup(fr.t, boxes)
+        wrong = False
+        observations = []
+        for i, (f, box) in enumerate(zip(faces, boxes)):
+            own, live = decide(f, s)
+            fresh = who[i] is None
+            if fresh:
+                who[i] = Identity(own, f.match_distance, fr.t, box)
+            name = who[i].name
+            stats.faces += 1
+            stats.reused += not fresh
+            if name != own:
+                stats.unknown_as_known += own == UNKNOWN
+                stats.wrong_person += own != UNKNOWN
+                wrong = True
+            if not is_too_far(f.w, s.min_liveness_face_px):
+                observations.append(Observation(name, live, f.liveness, fresh, box))
+        cache.store(who)
+        wrong_since = (fr.t if wrong_since is None else wrong_since) if wrong else None
+        if wrong:
+            stats.longest_wrong_s = max(stats.longest_wrong_s, fr.t - wrong_since)
+        out.append(observations)
+    return out, stats
 
 
 def bin_label(lo: int, hi: int) -> str:
@@ -392,12 +440,13 @@ def simulate_voter(frames: Sequence[Frame], s: Settings) -> List[Dict[str, objec
     """Feed the frames into TemporalVoter. Returns events with the delay since their streak began.
 
     The delay is measured from the first frame of the live streak that led to the event, so it shows
-    how long a person must be in view before being logged.
+    how long a person must be in view before being logged. Names are reused if `identity_reuse_s` is set.
     """
+    observations = reuse_votes(frames, s)[0] if s.identity_reuse_s > 0 else [votes(fr, s) for fr in frames]
     voter = TemporalVoter(s.min_consecutive, s.max_gap_s, s.cooldown_s, s.min_streak_s, s.min_mean_liveness)
     events = []
-    for fr in frames:
-        for name in voter.update(fr.t, votes(fr, s)):
+    for fr, seen in zip(frames, observations):
+        for name in voter.update(fr.t, seen):
             events.append({'identity': name, 't': fr.t, 'frame': fr.index,
                            'delay_s': fr.t - voter.streak_start(name)})
     return events
@@ -481,12 +530,22 @@ def format_summary(header: Dict[str, str], frames: Sequence[Frame], s: Settings,
     lines.append('')
     lines.append(f'voter: {s.min_consecutive} live frames in a row AND at least {s.min_streak_s:g} s AND mean '
                  f'liveness >= {s.min_mean_liveness:g}; max gap {s.max_gap_s:g} s, cooldown {s.cooldown_s:g} s')
+    if s.identity_reuse_s > 0:
+        lines.append(f'names reused for up to {s.identity_reuse_s:g} s; events need a fresh identification')
     rates = list(voter_fps) if isinstance(voter_fps, (list, tuple)) else [voter_fps]
     for fps in rates:
         voter_frames = subsample(frames, fps or None)
         rate = f'{fps:g} fps' if fps else 'every frame'
         events = simulate_voter(voter_frames, s)
         lines.append(f'  at {rate} ({len(voter_frames)} frames): {len(events)} event(s)')
+        if s.identity_reuse_s > 0:
+            st = reuse_votes(voter_frames, s)[1]
+            without = simulate_voter(voter_frames, replace(s, identity_reuse_s=0.0))
+            lines.append(f'    names reused for {st.reused} of {st.faces} faces; wrong person {st.wrong_person}, '
+                         f'unknown shown as known {st.unknown_as_known}, longest wrong name '
+                         f'{st.longest_wrong_s:.2f} s')
+            first = f', first at {without[0]["t"]:.2f} s' if without else ''
+            lines.append(f'    without reuse: {len(without)} event(s){first}')
         for e in events[:max_events]:
             lines.append(f'    {e["identity"]} at {e["t"]:.2f} s (frame {e["frame"]}), '
                          f'{e["delay_s"]:.2f} s after its live streak began')

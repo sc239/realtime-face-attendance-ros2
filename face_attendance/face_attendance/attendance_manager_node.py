@@ -12,7 +12,8 @@ from rclpy.node import Node
 from face_attendance_interfaces.msg import AttendanceEvent, FaceResultArray
 from face_attendance_interfaces.srv import GetAttendance
 
-from .attendance import AttendanceLog, TemporalVoter
+from .attendance import AttendanceLog, Observation, TemporalVoter
+from .ros_utils import msg_to_box
 
 
 def _to_time_msg(stamp: float) -> Time:
@@ -65,8 +66,9 @@ class AttendanceManagerNode(Node):
         if stamp == 0.0:
             stamp = self.get_clock().now().nanoseconds * 1e-9
         # Too-far faces have no liveness verdict: like an unseen face, they neither feed nor break a streak.
-        names = self.voter.update(stamp, [(f.identity, f.is_live, f.liveness_score)
-                                          for f in msg.faces if not f.too_far])
+        names = self.voter.update(stamp, [
+            Observation(f.identity, f.is_live, f.liveness_score, f.identity_age_s <= 0.0, msg_to_box(f.bbox))
+            for f in msg.faces if not f.too_far])
         for name in names:
             liveness = max(f.liveness_score for f in msg.faces if f.identity == name)
             self.log.add(name, stamp, liveness)

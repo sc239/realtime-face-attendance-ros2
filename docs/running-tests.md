@@ -189,6 +189,14 @@ ros2 run face_attendance eval_clip summarize /clips/eval/SPOOF --detector-confid
     --cooldown 0 --voter-fps 3,6,10,15,0                                             # attack part: 0 events wanted
 ```
 
+**Reused names.** `--identity-reuse 0.75` simulates `identity_reuse_s` of the recognition node
+([decisions D13](decisions.md#d13-re-identification-with-a-cached-name-a3-built-off-by-default)) and prints how many
+embeddings it saves, how long a wrong name was shown, and the events with and without it:
+
+```bash
+ros2 run face_attendance eval_clip summarize /clips/eval/CLIP --identity-reuse 0.75 --voter-fps 3,6,10,15,0
+```
+
 **Other people enrolled.** `eval_clip run` also saves the face embeddings (`<prefix>_embeddings.npz`), so one
 run can be scored with a person enrolled and again with the same person as a stranger. `enroll` builds a
 throwaway face set from a still image: a new set starts with copies of the real enrolled faces, and the real

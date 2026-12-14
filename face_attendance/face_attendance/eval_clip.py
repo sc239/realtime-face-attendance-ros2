@@ -80,6 +80,8 @@ def _add_settings_args(p):
                    help='voter: the live streak must last at least this many seconds (0: frame count only)')
     p.add_argument('--min-mean-liveness', type=float, default=0.6,
                    help='voter: mean liveness over the streak must reach this (0: off)')
+    p.add_argument('--identity-reuse', type=float, default=0.0, metavar='S',
+                   help='simulate reusing the name of a face that stays in place for up to S seconds (0: off)')
     p.add_argument('--voter-fps', type=_rates, default=[3.0],
                    help='feed the voter at most this many frames per second, like the live pipeline with a face '
                         'in view; a comma list prints one line per rate, e.g. 3,6,10,15,0 (default 3; 0 = every '
@@ -103,7 +105,7 @@ def _rates(text):
 def _settings(a):
     return ev.Settings(a.detector_confidence, a.match_tolerance, a.liveness_threshold,
                        a.min_consecutive, a.max_gap, a.cooldown, a.min_streak, a.min_mean_liveness,
-                       a.min_liveness_face_px)
+                       a.min_liveness_face_px, a.identity_reuse)
 
 
 def _paths(prefix):
