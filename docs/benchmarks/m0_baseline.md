@@ -581,6 +581,87 @@ Faces judged live by each model alone and by the mean, as used now:
 - **The lamp problem is the 4x model.** In `tilt_lamp_glasses_P0` from 175 px up, the 4x model passes 99 of 276 faces and the 2.7 model 271. At that size the 4x model gets a 2.42x crop, not the view it was made for.
 - **The 4x model is the better one in these clips**: it stops 1599 of 1604 fake faces and passes more real faces in four of five clips. Giving it more weight is worth testing with the labels file (E3), not before: these are four attacks and one person, and it is the weaker one for close faces.
 
+## 7o. The 8 backlight clips (2026-12-14, commit `a71c293`; `time_tables_1214.txt`, `voter_1214.txt`)
+
+Window behind me, gloomy room, lamp off unless stated.
+
+**Re-run:** `far_upright_3_backlight_P0` and `backlight_P0` were first scored with "enrolled: nobody" (the resumable loop skipped their CSVs after the face was restored), and the first `backlight_P0` run saw only 24.8 s (744 frames; the file was probably not fully copied then). Both were re-run at about 19:50 with the enrolled face; the rows below are from the re-run (`time_tables_1214_rerun.txt`). `voter_1214_b.txt` (all sections from 4 s) replaces `voter_1214.txt`; the event counts are identical, so the 3 s against 4 s mismatch changed nothing.
+
+| Clip | Result |
+|---|---|
+| `far_upright_3_backlight_P0` (60 s) | 1694 faces of 1801 frames (no face 107, of which 102 in the last 5 s at about 55 px). Judged live 100 % at every width from 40 px up; liveness median 0.83 to 0.92 below 85 px, 0.99 above. Width median 166 px at 0 to 5 s down to 55 px at 55 to 60 s. 463 faces fall under the 85 px gate. 1 event at 1.67 s (the real arrival). Identity: swarnava 1669, unknown 25 (1.5 %), all at 55 to 95 px (7 of 106 at 65 to 75, 11 of 155 at 75 to 85, 5 of 298 at 85 to 95). Match median rises as the face shrinks: 0.27 to 0.30 at 140 px and wider, 0.455 at 95 to 105, 0.51 at 85 to 95, 0.53 at 75 to 85; match max 0.683 at 45 to 50 s (73 px) |
+| `backlight_P0` (40 s) | 1201 frames, no face 116 (all in the last 5 s, at about 73 px); 1085 faces, 1083 live (99.8 %); widths 175 down to 73 px; 362 faces under the gate. 1 event at 2.0 s. Identity: swarnava 993, **unknown 92 (8.5 %)**: 72 of 273 at 75 to 85 px (26 %), 17 of 53 at 85 to 95 px (32 %), 55 of 150 in 25 to 30 s; plus 3 unknown at 0 to 5 s at 140 to 175 px with match max 0.732 (cause unknown). Match median 0.57 at 75 to 95 px |
+| `tilt_backlight_P0` (40 s) | 1166 faces of 1201, 1165 live. Chin up (10 to 30 s) 100 % live, liveness medians 0.995, 0.973, 0.960, 0.879. Identity: swarnava 1140, unknown 26; match max 0.664 at 30 to 35 s (rolling back, about 106 px), median 0.53 to 0.57 at 75 to 105 px. 1 event at 1.67 s (the real arrival). **Backlight does not reproduce `sweep_tilt`.** |
+| `empty_room_gloomy_P0`, `empty_room_lamp_P0` (30 s each) | 901 of 901 frames without a face in both; no detection even at confidence 0.3 (timing table: 901 frames with no detection). So 0.4 cannot add a false face here: B13 check 1 passes |
+| `spoof_screen_fullframe_P0` (40 s) | **FAILS.** See below (frames at 12, 24 and 33 s checked) |
+| `spoof_photo_small_P0` | 0 events at every voter rate, 0.6 and 0.4. Every fake face is 40 to 95 px: 527 of 568 under the 85 px gate; the 82 at 85 to 95 px are 0 % live (liveness median 0.000) |
+| `spoof_photo_brightness_P0` | 0 events at every voter rate, 0.6 and 0.4. All fake faces 40 to 85 px (too far), 0 % live. The 14 live faces in the first 5 s are my real face before the phone went up (140 px and wider); unknown with match max 0.74 to 0.80 at 55 to 75 px is the washed-out photo |
+
+**`spoof_screen_fullframe_P0` (a video of me on a screen that fills most of the picture):**
+- All 1029 faces are 140 px or wider (259 at 140 to 175, 770 at 175 and up); identity swarnava 1027, unknown 2.
+- Judged live: 527 of 1029 (51.2 %), liveness median 0.51. By time: 0 to 5 s 22.5 %, 5 to 10 s 42.5 %, **10 to 15 s 96.8 % (median 0.763)**, 15 to 20 s 68.8 %, 20 to 25 s 66.0 %, 25 to 30 s 63.3 %, 30 to 35 s 20.3 %, 35 to 40 s 38.0 %.
+- Voter, cooldown 300 s from 0 s at 3 fps: 1 event, swarnava at 12.67 s. So this attack would have been logged.
+- Voter, cooldown 0, 0.6 (from 3 s) and 0.4 (from 4 s): events at 3, 6, 10, 15 fps and every frame: 15, 27, 31, 57, 37 and 19, 32, 44, 63, 36. First events at about 11.5 to 13.4 s, again from 23.7 to 25.7 s. The failure is the same at 0.6, so it is not caused by 0.4.
+- Note: the 0.6 runs started at 3 s and the 0.4 runs at 4 s (1111 and 1081 frames), so their counts are not exactly comparable.
+- Frames at 12, 24 and 33 s: the screen fills most of the picture, but a black border (left and top) and a strip with desktop icons along the bottom are visible, and semi-transparent squares lie over the chin and neck. The video shows me in another room (white wall, a bag hanging, striped cardigan), nothing real in view, no hand. So this fake is not "no bezel": it carries visible screen cues that the models do not use. **My earlier explanation (no bezel, no context in the crop) is retracted.** What is left is a weaker hypothesis: from about 180 px both models get the whole frame squeezed into their small input (usually 80 by 80, to be confirmed in the code), which erases texture cues such as moire. Per-model scores (E9) and the crop experiment (E12) test it. The worry that a close, nearly full-frame screen could hide a failure was right (B9).
+
+**Recognition in backlight (new, from the re-runs):** liveness is fine, but the genuine match distance grows with distance and backlight. At 65 to 95 px the median is 0.51 to 0.57 and the maximum 0.68 to 0.73, against the tolerance 0.6 and stranger distances of 0.70 to 0.75 measured in daylight clips. In `backlight_P0` 26 to 32 % of the faces at 75 to 95 px are called unknown. In daylight `far_upright_2_P0` had match max 0.524 below 75 px. So in backlight the margin on both sides is thin, and a person leaning back or standing at 1.5 m or more is partly not recognised (slow check-in, not a security hole). Idea in the fix list: A9.
+
+**Added after looking at the frames again (B14 work):** the squares over the chin and neck and the "icons" along the bottom are not part of the video. They are the desktop of the laptop in front, mirrored in the glass of the iPad. At 0 to 4 s the buttons of the iPad gallery (Share, Edit, Bin) are also in view. The "small input" of the models is 80 by 80 pixels, confirmed in the code.
+
+## 7p. The full-frame screen: can the existing models stop it? (B14, E9, E12)
+
+No change of the settings, model weights or crops passes the acceptance rule, so nothing was changed. Run on 2026-12-14 on top of `a71c293`, detector confidence 0.6, 85 px limit, i5-4570, CPU only. Labelled parts: `liveness_labels.csv`. The rule (fixed before the numbers) is checked by `eval_clip sweep`: 0 fake events at 3, 6, 10, 15 fps and every frame; real faces at least 95 % live at 95 px and wider and 90 % at 85 to 95 px in every clip that has this today; first event at most 1 s later; `sweep_tilt` not worse.
+
+**Threshold and vote mean** (`spoof_screen_fullframe_P0` from 4 s, 941 fake faces; 14 real clips plus `sweep_tilt`):
+
+| Liveness threshold | Vote mean | Fake faces live | Fake events at 3, 6, 10, 15 fps, every frame | What breaks for real faces |
+|---|---|---|---|---|
+| 0.5 | 0.6 (today) | 507 | 15, 27, 31, 57, 37 | - |
+| 0.5 | 0.8 | 507 | 1, 16, 9, 13, 17 | 2 clips logged late or never |
+| 0.5 | 0.85 | 507 | 0 at every rate | `far_upright_2_P0` never logged, `sweep_dim` never at 3 fps, `tilt_lamp_glasses_P0` after 21.7 s instead of 4.7 s |
+| 0.5 | 0.9 | 507 | 0 at every rate | 5 clips logged late or never |
+| 0.7 | 0.6 | 308 | 2, 3, 6, 1, 0 | live share too low in 9 clips (`sweep_lossless` at 85 to 95 px: 21 of 398 instead of 360), 3 clips logged late or never |
+| 0.8 | 0.6 | 181 | 0 at every rate | live share too low in most clips |
+| 0.9 | 0.6 | 36 | 0 at every rate | live share too low in most clips |
+
+At detector confidence 0.4 the picture is the same: 574 of 1028 fake faces live today, and the vote mean 0.85 also gives 0 fake events, with `far_upright_2_P0` never logged and `tilt_lamp_glasses_P0` late. Every other attack part stays at 0 events at both confidences.
+
+**Each model alone** (faces judged live; the first four rows continue the table of 7n):
+
+| Clip | Faces | Mean of both | 2.7 model | 4x model |
+|---|---|---|---|---|
+| **`spoof_screen_fullframe_P0` (fake), whole clip** | 1029 | 527 (51.2 %) | 513 (49.9 %) | 548 (53.3 %) |
+| `spoof_screen_fullframe_P0` (fake), from 4 s | 941 | 507 (53.9 %) | 499 (53.0 %) | 524 (55.7 %) |
+| `spoof_photo_small_P0` (fake), from 4 s | 538 | 0 | 0 | 0 |
+| `spoof_photo_brightness_P0` (fake), from 4 s | 716 | 0 | 0 | 0 |
+| `backlight_P0` | 1085 | 1083 (99.8 %) | 1085 (100 %) | 945 (87.1 %) |
+| `tilt_backlight_P0` | 1166 | 1165 (99.9 %) | 1136 (97.4 %) | 1154 (99.0 %) |
+| `far_upright_3_backlight_P0` | 1694 | 1694 (100 %) | 1648 (97.3 %) | 1694 (100 %) |
+| `far_upright_2_P0` | 1801 | 1110 (61.6 %) | 572 (31.8 %) | 1374 (76.3 %) |
+
+- **Neither model separates this fake.** The 4x model stops 1599 of 1604 faces of the four earlier attacks, but passes more than half here. Both say live at the same time in 371 of 941 faces, so asking for both does not stop it either. This ends the idea of 7n that more weight for the 4x model could be enough.
+- **The pose in the video is not the whole story.** At 12 to 14 s and 24 to 26 s (facing the camera) the 2.7 model passes 53 of 53 and 60 of 60; at 32 to 34 s, also facing the camera, 5 of 58 while the 4x model passes 37. The head turned aside at 20 to 22 s gives 13 and 17 of 60. Several things change together (pose, distance, how much black border is in view), so no single cause is claimed.
+
+**Other crops** (`scripts/crop_experiment.py`; percent of faces judged live by the mean of both models):
+
+| Crop | Full-frame fake (941) | `spoof_photo_held_by_P0` (322) | `sweep_lossless` at 140 px and wider (251) | `tilt_lamp_glasses_P0` at 140 px and wider (375) |
+|---|---|---|---|---|
+| Today: shrunk to fit into the image | 53.9 | 3.1 | 100 | 92.5 |
+| Full 2.7x and 4x crop, border repeated | 62.9 | 4.7 | 100 | 100 |
+| Full 2.7x and 4x crop, black outside the image | 0.0 | 4.7 | **0.0** | **0.0** |
+| Tight 1.5x crop for both models | 34.5 | **45.0** | 71.3 | 2.4 |
+| Today's crop, but averaged when made smaller | 61.1 | 2.2 | 100 | 100 |
+| Today's crop, without first narrowing the image to 3:4 | 52.2 | 5.6 | 100 | 72.8 |
+
+- **Lost detail is not the explanation** (hypothesis E12): averaging instead of skipping pixels, and keeping the full view, make the fake look more real, not less.
+- **The black border works only as a "screen" sign.** With a black border most close real faces are called fake too (0 % live in four real clips at 140 px and wider, 12.8 to 58.4 % in most others; only `tilt_backlight_P0` keeps 100 %). The black edge of the iPad in this clip is apparently too thin for that.
+- **A clue for `sweep_tilt`:** with the tight crop 280 of 280 of its faces at 140 px and wider are live, against 61 today. So what makes that clip fail is around the face, not in it, which fits the chair back and side light idea of 7n. The tight crop itself is no solution: it fails in other clips, such as `far_upright_2_P0` (0.7 % live at 85 px and wider).
+- The original project shrinks crops in the same way: its crop code (`src/generate_patches.py`) is described as "create patch from original input image" and is also what its test program uses. The training patches themselves are not published, so this is likely, not certain.
+- **All combinations** (6 crops, 6 weightings each, 15 pairs of crops, 4 thresholds, 5 vote means; 3 and 10 fps and every frame): 1020 settings, 0 pass, 454 stop every fake. The best of those still break at least 3 checks.
+
+Consequence: known limitation in the README, decision D14. The check on a second device is still needed for whatever comes next.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.

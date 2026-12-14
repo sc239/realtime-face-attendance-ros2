@@ -225,6 +225,17 @@ From recorded clips of one person with one webcam (640x480), so treat it as a st
   processed, and the time-based vote passed 0 times at 3, 6, 10, 15 and 30 fps
   ([decisions](docs/decisions.md#d1-time-based-vote-b8)).
 
+### Known limitation: a screen that fills the picture
+
+The anti-spoofing models do **not** reliably stop a good video of an enrolled person on a screen that fills most of the
+camera picture. In one recorded test with an iPad, 507 of 941 fake faces were judged live and the person was logged.
+Six other recorded attack parts (photos on a phone and an iPad, iPad videos from arm's length and from close with the
+edge of the device in view) gave 0 events, also when every frame was processed. All of this is one person and a few
+devices, so it is not a general accuracy claim. Other thresholds, model weights and crops did not solve it
+([numbers](docs/benchmarks/m0_baseline.md#7p-the-full-frame-screen-can-the-existing-models-stop-it-b14-e9-e12),
+[decision](docs/decisions.md#d14-no-change-against-the-full-frame-screen-attack-yet-b14)). Do not use this package as the
+only protection where somebody has a reason to cheat without being watched.
+
 ## Performance
 
 Measure on your own machine; each node logs its FPS and processing time every 5 s. Useful commands:

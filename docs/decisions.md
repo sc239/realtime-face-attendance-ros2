@@ -435,3 +435,28 @@ but it competes for the same 4 cores. A tracker: planned for M4; the class is sm
 
 **Known limit.** All clips so far have one person, so wrong inheritance between two people can only be measured with
 `two_faces_P0_P1`, the swap clips, and a clip of the worst case above, which is not planned yet.
+
+## D14. No change against the full-frame screen attack yet (B14)
+
+**Context.** A video of P0 on an iPad that fills most of the picture is judged live in 507 of 941 faces and logged as P0
+([log 7o and 7p](benchmarks/m0_baseline.md#7p-the-full-frame-screen-can-the-existing-models-stop-it-b14-e9-e12)).
+
+**Decision.** Thresholds, vote, model weights and crops stay as they are, and the attack is listed as a known
+limitation in the README. The acceptance rule was fixed before the numbers, and none of the 1020 combinations passes.
+The closest one, a vote mean of 0.85 instead of 0.6, stops the fake at every rate but never logs the real person
+in `far_upright_2_P0` (nor in `sweep_dim` at 3 fps), logs them 17 s late in another clip, and was found on the same single attack clip that it
+would be judged on.
+
+**For a stricter installation**, `min_mean_liveness: 0.85` can be set in the configuration. The price is that some real
+people are logged late or not at all in poor light, and it is not checked on a second device.
+
+**Tools.** `eval_clip sweep` compares settings over all clips of `docs/benchmarks/liveness_labels.csv` and checks the rule;
+`scripts/crop_experiment.py` reproduces the crop comparison. A real clip must only keep the limits that it reaches with
+today's settings, and the known failure `sweep_tilt` must only not get worse.
+
+**Alternatives for later**, none tested: another or a newly trained anti-spoofing model (the two used here were published in 2020); a check for
+the straight dark edges of a screen; a second cue such as a depth camera or a requested head turn. Each needs more than
+one device and one person to be judged.
+
+**Revisit** when `spoof_screen_fullframe_phone_P0` exists (does the attack also work with a phone?) and before any
+claim about spoofing protection outside the recorded cases.

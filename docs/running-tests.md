@@ -218,6 +218,21 @@ live and half spoof where there are enough, each with the exact input of both mo
 it out of git. A crop that does not fit in the image is shrunk, so from about 180 px face width both models get
 the same crop.
 
+**Compare liveness settings over all clips.** `docs/benchmarks/liveness_labels.csv` says which part of which clip is real
+or fake. The sweep reads the saved results (no models, a few seconds per setting), prints every clip for every setting
+and ends each block with PASS or FAIL against the rule of
+[decisions D14](decisions.md#d14-no-change-against-the-full-frame-screen-attack-yet-b14). The first setting is the
+reference:
+
+```bash
+cd /ws/src/repo
+ros2 run face_attendance eval_clip sweep docs/benchmarks/liveness_labels.csv /clips/eval \
+    --liveness-threshold 0.5,0.7 --min-mean-liveness 0.6,0.85 --fusion mean,min,w4=0.75
+```
+
+`--fusion` other than `mean` needs the `liveness` results of every clip. `--verdict-only` hides the tables. A new clip
+needs a line in the labels file; for a fake, start after the device has covered the real face.
+
 **Image conditions.** To see why one clip scores worse than another, a second pass measures the picture inside
 the boxes that are already in the CSV (no models, about 8 s per 60 s clip):
 
