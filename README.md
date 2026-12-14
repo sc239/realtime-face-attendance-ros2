@@ -185,7 +185,7 @@ copied there and load as-is.
 ### Camera placement and light
 
 From recorded clips of one person with one webcam (640x480), so treat it as a starting point
-([log 7j and 7k](docs/benchmarks/m0_baseline.md#7j-night-clips-2026-12-13-commit-bb1bed6)):
+([log 7j and 7m](docs/benchmarks/m0_baseline.md#7j-night-clips-2026-12-13-commit-bb1bed6)):
 
 - Do not point a lamp at a face close to the camera. At about 190 px face width, 220 of 600 frames had no
   detected face with a lamp on the face, 33 of 600 without it. The other clips used the ceiling light only.

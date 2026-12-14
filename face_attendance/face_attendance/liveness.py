@@ -40,7 +40,7 @@ def expanded_crop_box(src_w: int, src_h: int, box: Box, scale: float) -> Tuple[i
     Same logic as CropImage._get_new_box in Silent-Face-Anti-Spoofing.
     Returns (left, top, right, bottom), inclusive.
     """
-    scale = min((src_h - 1) / box.h, min((src_w - 1) / box.w, scale))
+    scale = effective_scale(src_w, src_h, box, scale)
     new_w, new_h = box.w * scale, box.h * scale
     cx, cy = box.x + box.w / 2, box.y + box.h / 2
     left, top = cx - new_w / 2, cy - new_h / 2
@@ -58,6 +58,11 @@ def expanded_crop_box(src_w: int, src_h: int, box: Box, scale: float) -> Tuple[i
         top -= bottom - src_h + 1
         bottom = src_h - 1
     return int(left), int(top), int(right), int(bottom)
+
+
+def effective_scale(src_w: int, src_h: int, box: Box, scale: float) -> float:
+    """The crop scale really used: a crop larger than the image is shrunk to fit."""
+    return min((src_h - 1) / box.h, (src_w - 1) / box.w, scale)
 
 
 def to_model_frame(bgr: np.ndarray, boxes: Sequence[Box]) -> Tuple[np.ndarray, List[Box]]:
@@ -82,6 +87,7 @@ class LivenessClassifier:
         self._softmax = F.softmax
         self.device = torch.device(device if (device == 'cpu' or torch.cuda.is_available()) else 'cpu')
         self.models = []  # (model, h, w, scale)
+        self.names = []   # crop scale and network, e.g. '2.7 V2'
         for fname in sorted(os.listdir(model_dir)):
             if not fname.endswith('.pth'):
                 continue
@@ -94,27 +100,41 @@ class LivenessClassifier:
             model.load_state_dict(state)
             model.eval()
             self.models.append((model, h, w, scale))
+            self.names.append(f'{"full" if scale is None else f"{scale:g}"} {model_type.replace("MiniFASNet", "")}')
         if not self.models:
             raise FileNotFoundError(f'No MiniFASNet .pth files in {model_dir}')
 
-    def score(self, bgr: np.ndarray, boxes: Sequence[Box]) -> List[float]:
-        """Probability that each face is real, in [0, 1]."""
-        if not boxes:
-            return []
+    def crops(self, bgr: np.ndarray, boxes: Sequence[Box]) -> List[List[np.ndarray]]:
+        """The BGR inputs of every model, one per face: crops()[model][face]."""
         frame, boxes = to_model_frame(bgr, boxes)
         src_h, src_w = frame.shape[:2]
-        total = np.zeros((len(boxes), 3), dtype=np.float64)
+        out = []
+        for _, h, w, scale in self.models:
+            crops = []
+            for b in boxes:
+                if scale is None:
+                    crops.append(cv2.resize(frame, (w, h)))
+                else:
+                    l, t, r, btm = expanded_crop_box(src_w, src_h, b, scale)
+                    crops.append(cv2.resize(frame[t:btm + 1, l:r + 1], (w, h)))
+            out.append(crops)
+        return out
+
+    def score_models(self, bgr: np.ndarray, boxes: Sequence[Box]) -> np.ndarray:
+        """Class probabilities of every model, shape (models, faces, 3)."""
         torch = self._torch
+        out = np.zeros((len(self.models), len(boxes), 3), dtype=np.float64)
+        if not boxes:
+            return out
         with torch.no_grad():
-            for model, h, w, scale in self.models:
-                crops = []
-                for b in boxes:
-                    if scale is None:
-                        crop = cv2.resize(frame, (w, h))
-                    else:
-                        l, t, r, btm = expanded_crop_box(src_w, src_h, b, scale)
-                        crop = cv2.resize(frame[t:btm + 1, l:r + 1], (w, h))
-                    crops.append(crop.transpose(2, 0, 1))  # BGR, HWC -> CHW, 0..255 like the original
-                batch = torch.from_numpy(np.stack(crops)).float().to(self.device)
-                total += self._softmax(model(batch), dim=1).cpu().numpy()
-        return (total[:, REAL_CLASS] / len(self.models)).tolist()
+            for m, ((model, _, _, _), crops) in enumerate(zip(self.models, self.crops(bgr, boxes))):
+                # BGR, HWC -> CHW, 0..255 like the original
+                batch = torch.from_numpy(np.stack([c.transpose(2, 0, 1) for c in crops])).float().to(self.device)
+                out[m] = self._softmax(model(batch), dim=1).cpu().numpy()
+        return out
+
+    def score(self, bgr: np.ndarray, boxes: Sequence[Box]) -> List[float]:
+        """Probability that each face is real, in [0, 1]: the mean over the models."""
+        if not boxes:
+            return []
+        return (self.score_models(bgr, boxes).sum(axis=0)[:, REAL_CLASS] / len(self.models)).tolist()

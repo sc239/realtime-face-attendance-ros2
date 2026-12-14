@@ -20,6 +20,10 @@ Score the same run with other people enrolled (the real face folder is only read
     ros2 run face_attendance eval_clip enroll /clips/enroll_P1.png P1 /clips/faces_P0_P1
     ros2 run face_attendance eval_clip summarize /clips/eval/two_faces --face-db-dir /clips/faces_P0_P1
 
+What each liveness model says on its own, with a picture of its inputs (no embeddings, about a minute):
+
+    ros2 run face_attendance eval_clip liveness /clips/sweep_tilt.mkv /clips/eval/tilt
+
 Brightness, contrast, colour and motion of the faces (second pass over the recording, no models):
 
     ros2 run face_attendance eval_clip image-stats /clips/eval/lossless
@@ -32,6 +36,7 @@ import sys
 
 from . import evaluation as ev
 from . import image_stats
+from . import liveness_models
 
 DEFAULT_FACE_DB = '~/.ros/face_attendance/faces'
 
@@ -200,6 +205,28 @@ def _clip_range(text):
         raise argparse.ArgumentTypeError(f'expected prefix or prefix:from-to in seconds, got {text}')
 
 
+def cmd_liveness(a):
+    import cv2
+    from .liveness import LivenessClassifier
+
+    s = ev.Settings(detector_confidence=a.detector_confidence, liveness_threshold=a.liveness_threshold)
+    results_csv, _ = _paths(a.out_prefix)
+    base = results_csv[:-4] + '_models'
+    os.makedirs(os.path.dirname(os.path.abspath(base)), exist_ok=True)
+    classifier = LivenessClassifier(os.path.join(_share_dir(), 'models/anti_spoof'), 'cpu')
+    header = {'input': os.path.abspath(a.input), 'commit': _commit(), 'eval_confidence': '0.3'}
+    n = liveness_models.run(ev.iter_frames(a.input, a.topic), _detector(0.3, 40), classifier, base + '.csv', header)
+    print(f'{n} frames -> {base}.csv', file=sys.stderr)
+    names, rows = liveness_models.read(base + '.csv')
+    print(liveness_models.format_models(os.path.basename(a.input), names, rows, s))
+    if a.crops:
+        sheet = liveness_models.contact_sheet(ev.iter_frames(a.input, a.topic), liveness_models.pick(rows, a.crops, s),
+                                              names, classifier.crops, s)
+        if sheet is not None:
+            cv2.imwrite(base + '_crops.png', sheet)
+            print(f'model inputs -> {base}_crops.png (shows faces, keep it private)', file=sys.stderr)
+
+
 def cmd_enroll(a):
     import cv2
     from . import face_sets
@@ -269,6 +296,15 @@ def main(argv=None):
                    help='score the run against the faces enrolled in this folder instead of those of the run')
     _add_settings_args(p)
     p.set_defaults(func=cmd_summarize)
+
+    p = sub.add_parser('liveness', help='score of each liveness model on its own, without recognition')
+    p.add_argument('input', help='video file, image file, folder of images, or rosbag2 folder')
+    p.add_argument('out_prefix', help='writes <out_prefix>_models.csv and <out_prefix>_models_crops.png')
+    p.add_argument('--topic', default='/camera/image_raw', help='image topic when the input is a bag')
+    p.add_argument('--crops', type=int, default=20, help='number of model inputs to draw (0: none)')
+    p.add_argument('--detector-confidence', type=float, default=0.6)
+    p.add_argument('--liveness-threshold', type=float, default=0.5)
+    p.set_defaults(func=cmd_liveness)
 
     p = sub.add_parser('enroll', help='add a person from a still image to a throwaway set of enrolled faces')
     p.add_argument('image', help='image with exactly one face')

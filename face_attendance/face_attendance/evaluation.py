@@ -289,7 +289,7 @@ def votes(frame: Frame, s: Settings) -> List[Tuple[str, bool, float]]:
     return [decide(f, s) + (f.liveness,) for f in kept(frame, s) if not is_too_far(f.w, s.min_liveness_face_px)]
 
 
-def _bin_label(lo: int, hi: int) -> str:
+def bin_label(lo: int, hi: int) -> str:
     if lo == 0:
         return f'<{hi}'
     if hi >= 10000:
@@ -311,7 +311,7 @@ def width_table(frames: Sequence[Frame], s: Settings) -> List[Dict[str, object]]
             name = decide(f, s)[0]
             ids[name] = ids.get(name, 0) + 1
         table.append({
-            'bin': _bin_label(lo, hi), 'faces': len(faces), 'live': live,
+            'bin': bin_label(lo, hi), 'faces': len(faces), 'live': live,
             'too_far': sum(1 for f in faces if is_too_far(f.w, s.min_liveness_face_px)),
             'liveness_median': statistics.median(f.liveness for f in faces),
             'match_median': statistics.median(dists) if dists else None,

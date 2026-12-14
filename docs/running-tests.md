@@ -205,6 +205,19 @@ Check the `enrolled:` line of every summary. Runs made before this option have n
 again. Embeddings are biometric data like the clips: to delete a person, remove their clips, their
 `/clips/eval/<clip>*` files and the face set.
 
+**What each liveness model sees.** The liveness score is the mean of two models with different crops (2.7 and 4
+times the face box). This mode runs only detection and liveness, about 50 s for a 60 s clip:
+
+```bash
+ros2 run face_attendance eval_clip liveness /clips/sweep_tilt.mkv /clips/eval/tilt
+```
+
+It writes `<prefix>_models.csv` (per model: the probability of print, real and replay, and the crop scale really
+used), prints a table per face width, and draws `<prefix>_models_crops.png`: 20 faces in time order, half judged
+live and half spoof where there are enough, each with the exact input of both models. The picture shows faces: keep
+it out of git. A crop that does not fit in the image is shrunk, so from about 180 px face width both models get
+the same crop.
+
 **Image conditions.** To see why one clip scores worse than another, a second pass measures the picture inside
 the boxes that are already in the CSV (no models, about 8 s per 60 s clip):
 
@@ -232,7 +245,12 @@ Measures how long each frame takes from the camera topic to `faces` (recognition
    About 8 minutes for 3 runs. It builds that commit in a throwaway container and prints the key lines of
    each run; full summaries are in `~/clips/latency/<name>_<commit>_<i>_summary.txt`.
 3. Check each summary: `publishers` must be 1 for every topic (no `WARNING` line), and the `machine` lines
-   show free memory, swap and load at start and end. Note them with the result.
+   show free memory, swap and load at start and end. Note them with the result. The `offered` line must say
+   10.0 Hz; it also shows how many images the nodes processed.
+
+The bag is fed at 10 images per second (`RATE=10`, `scripts/paced_play.py`), so every run gets the same images at
+the same times. `RATE=bag` gives the recorded speed, used by all runs before 2026-12-14. Never compare runs with a
+different `RATE` or from different desktop sessions.
 
 Compare commits with the "with a face" rows (p50 and p95): frames without a face take a few ms and hide the
 real cost. Run-to-run spread on the same commit is the noise; a change has to beat it.

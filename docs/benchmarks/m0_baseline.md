@@ -478,7 +478,42 @@ Consequences: `min_liveness_face_px` starts at 85 px ([decisions D7](../decision
 
 **Morning against now (frames compared).** Frames of the old and new sessions differ physically: in `sweep_lossless` and `sweep_tilt` (morning) the camera sees the bags, the bed and the table and a window at the right edge; in `pose_grid_P0` and tonight's clips the camera looks at a plain wall (laptop moved or tilted). In the morning `sweep_tilt` had an extra lamp pointing at my face and the window on the left of the room (I say it is not in the camera view, though a bright window shows at the right edge of `sweep_lossless`); tonight's lamp clips copy the lamp but not the window. Mean brightness of the face in the three single frames I measured is similar (58, 71 and 74 of 255, face against whole frame 0.48 to 0.54), so exposure alone does not stand out. Camera position or angle and the daylight from the window are the untested differences. Test: new morning clips (`morning_*`), planned.
 
-## 7k. Image conditions per clip (E5)
+## 7k. Latency baseline after a reboot (2026-12-13, afternoon)
+
+**Baseline 2 (`bench_latency.sh`, bag `m0_live_60s`, frames with a face, p50 in ms).** Swap 0 MiB and MemAvailable about 4.1 GB at the start of all six runs, publishers 1, no WARNING.
+
+| Commit | Run | Recognition | Anti-spoofing | End to end | Images (Hz) | Processed by recognition |
+|---|---|---|---|---|---|---|
+| `07232f2` (M1 start, "base2") | 1 | 617 | 755 | 1708 | 10.7 | 60.3 % |
+| | 2 | 861 | 798 | 1680 | 7.8 | 80.0 % |
+| | 3 | 652 | 685 | 1306 | 10.5 | 65.8 % |
+| `4f0da11` (before A3, with B5 and B8, "pre_a3") | 1 | 678 | 880 | 1664 | 10.6 | 65.4 % |
+| | 2 | 759 | 626 | 1351 | 8.8 | 75.4 % |
+| | 3 | 808 | 895 | 1706 | 7.1 | 87.3 % |
+
+- Mean of three: end to end 1565 against 1574 (B5 and B8 did not change latency, as intended); recognition 710 against 748; anti-spoofing 746 against 800.
+- Noise over the six clean runs: end to end 1569 +- 188 (12 %), recognition 729 +- 96 (13 %), anti-spoofing 773 +- 106 (14 %). The target "within about 10 % across three runs" is NOT met, with swap at 0, so swap was not the cause. A difference between two 3-run means must be about 20 to 25 % to be believed.
+- The offered input rate changes between runs (7.1 to 10.7 Hz, 424 to 643 images) and so does the share processed (60 to 87 %). With a queue in front of recognition, latency includes waiting; a fixed, paced input rate should cut the noise (E7). The first, swap-loaded baseline (log 7i) gave end to end 1525, 1413, 1912, the same range.
+- Recognition p50 about 700 ms against 241 ms of embedding per frame in the offline evaluation: most of the difference is waiting in the queue (A1), not computing.
+- Correction (2026-12-14): "Images (Hz)" here and in 7i and 7l is what the listener **received**. `ros2 bag play` always offered about 28.7 images per second; the rest was lost on the way. "Processed" is the share of the received images. See [decisions D12](../decisions.md#d12-benchmark-input-at-a-fixed-rate-e7).
+
+## 7l. Latency baseline in the quiet XFCE session (2026-12-14, `pre_a3_xfce`, commit `4f0da11`)
+
+XFCE session, one terminal, bag `m0_live_60s`, `bench_latency.sh 4f0da11 pre_a3_xfce 3`. Swap: 32 MiB used on zram at the start and the end of every run (constant, not 0); MemAvailable about 5.4 GB; publishers 1.
+
+| Run | Recognition p50 / p95 / max (ms) | Anti-spoofing p50 / p95 / max | End to end p50 / p95 / max | Images (Hz) | Processed |
+|---|---|---|---|---|---|
+| 1 | 638 / 1228 / 1433 | 732 / 1344 / 1937 | 1629 / 2375 / 3047 | 10.8 | 68.8 % |
+| 2 | 590 / 1159 / 1349 | 776 / 1578 / 2011 | 1365 / 2942 / 3216 | 12.1 | 60.3 % |
+| 3 | 605 / 1068 / 1469 | 826 / 1543 / 1799 | 1563 / 2558 / 2963 | 11.4 | 62.5 % |
+| Mean +- sd | 611 +- 24 (4 %) | 778 +- 47 (6 %) | 1519 +- 138 (9 %) | | |
+
+- Against the normal GNOME session (7k, same commit): recognition 611 against 748, anti-spoofing 778 against 800, end to end 1519 against 1574. The spread is smaller: recognition 4 % against 13 %, anti-spoofing 6 % against 14 %, end to end 9 % against 12 %. The criterion "within about 10 % across three runs" is met for all three here.
+- The input rate still varies a little (10.8 to 12.1 Hz, processed 60 to 69 %), so E7 (paced input) was built afterwards. Runs fed at the fixed 10 Hz are not comparable with this table.
+- This is `pre_a3_xfce`, the "before" for A3 at the recorded bag speed (`RATE=bag`). Compare only runs made in the XFCE session, with the same bag and the same 3-run procedure.
+- The first start at 14:08 to 14:12 was lost to a leftover `fa_bench` container and a second invocation during a running benchmark; those runs are not used. Rule: start the script once, do not type in that terminal, and run no checks (`free`, `ps`) while it runs.
+
+## 7m. Image conditions per clip (E5)
 
 `eval_clip image-stats` and `conditions` on the CSVs of 7c to 7j (detector confidence 0.6, liveness threshold 0.5).
 Medians for faces 85 to 140 px wide, so the clips are compared at a similar distance:
@@ -516,6 +551,35 @@ Medians for faces 85 to 140 px wide, so the clips are compared at a similar dist
   overlap with the real ones, so it is a hint, not a test for spoofs.
 
 Neighbouring frames are nearly identical, so the counts are far fewer independent samples than they look.
+
+## 7n. What each liveness model says (E6)
+
+`eval_clip liveness`, run on 2026-12-14 (working tree on top of `07a2fa5`), detector confidence 0.6, threshold 0.5. The liveness score is the mean of two models: `2.7_80x80_MiniFASNetV2` and `4_0_0_80x80_MiniFASNetV1SE`. The names give the crop: 2.7 and 4 times the face box. So both see neck, shoulders and background, and the 4x model also the chest. A crop that does not fit in the 480 px high image is shrunk: the 4x crop from about 120 px face width on, and from about 180 px both models get the same crop.
+
+Faces judged live by each model alone and by the mean, as used now:
+
+| Clip (real face) | Faces | Mean of both | 2.7 model | 4x model |
+|---|---|---|---|---|
+| `sweep_tilt` | 1708 | 299 (17.5 %) | 123 (7.2 %) | 755 (44.2 %) |
+| `sweep_lossless` | 1801 | 1728 (95.9 %) | 812 (45.1 %) | 1798 (99.8 %) |
+| `sweep_dim` | 1447 | 926 (64.0 %) | 682 (47.1 %) | 1052 (72.7 %) |
+| `far_upright_P0` | 1502 | 1502 (100 %) | 1412 (94.0 %) | 1502 (100 %) |
+| `tilt_lamp_glasses_P0` | 1116 | 1087 (97.4 %) | 1076 (96.4 %) | 934 (83.7 %) |
+
+| Attack part (fake face) | Faces | Mean of both | 2.7 model | 4x model |
+|---|---|---|---|---|
+| `spoof_screen_P0` from 22 s | 229 | 45 (19.7 %) | 96 (41.9 %) | 1 (0.4 %) |
+| `spoof_photo_held_by_P0` from 23 s | 322 | 10 (3.1 %) | 23 (7.1 %) | 0 |
+| `spoof_screen_close_P0` from 8 s | 661 | 9 (1.4 %) | 75 (11.3 %) | 4 (0.6 %) |
+| `spoof_photo_P0`, 8 to 50 s | 392 | 0 | 0 | 0 |
+| All four | 1604 | 64 (4.0 %) | 194 (12.1 %) | 5 (0.3 %) |
+
+- **`sweep_tilt`: both models fail, the 2.7 model much more.** Its most likely class is "replay" (a filmed screen) for 1580 of 1708 faces; for the 4x model 947 of 1708. "Print" is never the first choice.
+- **The 2.7 model was already weak in the upright clip of that session**: 812 of 1801 live in `sweep_lossless`, against 1412 of 1502 in `far_upright_P0` the day after. The thin margin of 7c is this model; the 4x model hides it in the mean (median 0.981).
+- **The shirt print is not the main cause.** The bright print is fully in the 4x crop but at most a strip at the bottom edge of the 2.7 crop, and the 2.7 model fails more. It may still lower the 4x score. The plain-shirt clip is the real test.
+- **What differs in the 2.7 crop** (seen in the pictures): daylight from the side on a white wall, and light through the mesh of the chair back, which shows a fine coloured pattern. In `tilt_lamp_glasses_P0` the same chair back is dark. A pattern like this is also typical of filmed screens, but that it is the cause is only a guess.
+- **The lamp problem is the 4x model.** In `tilt_lamp_glasses_P0` from 175 px up, the 4x model passes 99 of 276 faces and the 2.7 model 271. At that size the 4x model gets a 2.42x crop, not the view it was made for.
+- **The 4x model is the better one in these clips**: it stops 1599 of 1604 fake faces and passes more real faces in four of five clips. Giving it more weight is worth testing with the labels file (E3), not before: these are four attacks and one person, and it is the weaker one for close faces.
 
 ## 8. Problems seen
 

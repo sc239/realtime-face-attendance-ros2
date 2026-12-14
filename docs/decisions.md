@@ -290,7 +290,7 @@ existing CSV; `eval_clip conditions` compares clips and bins. Choices inside it:
 - **The command refuses a recording whose frames do not match the CSV**, so a renamed file cannot give wrong
   numbers silently.
 
-**Finding** ([log 7k](benchmarks/m0_baseline.md#7k-image-conditions-per-clip-e5)). None of the measures separates
+**Finding** ([log 7m](benchmarks/m0_baseline.md#7m-image-conditions-per-clip-e5)). None of the measures separates
 `sweep_tilt` from the good clips, so no brightness or motion rule is added to the pipeline. In `sweep_dim` liveness
 falls where the face is partly blown out.
 
@@ -322,3 +322,24 @@ the models with that set.
 models again per set: about 10 minutes per clip and set.
 
 **Known limits.** Runs made before this change have no embeddings. `enroll` uses one still, like the node.
+
+## D11. A per-model liveness diagnostic (E6)
+
+**Context.** `sweep_tilt` (real face, 17.5 % judged live) is not explained by brightness, contrast, colour or
+motion (D9). The score is a mean of two models, so it hides which one fails and what it was shown.
+
+**Decision.** `eval_clip liveness` runs detection and liveness only, writes the three class probabilities of each
+model and the crop scale used, and draws the exact model inputs. Choices inside it:
+- **It detects faces itself** instead of reading the boxes of an earlier run: detection costs about 6 ms, and a new
+  clip can be checked before the 10 minute evaluation.
+- **`score()` is now built on `score_models()`**, so the diagnostic and the node cannot drift apart. The scores of
+  1722 and 1201 faces are identical to the earlier CSVs (largest difference 0.0 at 6 decimals).
+- **All three classes are kept** (print, real, replay), because which attack a model believes in is a clue.
+- **The crop scale really used is recorded.** The models are named 2.7 and 4, but a crop larger than the image is
+  shrunk. From about 120 px face width the 4x crop gets smaller, and from about 180 px both models get the same crop.
+
+**Finding** ([log 7n](benchmarks/m0_baseline.md#7n-what-each-liveness-model-says-e6)). Both models fail on `sweep_tilt`, the
+2.7 model far more. Over four attack parts the 2.7 model passes 194 of 1604 fake faces, the 4x model 5.
+
+**Not decided.** No change to the models, their weights in the mean, or the threshold: one person and
+four attacks are not enough to tune on. More weight for the 4x model is a candidate for the threshold sweep (E3).
