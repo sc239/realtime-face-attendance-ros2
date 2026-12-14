@@ -369,3 +369,69 @@ gets smaller is not measured yet.
 
 **Consequence.** The fixed-rate numbers are not comparable with `pre_a3_xfce`. The commit before A3 has to be
 measured once more at 10 Hz.
+
+## D13. Re-identification with a cached name (A3, design, not built yet)
+
+**Context.** The dlib embedding takes about 241 ms per frame with a face and detection about 6 ms, so recognition
+can only process 3 to 4 frames per second with a face in view. The name of a face that stays in place does not
+change from frame to frame, so most embeddings repeat a known answer.
+
+**Proposal.** The recognition node keeps, per face, the box and name of the last embedding. A detected face reuses
+the name if all of these hold, otherwise it is embedded again:
+
+| Rule | Start value | Why |
+|---|---|---|
+| The last embedding is recent | `reidentify_after_s` 0.75 | Limits how long a wrong name can live |
+| The box still overlaps the box **of the last embedding** | `reidentify_min_iou` 0.5 | Moves and size changes; compared with the embedding, not the previous frame, so slow drift adds up |
+| Exactly one cached face matches, and no other face wants it | - | Two people close together: embed both |
+| The face was detected in every processed frame since, with no gap over 0.3 s | `reidentify_max_gap_s` 0.3 | Somebody can change places while the face is lost |
+
+- **Time instead of "every N frames"**: N frames mean a different time at every speed, the same problem as the old
+  vote (D1). 0.75 s is half of the 1.5 s streak, so the first streak contains embeddings at about 0, 0.75 and 1.5 s.
+- `reidentify_after_s` 0 turns the cache off, which gives today's behaviour for before and after tests.
+- "Unknown" is cached like a name. Wrongly kept, it can only delay an event, never cause one.
+- Enrolling a person or changing `match_tolerance` clears the cache.
+
+**A fake must never keep an identity alive.** Liveness runs on every frame, also when the name is reused. The
+recognition node cannot know the liveness (it runs before that step), so the rule belongs in the vote. `FaceResult`
+gets `identity_age_s` (0: embedded on this frame), and the vote changes as follows:
+1. A streak can only **start** on a frame with a fresh name.
+2. A frame judged not live breaks the streak, as today. Because of rule 1 a reused name cannot start the next one:
+   the live face that replaces a photo must be identified itself first.
+3. An event is only **logged** on a frame with a fresh name that is live. A person who takes over the place in the
+   middle of a streak is identified before anything is written.
+
+The worst case is then a wrong name on the debug image for up to 0.75 s, not a wrong attendance record.
+Price: an event can come up to one interval (0.75 s) later than now.
+
+**Cases to test:**
+
+| Case | Danger | Must happen |
+|---|---|---|
+| Real P0, then a photo of somebody else in the same place (`swap_photo_P0`) | The photo inherits "P0" | Judged not live, streak broken, no event from the photo |
+| Photo of P0, then a live stranger in the same place | The live stranger inherits "P0": **the worst case** | No event for P0 |
+| Live P0, then live P1 in the same place within 0.3 s | P1 finishes the streak of P0 | No event after the change unless a fresh name confirms it |
+| Two faces that cross | Names change sides | Both embedded again, no wrong event |
+
+**Simulation in `eval_clip`.** The rules go into one class without ROS (`identity_cache.py`) used by the node and by
+`summarize`, like `is_too_far`. The CSV holds a fresh name for every face of every frame, so the simulation knows
+the right answer: `summarize --reidentify-after-s 0.75` replays the cache at each `--voter-fps` rate and prints
+- embeddings done and saved (count, and ms from the timing file),
+- faces with an inherited name that differs from their own embedding, split into: another enrolled person, "unknown"
+  in truth, and "unknown" inherited by a known person, with the longest run in seconds,
+- the voter events with and without the cache, and the delay of the first event.
+
+**Accept A3 if:** 0 events with a wrong name and 0 events in the attack parts at 3, 6, 10, 15 fps and every frame; the
+same persons logged in all real-face clips, the first event at most 0.75 s later; and a lower latency in XFCE runs at
+the same `RATE` by more than the spread.
+
+**What to expect.** The median recognition time should fall a lot, because most frames no longer wait for an
+embedding. The p95 will fall less: the frames that do embed still take about 250 ms, and frames behind them wait.
+That part needs A1 (newest frame first). No number is promised before the benchmark.
+
+**Alternatives.** Feeding `faces_verified` back to the recognition node to clear the cache: a loop between two nodes
+with a delay of up to a second, so a stale name could still get through. Embedding in a second thread: more frames,
+but it competes for the same 4 cores. A tracker: planned for M4; the class is small enough to be replaced by it.
+
+**Known limit.** All clips so far have one person, so wrong inheritance between two people can only be measured with
+`two_faces_P0_P1`, the swap clips, and a clip of the worst case above, which is not planned yet.
