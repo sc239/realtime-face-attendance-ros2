@@ -24,6 +24,11 @@ What each liveness model says on its own, with a picture of its inputs (no embed
 
     ros2 run face_attendance eval_clip liveness /clips/sweep_tilt.mkv /clips/eval/tilt
 
+Compare liveness settings over all labelled clips (no models, needs the runs and `liveness` results):
+
+    ros2 run face_attendance eval_clip sweep docs/benchmarks/liveness_labels.csv /clips/eval \\
+        --liveness-threshold 0.5,0.7 --min-mean-liveness 0.6,0.8 --fusion mean,min
+
 Brightness, contrast, colour and motion of the faces (second pass over the recording, no models):
 
     ros2 run face_attendance eval_clip image-stats /clips/eval/lossless
@@ -37,6 +42,7 @@ import sys
 from . import evaluation as ev
 from . import image_stats
 from . import liveness_models
+from . import liveness_sweep
 
 DEFAULT_FACE_DB = '~/.ros/face_attendance/faces'
 
@@ -271,6 +277,21 @@ def cmd_conditions(a):
     print(image_stats.format_conditions(clips, s, pooled=not a.no_pooled))
 
 
+def cmd_sweep(a):
+    labels = liveness_sweep.read_labels(a.labels)
+    settings = [liveness_sweep.Setting(t, m, f) for f in a.fusion.split(',') for t in a.liveness_threshold
+                for m in a.min_mean_liveness]
+    s = ev.Settings(detector_confidence=a.detector_confidence, min_liveness_face_px=a.min_liveness_face_px)
+    try:
+        clips = liveness_sweep.load(a.eval_dir, labels, sorted({x.fusion for x in settings}))
+    except (OSError, ValueError) as e:
+        sys.exit(f'eval_clip: {e}')
+    results = liveness_sweep.sweep(clips, labels, settings, s, a.voter_fps)
+    print(f'commit: {_commit()}   detector_confidence {s.detector_confidence}, no vote below '
+          f'{s.min_liveness_face_px} px')
+    print(liveness_sweep.format_sweep(settings, results, a.voter_fps, a.known_bad.split(','), not a.verdict_only))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='eval_clip', description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -305,6 +326,20 @@ def main(argv=None):
     p.add_argument('--detector-confidence', type=float, default=0.6)
     p.add_argument('--liveness-threshold', type=float, default=0.5)
     p.set_defaults(func=cmd_liveness)
+
+    p = sub.add_parser('sweep', help='compare liveness settings over many labelled clips, without the models')
+    p.add_argument('labels', help='CSV with run, kind (real or fake), from_s, to_s')
+    p.add_argument('eval_dir', help='folder with <run>.csv and, for --fusion other than mean, <run>_models.csv')
+    p.add_argument('--liveness-threshold', type=_rates, default=[0.5],
+                   help='comma list; the first one is the reference')
+    p.add_argument('--min-mean-liveness', type=_rates, default=[0.6], help='comma list for the mean of the vote')
+    p.add_argument('--fusion', default='mean', help='comma list: mean, min, w4=0.7 (weight of the 4x model)')
+    p.add_argument('--voter-fps', type=_rates, default=[3.0, 6.0, 10.0, 15.0, 0.0])
+    p.add_argument('--detector-confidence', type=float, default=0.6)
+    p.add_argument('--min-liveness-face-px', type=int, default=85)
+    p.add_argument('--known-bad', default='tilt', help='real clips that only must not get worse (comma list)')
+    p.add_argument('--verdict-only', action='store_true', help='only PASS or FAIL per setting, without the tables')
+    p.set_defaults(func=cmd_sweep)
 
     p = sub.add_parser('enroll', help='add a person from a still image to a throwaway set of enrolled faces')
     p.add_argument('image', help='image with exactly one face')
