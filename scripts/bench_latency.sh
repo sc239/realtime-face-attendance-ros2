@@ -10,12 +10,14 @@
 # $OUT_DIR (default ~/clips/latency): <name>_<commit>_<i>_summary.txt, _events.csv, _launch.log.
 # The bag is fed at a fixed RATE (default 10 images per second; RATE=bag: recorded speed, as before 2026-12-14).
 # Compare only runs with the same RATE, made in the same desktop session.
+# The faces in FACES_DIR (default ~/fa_data/faces, mounted read-only) are copied into the throwaway data folder.
+# IDENTITY_REUSE_S=0.75 switches name reuse on, for commits that have it.
 # Takes about 2 minutes per run plus the build. Needs a quiet machine: close the browser, nothing else
 # running (scripts/check_clean.sh).
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
-    sed -n '2,14p' "$0"
+    sed -n '2,16p' "$0"
     exit 2
 fi
 COMMIT="$(git -C "$(dirname "$0")/.." rev-parse --short "$1")"
@@ -24,6 +26,8 @@ RUNS="${3:-3}"
 WARMUP="${WARMUP:-30}"
 DURATION="${DURATION:-60}"
 RATE="${RATE:-10}"
+FACES_DIR="${FACES_DIR:-$HOME/fa_data/faces}"
+IDENTITY_REUSE_S="${IDENTITY_REUSE_S:-}"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BAG_DIR="${BAG_DIR:-$HOME/bags}"
 BAG="${BAG:-m0_live_60s}"
@@ -35,6 +39,10 @@ if [ -n "$(docker ps -aq --filter 'name=^/?fa_bench$')" ]; then
     echo "If nothing is running: docker rm -f fa_bench" >&2
     exit 1
 fi
+if ! ls "$FACES_DIR"/*.npy >/dev/null 2>&1; then
+    echo "No enrolled face in $FACES_DIR (set FACES_DIR): every face would be \"unknown\"." >&2
+    exit 1
+fi
 "$REPO/scripts/check_clean.sh"
 
 SRC="$(mktemp -d /tmp/fa_bench_src.XXXXXX)"
@@ -42,6 +50,7 @@ trap 'rm -rf "$SRC"' EXIT
 git -C "$REPO" archive "$COMMIT" | tar -x -C "$SRC"
 
 docker run --rm --name fa_bench --net=host --ipc=host -e ROS_DOMAIN_ID=83 -e RATE="$RATE" \
+    -e FACES=/faces -e IDENTITY_REUSE_S="$IDENTITY_REUSE_S" -v "$FACES_DIR":/faces:ro \
     -v "$SRC":/src:ro -v "$REPO":/tools:ro -v "$BAG_DIR":/bags:ro -v "$OUT_DIR":/out \
     fa-dev bash -c "
 set -e
@@ -61,5 +70,5 @@ for i in $(seq 1 "$RUNS"); do
     f="$OUT_DIR/${NAME}_${COMMIT}_${i}_summary.txt"
     [ -f "$f" ] || continue
     echo "=== $f"
-    sed -n '/^machine/p;/^publishers/p;/^WARNING/p;/^messages/p;/^offered/p;/^processed/p;/with a face/p' "$f"
+    sed -n '/^note/p;/^machine/p;/^publishers/p;/^WARNING/p;/^messages/p;/^offered/p;/^processed/p;/with a face/p' "$f"
 done

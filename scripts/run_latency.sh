@@ -10,10 +10,12 @@
 # run gets the same images at the same times. RATE=bag uses `ros2 bag play` at recorded speed instead, as all
 # runs before 2026-12-14 did; numbers from the two are not comparable. Writes <out_prefix>_summary.txt,
 # _events.csv, _offered.csv and _launch.log. Set PIPELINE_COMMIT if the built package is not this checkout.
+# FACES=<folder>: enroll copies of these faces (the folder is only read). Without it nobody is enrolled, every
+# face is "unknown", and names are never reused. IDENTITY_REUSE_S=0.75 sets identity_reuse_s of the recognition node.
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
-    sed -n '2,12p' "$0"
+    sed -n '2,14p' "$0"
     exit 2
 fi
 BAG="$1"
@@ -21,6 +23,8 @@ OUT="$2"
 WARMUP="${3:-30}"
 DURATION="${4:-60}"
 RATE="${RATE:-10}"
+FACES="${FACES:-}"
+IDENTITY_REUSE_S="${IDENTITY_REUSE_S:-}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA="$(mktemp -d /tmp/fa_latency.XXXXXX)"
 mkdir -p "$(dirname "$OUT")"
@@ -48,7 +52,24 @@ cleanup() {
 }
 trap cleanup EXIT
 
-setsid ros2 launch face_attendance attendance.launch.py camera:=false view:=false data_dir:="$DATA" >"$LOG" 2>&1 &
+params=()
+setting="default params"
+if [ -n "$IDENTITY_REUSE_S" ]; then
+    default="$(ros2 pkg prefix --share face_attendance)/config/params.yaml"
+    if ! grep -q 'identity_reuse_s:' "$default"; then
+        echo "This commit has no identity_reuse_s parameter; run it without IDENTITY_REUSE_S." >&2
+        exit 1
+    fi
+    sed "s/identity_reuse_s: *[0-9.]*/identity_reuse_s: $IDENTITY_REUSE_S/" "$default" >"$DATA/params.yaml"
+    params=(params_file:="$DATA/params.yaml")
+    setting="default params except identity_reuse_s $IDENTITY_REUSE_S"
+fi
+mkdir -p "$DATA/faces"
+if [ -n "$FACES" ]; then cp "$FACES"/*.npy "$DATA/faces/"; fi
+setting="$setting, $(find "$DATA/faces" -name '*.npy' | wc -l) face(s) enrolled"
+
+setsid ros2 launch face_attendance attendance.launch.py camera:=false view:=false data_dir:="$DATA" \
+    ${params[@]+"${params[@]}"} >"$LOG" 2>&1 &
 groups+=($!)
 
 ready=0
@@ -68,7 +89,7 @@ else
     feed="paced_play.py, $RATE Hz, looped"
     offered=(--offered-log "${OUT}_offered.csv")
 fi
-note="bag $BAG (/camera/image_raw, $feed), attendance.launch.py camera:=false view:=false, default params"
+note="bag $BAG (/camera/image_raw, $feed), attendance.launch.py camera:=false view:=false, $setting"
 python3 "$HERE/latency_bench.py" "$OUT" --warmup "$WARMUP" --duration "$DURATION" \
     --note "$note" ${offered[@]+"${offered[@]}"} ${PIPELINE_COMMIT:+--pipeline-commit "$PIPELINE_COMMIT"} &
 bench=$!

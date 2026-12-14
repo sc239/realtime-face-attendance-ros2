@@ -282,6 +282,12 @@ The bag is fed at 10 images per second (`RATE=10`, `scripts/paced_play.py`), so 
 the same times. `RATE=bag` gives the recorded speed, used by all runs before 2026-12-14. Never compare runs with a
 different `RATE` or from different desktop sessions.
 
+The enrolled faces in `~/fa_data/faces` (`FACES_DIR`) are mounted read-only and copied into the throwaway data
+folder, so the pipeline recognises people as it does live. Runs before this option had nobody enrolled. To measure name
+reuse ([D13](decisions.md#d13-re-identification-with-a-cached-name-a3-built-off-by-default)), run the same commit
+twice in the same session, without and with `IDENTITY_REUSE_S=0.75` in front of the command. The `note` line must say
+`1 face(s) enrolled` (or your number), and `identity_reuse_s 0.75` for the second set.
+
 Compare commits with the "with a face" rows (p50 and p95): frames without a face take a few ms and hide the
 real cost. Run-to-run spread on the same commit is the noise; a change has to beat it.
 

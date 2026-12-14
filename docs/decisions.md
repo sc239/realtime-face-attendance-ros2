@@ -413,7 +413,9 @@ labelled clips with `summarize --identity-reuse 0.75`: 63 % (3 fps) to 93 % (30 
 event, and against today's speed no clip is logged more than 0.75 s later. Unit tests cover a live person, a photo and
 a live stranger who take over the same place, crossing faces, and leaving and returning.
 
-**Why it is still off.** Open: (1) the latency comparison with `pre_a3_10hz` in XFCE at the same `RATE`; (2) at the
+**Why it is still off.** Open: (1) the latency comparison with `pre_a3_10hz` in XFCE at the same `RATE`, with the same faces
+enrolled in both (`bench_latency.sh` had nobody enrolled before; "unknown" is never reused, so it would have shown no
+gain), and `IDENTITY_REUSE_S=0.75` for the second; (2) at the
 same frame rate `tilt_lamp_glasses_P0` is logged more than 0.75 s later (13.0 s instead of 4.7 s at 3 fps), because its
 liveness flickers, so the gain in speed has to be real; (3) no clip with two people or a real swap.
 
