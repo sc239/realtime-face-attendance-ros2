@@ -662,6 +662,33 @@ At detector confidence 0.4 the picture is the same: 574 of 1028 fake faces live 
 
 Consequence: known limitation in the README, decision D14. The check on a second device is still needed for whatever comes next.
 
+## 7q. A second enrolled picture in backlight (A9)
+
+Wrongly unknown faces of the enrolled person, from the embeddings saved at `a71c293`, tolerance 0.6, distance to the closest sample. "Same day" adds one frame (1.5 s) of `tilt_backlight_P0`, so it is **optimistic**: same session, light and clothes, and for `tilt_backlight_P0` even the same clip. "Two days earlier" adds one frame (1.5 s) of `far_upright_P0` in normal room light, the fairer number.
+
+| Clip, face width | Faces | One picture (today) | + same day | + two days earlier |
+|---|---|---|---|---|
+| `backlight_P0`, 65 to 95 px | 414 | 89 (21.5 %) | 3 (0.7 %) | 21 (5.1 %) |
+| `far_upright_3_backlight_P0`, 65 to 95 px | 559 | 23 (4.1 %) | 2 (0.4 %) | 9 (1.6 %) |
+| `tilt_backlight_P0`, 65 to 95 px | 134 | 22 (16.4 %) | 1 (0.7 %) | 9 (6.7 %) |
+| `backlight_P0`, all | 1085 | 92 | 6 | 24 |
+| `far_upright_3_backlight_P0`, all | 1694 | 25 | 3 | 11 |
+| `tilt_backlight_P0`, all | 1166 | 26 | 1 | 13 |
+
+Match distance of the same faces, median (max):
+
+| Clip, face width | One picture | + same day | + two days earlier |
+|---|---|---|---|
+| `backlight_P0`, 75 to 85 px | 0.574 (0.677) | 0.518 (0.621) | 0.545 (0.657) |
+| `backlight_P0`, 85 to 95 px | 0.574 (0.662) | 0.509 (0.606) | 0.553 (0.639) |
+| `far_upright_3_backlight_P0`, 75 to 85 px | 0.529 (0.683) | 0.464 (0.603) | 0.506 (0.649) |
+| `far_upright_3_backlight_P0`, 85 to 95 px | 0.512 (0.639) | 0.445 (0.573) | 0.496 (0.617) |
+| `tilt_backlight_P0`, 85 to 95 px | 0.568 (0.664) | 0.497 (0.607) | 0.549 (0.641) |
+
+- The first event comes at the same time in all three clips: they start close, where one picture is enough. The gain is for people who stay at a distance.
+- The two photo attacks of that day stay at 0 events and the full-frame screen at the same 15, 27, 31, 57, 37. The earlier attack and daylight clips have no saved embeddings, so they are not measured.
+- With more pictures the distance can only get smaller, for strangers too. No stranger has been measured yet (E10), so the node still enrolls one picture.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.

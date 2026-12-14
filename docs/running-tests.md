@@ -201,6 +201,13 @@ ros2 run face_attendance eval_clip summarize /clips/eval/two_faces_P0_P1        
 ros2 run face_attendance eval_clip summarize /clips/eval/two_faces_P0_P1 --face-db-dir /clips/faces_P0_P1
 ```
 
+A second picture of somebody who is already in the set (for example in other light) needs `--add-sample`; a face is
+then compared with the closest picture of each person:
+
+```bash
+ros2 run face_attendance eval_clip enroll /clips/still_backlight.png P0 /clips/faces_two_pictures --add-sample
+```
+
 Check the `enrolled:` line of every summary. Runs made before this option have no embeddings file and must be run
 again. Embeddings are biometric data like the clips: to delete a person, remove their clips, their
 `/clips/eval/<clip>*` files and the face set.

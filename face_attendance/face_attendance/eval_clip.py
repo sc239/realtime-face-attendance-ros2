@@ -244,12 +244,13 @@ def cmd_enroll(a):
     copy_from = None if a.empty else (a.copy_from or DEFAULT_FACE_DB)
     try:
         database = face_sets.prepare(a.face_set, DEFAULT_FACE_DB, copy_from)
-        closest = face_sets.enroll_image(database, a.name, bgr, _detector(0.6, 40), FaceEncoder())
+        closest = face_sets.enroll_image(database, a.name, bgr, _detector(0.6, 40), FaceEncoder(), a.add_sample)
     except ValueError as e:
         sys.exit(f'eval_clip: {e}')
-    print(f'Enrolled "{a.name.strip()}". Face set: {_enrolled(database)}')
+    print(f'Enrolled "{a.name.strip()}" ({database.samples(a.name.strip())} sample(s)). '
+          f'Face set: {_enrolled(database)}')
     if closest:
-        print(f'Nearest other person: {closest[0]}, distance {closest[1]:.3f} (same person if 0.6 or less)')
+        print(f'Nearest face before this one: {closest[0]}, distance {closest[1]:.3f} (same person if 0.6 or less)')
 
 
 def cmd_image_stats(a):
@@ -347,6 +348,8 @@ def main(argv=None):
     p.add_argument('face_set', help='folder of the set; a new one starts with copies of the real enrolled faces')
     p.add_argument('--copy-from', default=None, help=f'where a new set copies faces from (default {DEFAULT_FACE_DB})')
     p.add_argument('--empty', action='store_true', help='start a new set with nobody in it')
+    p.add_argument('--add-sample', action='store_true',
+                   help='the person is already in the set: keep the old picture and add this one')
     p.set_defaults(func=cmd_enroll)
 
     p = sub.add_parser('image-stats', help='brightness, contrast and colour of the faces of earlier runs')

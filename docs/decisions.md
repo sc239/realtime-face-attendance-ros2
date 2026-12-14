@@ -460,3 +460,22 @@ one device and one person to be judged.
 
 **Revisit** when `spoof_screen_fullframe_phone_P0` exists (does the attack also work with a phone?) and before any
 claim about spoofing protection outside the recorded cases.
+
+## D15. Several enrolled pictures per person (A9, not used by the node yet)
+
+**Context.** In backlight the enrolled person is called unknown in 89 of 414 faces at 65 to 95 px, because the only
+enrolled picture was taken in other light.
+
+**Decision.** A person can have several embeddings, and the distance to a person is the distance to their closest one.
+`eval_clip enroll --add-sample` adds a picture to a throwaway set. The node can read such files, but its `enroll_face`
+service still replaces the person with one picture.
+- **All embeddings in the person's one file** (an array with one row per picture), so old files work unchanged and a
+  person is still deleted by removing one file. The version before this change cannot read a file with several.
+- **Closest picture, not the mean**: a picture in backlight and one in normal light should each match their own case,
+  while a mean of both lies between them.
+
+**Evidence** ([log 7q](benchmarks/m0_baseline.md#7q-a-second-enrolled-picture-in-backlight-a9)): 89 unknown faces become 3 with a
+picture from the same session (optimistic) and 21 with one taken two days earlier.
+
+**Not switched on:** every extra picture also brings strangers closer. First a set of strangers (E10) has to stay above
+the tolerance 0.6 with the extra pictures.

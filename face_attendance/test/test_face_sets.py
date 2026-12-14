@@ -116,3 +116,12 @@ def test_mistyped_face_folder_and_old_runs_are_refused(tmp_path):
     FaceDatabase(str(tmp_path / 'one')).add('P0', person(0))
     with pytest.raises(SystemExit):
         eval_clip.main(['summarize', prefix, '--face-db-dir', str(tmp_path / 'one')])
+
+
+def test_a_second_sample_needs_the_person_in_the_set(tmp_path, real):
+    db = face_sets.prepare(str(tmp_path / 'set'), str(real), str(real))
+    with pytest.raises(ValueError, match='not in'):
+        face_sets.enroll_image(db, 'P1', IMAGE, FakeDetector(), FakeEncoder(person(1)), add_sample=True)
+    closest = face_sets.enroll_image(db, 'P0', IMAGE, FakeDetector(), FakeEncoder(person(3)), add_sample=True)
+    assert closest == ('P0', pytest.approx(2 ** 0.5)) and db.samples('P0') == 2
+    assert FaceDatabase(str(real)).samples('P0') == 1

@@ -43,15 +43,19 @@ def prepare(directory: str, real_dir: str, copy_from: Optional[str] = None) -> F
     return FaceDatabase(target)
 
 
-def enroll_image(database: FaceDatabase, name: str, bgr: np.ndarray, detector,
-                 encoder) -> Optional[Tuple[str, float]]:
-    """Enroll the only face in the image. Returns the nearest person already in the set and the distance."""
-    if name.strip() in database.names:
-        raise ValueError(f'"{name.strip()}" is already in {database.directory}')
+def enroll_image(database: FaceDatabase, name: str, bgr: np.ndarray, detector, encoder,
+                 add_sample: bool = False) -> Optional[Tuple[str, float]]:
+    """Enroll the only face in the image. Returns the nearest person already in the set and the distance.
+
+    With `add_sample` the image becomes one more sample of a person who is already in the set.
+    """
+    if add_sample != (name.strip() in database.names):
+        raise ValueError(f'"{name.strip()}" is not in {database.directory} yet' if add_sample else
+                         f'"{name.strip()}" is already in {database.directory} (--add-sample adds another picture)')
     boxes = detector.detect(bgr)
     if len(boxes) != 1:
         raise ValueError(f'need exactly one face in the image, found {len(boxes)}')
     embedding = encoder.encode(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), boxes)[0]
     closest = database.closest(embedding)
-    database.add(name, embedding)
+    database.add(name, embedding, keep_samples=add_sample)
     return closest
