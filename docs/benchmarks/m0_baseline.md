@@ -952,6 +952,64 @@ All added faces in these four clips are 85 px or wider; the largest match distan
 added faces in `pose_grid_P0` are the extreme poses, which recognition often calls unknown (a slow check-in, not a false
 accept). Decision: D17.
 
+## 7zc. Liveness and the size of the face box (E16, E17, 2026-12-15)
+
+Method and acceptance rules: D18. Tool: `eval_clip rescore` (branch `liveness-variants`, `5c7e9d8`): it reads the boxes
+of a stored run, decodes the frames and recomputes only the liveness. i5-4570, CPU only, one job at a time.
+
+**The tool reproduces the stored runs.** Variant `base` on every stored run (27 clips with the shipped boxes, 10 with
+`small_then_full` boxes, 2 with full-size boxes; 46,285 faces): largest difference against the stored liveness
+0.000000 in all 39 runs, 24.6 to 28.1 ms per face in the two models.
+
+**E16a: how the full-size boxes differ** (both detector inputs on every frame at 0.6; a pair is the same face when the
+centres are less than half a box width apart; ratio = full over small, p10 / median / p90; dy positive = full box lower):
+
+| Clip, part | Small faces, paired | Width ratio | Height ratio | dx, dy median (px) | Median box small, full |
+|---|---|---|---|---|---|
+| `spoof_screen_fullframe_P0`, fake | 941, 941 | 1.05 / 1.11 / 1.17 | 1.12 / 1.17 / 1.22 | 5.0, 5.0 | 185x189, 206x219 |
+| `spoof_screen_close_P0`, fake | 661, 608 | 1.00 / 1.08 / 1.18 | 0.99 / 1.10 / 1.23 | 1.5, 1.5 | 159x154, 173x168 |
+| `spoof_photo_P0`, fake | 392, 392 | 0.95 / 0.97 / 1.00 | 0.97 / 1.00 / 1.03 | 1.5, 0.0 | 224x186, 218x187 |
+| `swap_photo_P0`, photo | 398, 398 | 0.91 / 0.94 / 0.97 | 0.98 / 1.01 / 1.04 | -0.5, 0.5 | 166x168, 156x169 |
+| `swap_photo_P0`, real | 338, 331 | 0.99 / 1.03 / 1.06 | 1.06 / 1.10 / 1.13 | -1.0, 2.5 | 172x172, 178x190 |
+| `sweep_dim` | 1447, 765 | 0.97 / 1.01 / 1.06 | 0.99 / 1.05 / 1.10 | 1.5, 0.5 | 116x116, 117x121 |
+| `accessories_P0` | 1452, 1408 | 1.01 / 1.05 / 1.10 | 1.04 / 1.10 / 1.15 | 0.0, 0.0 | 164x164, 173x181 |
+| `far_upright_P0` | 1502, 1321 | 0.95 / 1.01 / 1.05 | 0.98 / 1.05 / 1.11 | 0.0, 1.0 | 130x132, 134x139 |
+| `tilt_lamp_glasses_P0` | 1116, 996 | 0.99 / 1.04 / 1.07 | 1.04 / 1.09 / 1.13 | -2.5, 4.0 | 139x139, 143x151 |
+
+On real faces the full-size box is 1 to 5 % wider, 5 to 10 % taller and a few pixels lower. The full-size input alone
+is not a superset: in `sweep_dim` it pairs only 765 of the 1447 faces the small input finds.
+
+**E16b and E17: live share with the box scaled about its centre** (every second face of each run; stf boxes where a
+`small_then_full` run exists, the shipped boxes for `tilt_lamp_glasses_P0`, full-size boxes for the two `real_*` clips;
+all widths; live = mean of the two models at 0.5 or more; tta3 = mean over the scales 0.92, 1.0 and 1.08):
+
+| Run, part | Faces | Width median | s 0.85 | 0.92 | 1.00 | 1.08 | 1.15 | tta3 | 2.7 model median at 0.85 / 1.00 / 1.15 | 4x model median at 0.85 / 1.00 / 1.15 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `spoof_screen_fullframe_P0`, real | 50 | 214 px | 26.0 % | 26.0 % | 26.0 % | 26.0 % | 24.0 % | 26.0 % | 0.085 / 0.125 / 0.094 | 0.243 / 0.198 / 0.217 |
+| `spoof_screen_fullframe_P0`, fake | 540 | 188 px | 76.1 % | 62.0 % | 57.8 % | 58.1 % | 57.4 % | 58.7 % | 0.832 / 0.558 / 0.537 | 0.588 / 0.589 / 0.588 |
+| `spoof_screen_close_P0`, real | 119 | 204 px | 89.1 % | 90.8 % | 89.9 % | 89.1 % | 89.1 % | 89.9 % | 0.775 / 0.781 / 0.789 | 0.952 / 0.953 / 0.951 |
+| `spoof_screen_close_P0`, fake | 698 | 67 px | 23.9 % | 14.5 % | 5.6 % | 3.2 % | 3.3 % | 5.2 % | 0.438 / 0.088 / 0.034 | 0.023 / 0.011 / 0.006 |
+| `spoof_photo_P0`, real | 170 | 182 px | 71.2 % | 73.5 % | 74.7 % | 82.4 % | 82.4 % | 79.4 % | 0.722 / 0.875 / 0.898 | 0.795 / 0.821 / 0.859 |
+| `spoof_photo_P0`, fake | 405 | 101 px | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.000 / 0.000 / 0.000 | 0.000 / 0.000 / 0.002 |
+| `swap_photo_P0`, real | 319 | 172 px | 89.0 % | 74.6 % | 58.6 % | 60.5 % | 60.8 % | 63.0 % | 0.890 / 0.625 / 0.634 | 0.457 / 0.460 / 0.472 |
+| `swap_photo_P0`, fake | 240 | 165 px | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.005 / 0.011 / 0.027 | 0.008 / 0.008 / 0.009 |
+| `sweep_dim`, real | 863 | 125 px | 71.8 % | 68.0 % | 67.7 % | 66.0 % | 65.0 % | 65.7 % | 0.737 / 0.523 / 0.353 | 0.670 / 0.864 / 0.877 |
+| `accessories_P0`, real | 896 | 165 px | 99.3 % | 99.6 % | 99.3 % | 99.1 % | 98.7 % | 99.3 % | 0.968 / 0.975 / 0.981 | 0.986 / 0.985 / 0.986 |
+| `far_upright_P0`, real | 846 | 130 px | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 100.0 % | 0.976 / 0.927 / 0.942 | 0.990 / 0.993 / 0.993 |
+| `tilt_lamp_glasses_P0`, real | 556 | 138 px | 84.0 % | 96.0 % | 97.5 % | 95.3 % | 96.4 % | 97.3 % | 0.630 / 0.894 / 0.897 | 0.935 / 0.949 / 0.944 |
+| `real_cardigan_P0` (full boxes), real | 226 | 193 px | 23.9 % | 33.6 % | 30.1 % | 35.8 % | 30.1 % | 34.1 % | 0.342 / 0.377 / 0.388 | 0.414 / 0.397 / 0.394 |
+| `real_nocardigan_P0` (full boxes), real | 226 | 192 px | 0.0 % | 0.4 % | 0.4 % | 0.0 % | 0.4 % | 0.0 % | 0.231 / 0.227 / 0.232 | 0.060 / 0.051 / 0.050 |
+
+- **The box-size hypothesis for `small_then_full` is refuted.** The full-size boxes are larger, but growing the box by
+  1.08 or 1.15 changes the live share of the full-frame fake by +0.4 and -0.4 points. The faces added by the full-size
+  pass score higher (7zb) because they are other frames, not other boxes.
+- **There is a lever, but it is not selective.** A smaller box (0.85) raises the live share of the real face in
+  `swap_photo_P0` by 30.4 points, and of the fakes by 18.3 points in both screen attacks (`spoof_screen_fullframe_P0`
+  57.8 to 76.1 %, `spoof_screen_close_P0` 5.6 to 23.9 %), while `tilt_lamp_glasses_P0` drops 13.5 points. The box size
+  moves mainly the 2.7 model; the 4x model's crop is capped at the frame height for faces from about 120 px.
+- **tta3** moves every real clip by -2.0 to +4.7 points and the full-frame fake by +0.9; `sweep_dim` loses 2.0 points.
+- Decisions: D19 (E16) and D20 (E17).
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
