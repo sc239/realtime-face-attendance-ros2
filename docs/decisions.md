@@ -531,3 +531,48 @@ for an active check: the node asks for a head turn (a ROS 2 action) and logs onl
 
 **Revisit** when v1 is released, or earlier if a deployment needs protection against replays.
 
+## D17. Detector input: an optional parameter, default `small` (E15)
+
+**Context.** The detector shrinks each frame to about 192x192 pixels in area. In one camera set-up it finds no face at
+all, and in others it misses frames in dim light, with accessories and at extreme poses
+([log 7za](benchmarks/m0_baseline.md#7za-one-camera-set-up-no-face-found-low-liveness-e15-e13-2026-12-15)).
+
+**Options considered.**
+- `small` (shipped): about 4 ms per frame.
+- `full`: every frame at 640x480, about 17 to 20 ms per frame; finds the most faces.
+- `small_then_full`: the shipped pass, and a full-size pass (its own detector net) only when the shipped pass finds no
+  face at the detector confidence. On the 10 Hz bag the rate was 4.6 Hz against 4.5 Hz for `small` (one run each, machine
+  not quiet). Rows of frames the shipped pass finds are identical to the shipped rows.
+
+**Acceptance rule (set before the test).** On the attack parts, cooldown 0, at 3, 6, 10, 15 fps and every frame: the
+five parts that are clean today stay at 0 events; for the full-frame screen replay (B14, already logged today) the
+first event must not come earlier and the event count must not be clearly higher.
+
+**Evidence** ([log 7zb](benchmarks/m0_baseline.md#7zb-safety-re-check-of-small_then_full-attack-clips-light-and-accessories-e15-2026-12-15),
+`7f70bd2`, i5-4570, CPU only):
+- `small_then_full` does not open a new hole: the five clean attack parts stay at 0 events at every rate, and both empty
+  rooms stay without a detection even at confidence 0.3.
+- It makes an existing hole work faster: the full-frame screen replay is logged at 5.60 s instead of 11.60 s at 10 fps
+  and 12.00 s instead of 12.67 s at 3 fps, with more events at 3, 6, 10 and 15 fps. The rule fails.
+- It helps real people: the light and accessory clips gain 186 to 340 real faces each, 91.6 to 100 % of them live, and
+  the first event comes 0.6 to 4.0 s earlier in dim light (`sweep_dim`) and with accessories (`accessories_P0`) at 3 to
+  10 fps. In the weak camera set-up it finds the face in 451 of 451 frames instead of 0.
+- It can find a face that is not there: one frame of `spoof_photo_brightness_P0` (a window, liveness 0.998, unknown).
+
+**Decision.** `detector_input` is a node parameter with the values `small`, `full` and `small_then_full`, default `small`.
+The default stays until B14 is closed, because the rule was set before the test, and because on faster hardware the
+10 fps column, where the replay is logged 6 s earlier, is the one that applies. `full` is offered but was not re-checked
+on the attack clips; treat it like `small_then_full` or worse.
+
+**Where the code lives.** The branch `detector-input` is merged into `m1-latency` as an opt-in parameter, because a
+finding that exists only on an unmerged branch would leave the README pointing nowhere. Conditions, all checked before
+the merge: default behaviour unchanged (identical rows, above), the full unit test suite passes, CI is green on Humble,
+Jazzy and Lyrical, and the README explains each value and the screen replay trade. Had one failed, the code would have
+stayed on the branch and only the finding would have been documented.
+
+**Consequences.** Installations with poor light or accessories can switch to `small_then_full` and accept that a screen
+replay of an enrolled person, which today's models already let through, is logged sooner.
+
+**Revisit** when B14 is closed (D16 b or a better model), and after the friend clips (other people and a stranger) are
+evaluated with both detector inputs.
+
