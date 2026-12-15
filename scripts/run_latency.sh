@@ -13,10 +13,11 @@
 # FACES=<folder>: enroll copies of these faces (the folder is only read). Without it nobody is enrolled, every
 # face is "unknown", and names are never reused. IDENTITY_REUSE_S=0.75 sets identity_reuse_s of the recognition node;
 # the value the running node reports is written into the summary, and the run stops if it differs.
+# DETECTOR_INPUT=full (or small_then_full, small) sets detector_input the same way, checked the same way.
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
-    sed -n '2,14p' "$0"
+    sed -n '2,16p' "$0"
     exit 2
 fi
 BAG="$1"
@@ -33,6 +34,11 @@ if [ -n "$IDENTITY_REUSE_S" ]; then
         exit 1
     fi
 fi
+DETECTOR_INPUT="${DETECTOR_INPUT:-}"
+case "$DETECTOR_INPUT" in
+    ""|small|full|small_then_full) ;;
+    *) echo "detector_input must be small, full or small_then_full" >&2; exit 1 ;;
+esac
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA="$(mktemp -d /tmp/fa_latency.XXXXXX)"
 mkdir -p "$(dirname "$OUT")"
@@ -62,15 +68,28 @@ trap cleanup EXIT
 
 params=()
 setting="default params"
+changed=()
+default="$(ros2 pkg prefix --share face_attendance)/config/params.yaml"
+cp "$default" "$DATA/params.yaml"
 if [ -n "$IDENTITY_REUSE_S" ]; then
-    default="$(ros2 pkg prefix --share face_attendance)/config/params.yaml"
     if ! grep -q 'identity_reuse_s:' "$default"; then
         echo "This commit has no identity_reuse_s parameter; run it without IDENTITY_REUSE_S." >&2
         exit 1
     fi
-    sed "s/identity_reuse_s: *[0-9.]*/identity_reuse_s: $IDENTITY_REUSE_S/" "$default" >"$DATA/params.yaml"
+    sed -i "s/identity_reuse_s: *[0-9.]*/identity_reuse_s: $IDENTITY_REUSE_S/" "$DATA/params.yaml"
+    changed+=("identity_reuse_s $IDENTITY_REUSE_S")
+fi
+if [ -n "$DETECTOR_INPUT" ]; then
+    if ! grep -q 'detector_input:' "$default"; then
+        echo "This commit has no detector_input parameter; run it without DETECTOR_INPUT." >&2
+        exit 1
+    fi
+    sed -i "s/detector_input: *\"[a-z_]*\"/detector_input: \"$DETECTOR_INPUT\"/" "$DATA/params.yaml"
+    changed+=("detector_input $DETECTOR_INPUT")
+fi
+if [ ${#changed[@]} -gt 0 ]; then
     params=(params_file:="$DATA/params.yaml")
-    setting="default params except identity_reuse_s $IDENTITY_REUSE_S"
+    setting="default params except $(IFS=,; echo "${changed[*]}" | sed 's/,/, /g')"
 fi
 mkdir -p "$DATA/faces"
 if [ -n "$FACES" ]; then cp "$FACES"/*.npy "$DATA/faces/"; fi
@@ -109,6 +128,17 @@ if [ -n "$IDENTITY_REUSE_S" ] && ! awk -v a="$reported" -v b="$IDENTITY_REUSE_S"
     exit 1
 fi
 
+detector_reported="$(ros2 param get /face_attendance/face_recognition detector_input 2>/dev/null \
+    | sed -n 's/^String value is: *//p')"
+if [ -z "$detector_reported" ] && ! grep -q 'detector_input' "$share/config/params.yaml"; then
+    detector_reported="none (this commit always shrinks the input)"
+fi
+if [ -n "$DETECTOR_INPUT" ] && [ "$detector_reported" != "$DETECTOR_INPUT" ]; then
+    echo "detector_input $DETECTOR_INPUT was asked for, but the node reports \"${detector_reported:-nothing}\"." >&2
+    echo "Stopping: this run would not measure what its name says." >&2
+    exit 1
+fi
+
 if [ "$RATE" = bag ]; then
     feed="ros2 bag play --loop, recorded speed"
     offered=()
@@ -118,7 +148,7 @@ else
 fi
 note="bag $BAG (/camera/image_raw, $feed), attendance.launch.py camera:=false view:=false, $setting"
 python3 "$HERE/latency_bench.py" "$OUT" --warmup "$WARMUP" --duration "$DURATION" \
-    --note "$note" --node-setting "identity_reuse_s ${reported:-unknown}" \
+    --note "$note" --node-setting "identity_reuse_s ${reported:-unknown}, detector_input ${detector_reported:-unknown}" \
     ${offered[@]+"${offered[@]}"} ${PIPELINE_COMMIT:+--pipeline-commit "$PIPELINE_COMMIT"} &
 bench=$!
 sleep 2
