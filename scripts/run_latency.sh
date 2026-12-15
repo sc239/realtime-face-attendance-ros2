@@ -112,8 +112,9 @@ fi
 # What the running node really uses, not what was asked for.
 reported=""
 for _ in $(seq 1 10); do
+    # "|| true": one slow answer must not end the script through set -e and pipefail
     reported="$(ros2 param get /face_attendance/face_recognition identity_reuse_s 2>/dev/null \
-        | sed -n 's/^Double value is: *//p')"
+        | sed -n 's/^Double value is: *//p' || true)"
     [ -n "$reported" ] && break
     sleep 1
 done
@@ -128,8 +129,13 @@ if [ -n "$IDENTITY_REUSE_S" ] && ! awk -v a="$reported" -v b="$IDENTITY_REUSE_S"
     exit 1
 fi
 
-detector_reported="$(ros2 param get /face_attendance/face_recognition detector_input 2>/dev/null \
-    | sed -n 's/^String value is: *//p')"
+detector_reported=""
+for _ in $(seq 1 10); do
+    detector_reported="$(ros2 param get /face_attendance/face_recognition detector_input 2>/dev/null \
+        | sed -n 's/^String value is: *//p' || true)"
+    [ -n "$detector_reported" ] && break
+    sleep 1
+done
 if [ -z "$detector_reported" ] && ! grep -q 'detector_input' "$share/config/params.yaml"; then
     detector_reported="none (this commit always shrinks the input)"
 fi
