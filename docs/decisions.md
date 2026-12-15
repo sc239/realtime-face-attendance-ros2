@@ -423,9 +423,16 @@ event. With the rule of 2026-12-15 (log 7s) no clip is logged later than without
 0.87 s later at higher rates. Unit tests cover a live person, a photo and a live stranger who take over the same place
 at several moments, two faces apart, close together and crossing, and leaving and returning.
 
-**Why it is still off.** Open: (1) a benchmark of the final commit on a quiet machine (`a3_final`); the first one (log 7s)
-shows a large gain, but the machine was swapping and the runs without reuse differ too much from each other; (2) no clip
-with a real swap (`swap_photo_P0`) or two people.
+**Checked on 2026-12-15** ([log 7z](benchmarks/m0_baseline.md#7z-name-reuse-checked-benchmark-swap-clip-regression-extra-pictures-a3-a9-2026-12-15)):
+the benchmark at `d02af08` (10 Hz, adjacent sets, the node confirming the value) processes 6.9 to 7.4 Hz with reuse
+against 4.7 to 4.9 Hz without, 1.49 times the median, with 70 % of faces named by reuse and half the embeddings per
+second. On `swap_photo_P0` (a phone photo of another man raised in front of the face) there is no event and no inherited
+name at any rate, at detector confidence 0.6 and 0.4, with and without reuse. Off, the bookkeeping costs a few
+microseconds per frame.
+
+**Why it is still off by default.** Open: (1) the real face in `swap_photo_P0` is judged live only 28 to 37 % of the
+time, so that clip cannot show that a real person is still logged with reuse on (E13); (2) no clip with two real
+people; (3) the switch itself is a decision (D16 or later), not a measurement.
 
 **Alternatives.** Feeding `faces_verified` back to the recognition node to clear the names: a loop between two nodes
 with a delay of up to a second, so a stale name could still get through. Embedding in a second thread: more frames,
@@ -493,3 +500,8 @@ when a person has several pictures (at 0.55 three pictures give 20 of 10,000 for
 at 0.6, 50; how many real faces become unknown at 0.55 is not measured yet), or a second picture only for people
 who are often unknown. LFW press photos are not webcam frames, so the
 check with a real stranger (P1) is still open.
+
+**Three pictures at tolerance 0.55** (log 7z): in the backlight clips 54, 12 and 14 faces at 65 to 95 px stay unknown
+(89, 23 and 22 today), and on LFW 20 to 25 strangers per 10,000 come within the tolerance (50 to 63 today). Both are
+better than today, but the second and third pictures come from my own clips (one from the same session), and LFW is not
+webcam frames. Decision for v1: one picture; this is the option to test first when strangers from the webcam exist.

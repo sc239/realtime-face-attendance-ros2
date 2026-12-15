@@ -243,6 +243,18 @@ at every frame rate. The price: of 15 recordings of a real person, one was never
 dim light was not logged at 3 frames per second, and one was logged after 21.7 s instead of 4.7 s. It was chosen on the
 same recording it is judged on and is not checked on a second device, so it is not the default.
 
+### Known limitation: recognition margins
+
+- **Strangers:** of 5715 public face photos (LFW), 36 were within the match tolerance 0.6 of my one enrolled picture
+  (63 per 10,000), and on average 50 per 10,000 for 197 other people enrolled the same way. These are single still photos,
+  not webcam frames, and the vote needs 5 frames over 1.5 s, so this is not the rate at which a stranger would be logged
+  as somebody else; that is not measured yet. Every extra enrolled picture adds about as many look-alikes, so the
+  package enrolls one picture per person.
+- **Slow check-in at a distance in backlight:** with a window behind the person, 89 of 414 faces at 65 to 95 px wide
+  were not recognised (21 %; 4 to 16 % in two other clips). The person is still logged when they come closer.
+- Numbers and method: [log 7t and 7z](docs/benchmarks/m0_baseline.md#7t-strangers-from-lfw-against-1-2-and-3-enrolled-pictures-a9-e10-offline),
+  [decision D15](docs/decisions.md#d15-several-enrolled-pictures-per-person-a9-not-used-by-the-node-yet).
+
 ## Performance
 
 Measure on your own machine; each node logs its FPS and processing time every 5 s. Useful commands:

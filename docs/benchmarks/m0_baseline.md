@@ -800,6 +800,48 @@ Faces judged live at threshold 0.5 (in the order the stages were run):
 
 Stopped here, within the 2 hours; nothing in the pipeline changed.
 
+## 7z. Name reuse checked: benchmark, swap clip, regression, extra pictures (A3, A9, 2026-12-15)
+
+Numbering note: sections 7v to 7y exist only in my own notes, not in this file.
+
+**Benchmark** (`bench_latency.sh d02af08 a3_final_on2 3 0.75` and `a3_final_off2 3`, adjacent, XFCE, bag `m0_live_60s` paced at 10 Hz, 1 face enrolled, i5-4570, CPU only; `day_1215_b.txt`). Publishers 1, no WARNING, swap 264 to 266 MiB in use at start and end of every run (constant, not 0). Every run's `node reports:` line confirms the value. At 10 Hz the pipeline is saturated, so the processed rate is the number to compare; the latencies include queue wait.
+
+| Set | Processed by recognition | Faces embedded per s | Faces with a reused name | Recognition with a face, p50 / p95 ms | End to end with a face, p50 / p95 ms |
+|---|---|---|---|---|---|
+| reuse 0.75 s | 6.9, 7.4, 7.0 Hz (414, 446, 418 of 600) | 1.55, 1.58, 1.45 | 69.6, 71.8, 70.9 % | 6 to 7 / 571 to 1043 | 30 to 34 / 1140 to 1582 |
+| reuse off | 4.7, 4.9, 4.7 Hz (281, 296, 284 of 600) | 2.80, 2.90, 2.88 | 0 % | 300 to 402 / 1364 to 1614 | 510 to 679 / 2658 to 2892 |
+
+- With reuse the pipeline processes 1.49 times as many frames (median 7.0 against 4.7 Hz; lowest on-run against highest off-run 1.41 times) and embeds about half as many faces per second.
+- The spread inside a set is 7 % (on) and 5 % (off), above the 3 % aimed for, but far below the gap between the sets.
+- The p50 of 6 ms is a frame with a reused name; an embedded frame still costs about as much as before (p95).
+- With reuse off, `d02af08` processed 4.7 to 4.9 Hz here and 4.8 Hz in all 7 runs of the first quiet session, `4f0da11` 4.9 to 5.1 Hz in 3 runs. The bookkeeping of name reuse when it is off costs about 1 microsecond per frame (cache) and 4 instead of 3.4 microseconds (vote), measured with the node's own classes, against roughly 200 ms of work per frame. It does not explain the gap, and nothing else in the per-frame code changed except how the same liveness crops are organised. Open, small (about 4 %), seen in two sessions.
+- The first quiet session's on-set was invalid (the setting did not reach the node). Since `df11362` a run stops if the node reports another value than asked for; since `4218da3` the value is written as a float (an integer 0 stopped the node).
+
+**Regression check:** `tilt_nolamp_glasses_P0` evaluated again at `4218da3`: all 1201 rows identical to the result of `bb1bed6` (1108 of 1144 faces live, same events at every rate).
+
+**`swap_photo_P0`** (photo of another man on a phone from 13 to 32 s, by my notes; 1201 frames). Per-model scores recomputed at HEAD equal the stored ones (1188 faces, largest difference 0.000000), so the scores do not depend on the run's timing. The evaluation runs both models on every face of every frame; the slow `liveness_ms` of the first 21 s (about 560 ms against 15 to 40 ms later) changes at frame 631, inside the photo part, and is load from elsewhere on the machine, not a skipped or cached score.
+
+| Segment | Faces | Judged live | Liveness p10 / p50 / p90 | 2.7 model p50 (live) | 4x model p50 (live) |
+|---|---|---|---|---|---|
+| real, 0 to 13 s | 281 | 105 (37 %) | 0.235 / 0.460 / 0.624 | 0.518 (148) | 0.381 (66) |
+| photo, 15 to 30 s | 368 | 0 | 0.004 / 0.014 / 0.060 | 0.011 (0) | 0.012 (0) |
+| real, 32 to 40 s | 57 | 16 (28 %) | 0.362 / 0.441 / 0.595 | 0.447 (20) | 0.443 (22) |
+| `tilt_nolamp_glasses_P0`, upright 0 to 10 s (for comparison) | 267 | 265 (99 %) | 0.719 / 0.861 / 0.941 | 0.825 (263) | 0.889 (263) |
+
+- Boxes are square in every segment (height over width, median 1.000 to 1.012); the real face is 172 px wide here, 207 px in the tilt clip. At both widths each model gets the whole picture squeezed into 80 by 80 pixels. The input crops differ visibly in the clothing (striped cardigan over a printed T-shirt against a plain top); background, chair and light look alike. Not proven; the two 15 s clips test it.
+- **Name reuse on this clip** (simulated with the final rule, 3, 6, 10, 15 fps and every frame, detector confidence 0.6 and 0.4, reuse on and off, no cooldown): 0 events in every segment and every case, 0 live faces from 15 to 30 s, and no face in the photo part ever shown with an inherited name. The photo comes up from below as a second face (12.13 to 12.33 s, overlap 0.00 to 0.01 with the real face's box), so the "another face nearby" rule makes both faces be embedded. The only names shown by reuse that differ from a face's own embedding are 9 frames at 3.8 to 4.6 s (every frame), my real face whose own embedding said "unknown".
+- The real person is never logged in this clip, with or without reuse, so "a real person is still logged" cannot be checked here (E13).
+
+**Three enrolled pictures at tolerance 0.55** (A9 option; saved embeddings of `a71c293`; the 3 pictures are today's, one same-day backlight frame of `tilt_backlight_P0` and one room-light frame two days earlier, so `tilt_backlight_P0` is optimistic):
+
+| Clip | Unknown at 65 to 95 px: 1 picture, 0.6 (today) | 3 pictures, 0.6 | 3 pictures, 0.55 | Genuine max distance at 65 to 95 px, 1 / 3 pictures | First event at 3 fps |
+|---|---|---|---|---|---|
+| `backlight_P0` | 89 of 414 | 3 | 54 | 0.677 / 0.621 | 2.0 s in all cases |
+| `far_upright_3_backlight_P0` | 23 of 559 | 2 | 12 | 0.683 / 0.613 | 1.67 s in all cases |
+| `tilt_backlight_P0` | 22 of 134 | 1 | 14 | 0.664 / 0.607 | 1.67 s in all cases |
+
+Strangers from LFW (log 7t), per 10,000: one picture at 0.6: 63 (P0) and 50 (197 LFW people); three pictures at 0.6: 107 and 105; three pictures at 0.55: 24.5 and 19.5. So three pictures at 0.55 leave fewer people unknown in backlight than one picture at 0.6 (54 against 89 of 414 in the worst clip) and let fewer LFW strangers within the tolerance (about 20 to 25 against 50 to 63 per 10,000). With one picture at 0.55 the same clip would have 237 of 414 unknown. Not switched on (decision: one picture for v1); the stranger check with webcam frames is open.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
