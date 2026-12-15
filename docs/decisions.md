@@ -517,3 +517,87 @@ check with a real stranger (P1) is still open.
 (89, 23 and 22 today), and on LFW 20 to 25 strangers per 10,000 come within the tolerance (50 to 63 today). Both are
 better than today, but the second and third pictures come from my own clips (one from the same session), and LFW is not
 webcam frames. Decision for v1: one picture; this is the option to test first when strangers from the webcam exist.
+
+## D16. Ship v1 with the screen replay limitation; a head-turn challenge comes later
+
+**Context.** The full-frame screen replay (B14) is logged with today's models and settings, and no threshold, fusion,
+crop or second model fixes it without losing real people (D14).
+
+**Options considered.** (a) Ship v1 with the limitation written in the README with its numbers. (b) One timeboxed day
+for an active check: the node asks for a head turn (a ROS 2 action) and logs only if the face turns in time. Risks of
+(b): a replayed video that also turns its head defeats it, and a short time limit makes real people fail.
+
+**Decision (user, 2026-12-15).** (a) now. (b) afterwards on its own branch, if there is time, with new attack clips.
+
+**Revisit** when v1 is released, or earlier if a deployment needs protection against replays.
+
+## D17. Detector input: an optional parameter, default `small` (E15)
+
+**Context.** The detector shrinks each frame to about 192x192 pixels in area. In one camera set-up it finds no face at
+all, and in others it misses frames in dim light, with accessories and at extreme poses
+([log 7za](benchmarks/m0_baseline.md#7za-one-camera-set-up-no-face-found-low-liveness-e15-e13-2026-12-15)).
+
+**Options considered.**
+- `small` (shipped): about 4 ms per frame.
+- `full`: every frame at 640x480, about 17 to 20 ms per frame; finds the most faces.
+- `small_then_full`: the shipped pass, and a full-size pass (its own detector net) only when the shipped pass finds no
+  face at the detector confidence. On the 10 Hz bag the rate was 4.6 Hz against 4.5 Hz for `small` (one run each, machine
+  not quiet). Rows of frames the shipped pass finds are identical to the shipped rows.
+
+**Acceptance rule (set before the test).** On the attack parts, cooldown 0, at 3, 6, 10, 15 fps and every frame: the
+five parts that are clean today stay at 0 events; for the full-frame screen replay (B14, already logged today) the
+first event must not come earlier and the event count must not be clearly higher.
+
+**Evidence** ([log 7zb](benchmarks/m0_baseline.md#7zb-safety-re-check-of-small_then_full-attack-clips-light-and-accessories-e15-2026-12-15),
+`7f70bd2`, i5-4570, CPU only):
+- `small_then_full` does not open a new hole: the five clean attack parts stay at 0 events at every rate, and both empty
+  rooms stay without a detection even at confidence 0.3.
+- It makes an existing hole work faster: the full-frame screen replay is logged at 5.60 s instead of 11.60 s at 10 fps
+  and 12.00 s instead of 12.67 s at 3 fps, with more events at 3, 6, 10 and 15 fps. The rule fails.
+- It helps real people: the light and accessory clips gain 186 to 340 real faces each, 91.6 to 100 % of them live, and
+  the first event comes 0.6 to 4.0 s earlier in dim light (`sweep_dim`) and with accessories (`accessories_P0`) at 3 to
+  10 fps. In the weak camera set-up it finds the face in 451 of 451 frames instead of 0.
+- It can find a face that is not there: one frame of `spoof_photo_brightness_P0` (a window, liveness 0.998, unknown).
+
+**Decision.** `detector_input` is a node parameter with the values `small`, `full` and `small_then_full`, default `small`.
+The default stays until B14 is closed, because the rule was set before the test, and because on faster hardware the
+10 fps column, where the replay is logged 6 s earlier, is the one that applies. `full` is offered but was not re-checked
+on the attack clips; treat it like `small_then_full` or worse.
+
+**Where the code lives.** The branch `detector-input` is merged into `m1-latency` as an opt-in parameter, because a
+finding that exists only on an unmerged branch would leave the README pointing nowhere. Conditions, all checked before
+the merge: default behaviour unchanged (identical rows, above), the full unit test suite passes, CI is green on Humble,
+Jazzy and Lyrical, and the README explains each value and the screen replay trade. Had one failed, the code would have
+stayed on the branch and only the finding would have been documented.
+
+**Consequences.** Installations with poor light or accessories can switch to `small_then_full` and accept that a screen
+replay of an enrolled person, which today's models already let through, is logged sooner.
+
+**Revisit** when B14 is closed (D16 b or a better model), and after the friend clips (other people and a stranger) are
+evaluated with both detector inputs.
+
+## D18. How the liveness experiments E16 to E18 are run and judged
+
+**Context.** Real people are judged live too rarely in some conditions: `sweep_dim` 68.4 % (stf boxes), the weak camera
+set-up 29.7 % and 0.4 % (full-size boxes), the real parts of `swap_photo_P0` 48.2 %, `sweep_tilt` 17.5 %. There is no
+training data and no GPU, so only the inputs of the two pretrained models and the use of their scores can change.
+
+**Method (fixed 2026-12-15, before any run).**
+- One tool for every variant: `eval_clip rescore` reads the boxes and match columns of a stored run, decodes the frames,
+  recomputes only the liveness and writes a run of the same format, so `summarize` works unchanged. The variant `base`
+  must reproduce the stored liveness (largest difference below 0.0001), or the tool is wrong and nothing is judged.
+- Variants and their values, fixed now and not tuned: box scaled about its centre by 0.85, 0.92, 1.08 or 1.15 (E16);
+  the mean over the box scales 0.92, 1.0 and 1.08 (`tta3`, E17); a crop region whose mean grey level is below 80 of 255
+  brightened by a gamma that brings its mean to 110 (`gamma_dark`) or by CLAHE on the L channel with clip limit 2.0 and
+  8 by 8 tiles (`clahe_dark`) (E18). Brighter crops are not touched.
+- Acceptance (set by the reviewer, 2026-12-15): the five clean attack parts stay at 0 events at every rate; on the
+  full-frame screen replay the variant is compared with `base` on the same boxes (first event not earlier, no count
+  higher at any rate, live share of the fake faces not more than 2 points higher); at least one target clip gains 8
+  live-share points or more without its median falling; no other real clip loses more than 1 point or gets its first
+  event more than 0.2 s later; at most 40 ms more per face; anything fitted comes with leave-one-clip-out numbers.
+- 27 clips of one person are a small set, so no default changes on this evidence. A variant that passes ships as an
+  optional parameter, off by default, until the friend clips (other people, a stranger, a photo held by another person)
+  have been evaluated as a hold-out.
+- Time box: one evening for E16 to E18. A clean negative result ends that line.
+
+**Results** are added below each experiment as it finishes.

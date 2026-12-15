@@ -19,7 +19,7 @@ from sensor_msgs.msg import Image
 from face_attendance_interfaces.msg import FaceResult, FaceResultArray
 from face_attendance_interfaces.srv import EnrollFace
 
-from .detector import FaceDetector
+from .detector import FaceDetector, check_input_mode
 from .identity_cache import Identity, IdentityCache
 from .recognizer import FaceDatabase, FaceEncoder
 from .ros_utils import box_to_msg, RateMeter
@@ -38,6 +38,7 @@ class FaceRecognitionNode(Node):
                                os.path.join(share, 'models/detection/Widerface-RetinaFace.caffemodel'))
         self.declare_parameter('detector_confidence', 0.6)
         self.declare_parameter('min_face_size', 40)
+        self.declare_parameter('detector_input', 'small')
         self.declare_parameter('match_tolerance', 0.6)
         self.declare_parameter('identity_reuse_s', 0.0)
         self.declare_parameter('process_every_n_frames', 1)
@@ -45,7 +46,8 @@ class FaceRecognitionNode(Node):
 
         p = lambda name: self.get_parameter(name).value  # noqa: E731
         self.detector = FaceDetector(p('detector_prototxt'), p('detector_model'),
-                                     p('detector_confidence'), p('min_face_size'))
+                                     p('detector_confidence'), p('min_face_size'),
+                                     check_input_mode(p('detector_input')))
         self.encoder = FaceEncoder()
         self.db = FaceDatabase(p('face_db_dir'), p('match_tolerance'))
         self.cache = IdentityCache(float(p('identity_reuse_s')))
@@ -78,6 +80,12 @@ class FaceRecognitionNode(Node):
                 self.detector.confidence_threshold = float(prm.value)
             elif prm.name == 'min_face_size':
                 self.detector.min_face_size = int(prm.value)
+            elif prm.name == 'detector_input':
+                try:
+                    self.detector.input_mode = check_input_mode(str(prm.value))
+                except ValueError as e:
+                    return SetParametersResult(successful=False, reason=str(e))
+                self.cache.clear()
             elif prm.name == 'no_image_warn_s':
                 self.watchdog.timeout_s = float(prm.value)
             elif prm.name == 'process_every_n_frames':

@@ -221,7 +221,7 @@ From recorded clips of one person with one webcam (640x480), so treat it as a st
   nothing is seen for `max_gap_s` (1 s). Faces narrower than `min_liveness_face_px` (default 85 px in a
   640x480 image) are too small for a liveness verdict: they are marked `too_far` (grey box) and do not vote
   ([why](docs/decisions.md#d7-no-liveness-verdict-below-85-px-face-width-b5)). The time condition keeps the vote equally strict however fast the
-  pipeline runs: on a recorded phone-screen attack, 5 frames in a row passed 14 times when every frame was
+  pipeline runs: on a recorded iPad screen attack, 5 frames in a row passed 14 times when every frame was
   processed, and the time-based vote passed 0 times at 3, 6, 10, 15 and 30 fps
   ([decisions](docs/decisions.md#d1-time-based-vote-b8)).
 - **Optional name reuse (off by default):** with `identity_reuse_s` above 0, a face that stays in the same place reuses
@@ -230,6 +230,28 @@ From recorded clips of one person with one webcam (640x480), so treat it as a st
 - Conditions of that number: 264 MiB of swap in use during the runs; not tested with several people in view or at 3 Hz
   ([D13](docs/decisions.md#d13-re-identification-with-a-cached-name-a3-built-off-by-default),
   [log 7z](docs/benchmarks/m0_baseline.md#7z-name-reuse-checked-benchmark-swap-clip-regression-extra-pictures-a3-a9-2026-12-15)).
+
+### Detector input (optional)
+
+The detector shrinks each frame to about 192x192 pixels in area before it looks for faces. The parameter
+`detector_input` of `face_recognition` (settable while the node runs) chooses the input:
+
+| Value | What it does | Detection time per frame (i5-4570, CPU only) |
+|---|---|---|
+| `small` (default) | the shrunk frame only | about 4 ms |
+| `small_then_full` | the shrunk frame, and the whole 640x480 frame only when no face was found | about 4 ms, about 17 to 20 ms more on frames where the second pass runs |
+| `full` | the whole frame every time | about 17 to 20 ms |
+
+`small_then_full` gives the same result as `small` on every frame where `small` finds a face, and finds faces that
+`small` misses: on recorded clips of one person it found 186 to 340 more real faces per clip in dim light, with
+sunglasses, a cap or a scarf, and at extreme head poses, 91.6 to 100 % of them judged live, and logged the person 0.6
+to 4.0 s sooner in dim light and with accessories when 3 to 10 frames per second are processed. Use it when people are missed in poor light or with accessories.
+
+The price: it also finds more faces on screens and photos. Five recorded photo and screen attacks still logged nobody,
+but the screen that fills the picture (the limitation below) was logged sooner, at 5.6 s instead of 11.6 s when 10
+frames per second are processed. So the default stays `small`, and `full` was not checked on the attack clips
+([D17](docs/decisions.md#d17-detector-input-an-optional-parameter-default-small-e15),
+[log 7zb](docs/benchmarks/m0_baseline.md#7zb-safety-re-check-of-small_then_full-attack-clips-light-and-accessories-e15-2026-12-15)).
 
 ### Known limitation: a screen that fills the picture
 
@@ -272,9 +294,10 @@ fails a real, enrolled person in two ways:
 - **Liveness:** measured offline with whole-frame detection, the real face was judged live in 0.4 % (T-shirt) and
   29.7 % (striped cardigan) of the frames, against 98.0 % in the centred clip, so nobody was logged.
 
-The cause is not isolated: clothing, background and pose change together between these clips. A larger detector input
-is being tested (it costs about 17 to 20 ms per frame instead of about 4 ms). Until then, place the camera so the face
-is near the centre in front of a plain background, and check that a test person is logged before relying on it
+The cause is not isolated: clothing, background and pose change together between these clips. With
+`detector_input: small_then_full` (see "Detector input" above) the face is found in all 451 frames, but liveness stays
+low, so this does not fix the set-up. Place the camera so the face is near the centre in front of a plain background,
+and check that a test person is logged before relying on it
 ([log 7za](docs/benchmarks/m0_baseline.md#7za-one-camera-set-up-no-face-found-low-liveness-e15-e13-2026-12-15)).
 
 ## Performance

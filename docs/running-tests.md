@@ -292,6 +292,9 @@ name with `_off` must not have one. Every run checks the value the running node 
 if it differs. The `reuse:` line gives the faces embedded per second and the share of faces with a reused name.
 `BENCH_HZ=3` in front of the command feeds 3 images per second, below what the pipeline handles, so the latency is
 the work per frame and not mostly queue wait (at 10 Hz the processed rate is the number to compare).
+`DETECTOR_INPUT=full` (or `small_then_full`) in front of the command sets the detector input size of a commit that
+has the `detector_input` parameter; the `node reports:` line shows it, and the run stops if the node reports another
+value.
 
 Compare commits with the "with a face" rows (p50 and p95): frames without a face take a few ms and hide the
 real cost. Run-to-run spread on the same commit is the noise; a change has to beat it.

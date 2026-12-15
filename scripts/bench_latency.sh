@@ -16,6 +16,7 @@
 # identity_reuse_s: the 4th argument (or IDENTITY_REUSE_S=0.75 in the environment of THIS command). Each run checks
 # what the running node reports and stops if it differs. A name containing "_on" needs a value above 0, a name
 # containing "_off" must not have one, so a lost setting stops the benchmark instead of measuring the wrong thing.
+# DETECTOR_INPUT=full (or small_then_full) in the environment of THIS command sets detector_input; checked the same way.
 # Takes about 2 minutes per run plus the build. Needs a quiet machine: close the browser, nothing else
 # running (scripts/check_clean.sh).
 set -euo pipefail
@@ -51,7 +52,12 @@ case "$NAME" in
                 exit 1
             fi ;;
 esac
-echo "commit $COMMIT, name $NAME, $RUNS run(s), $RATE Hz, identity_reuse_s ${IDENTITY_REUSE_S:-from the commit defaults}"
+DETECTOR_INPUT="${DETECTOR_INPUT:-}"
+case "$DETECTOR_INPUT" in
+    ""|small|full|small_then_full) ;;
+    *) echo "DETECTOR_INPUT must be small, full or small_then_full" >&2; exit 1 ;;
+esac
+echo "commit $COMMIT, name $NAME, $RUNS run(s), $RATE Hz, identity_reuse_s ${IDENTITY_REUSE_S:-from the commit defaults}, detector_input ${DETECTOR_INPUT:-from the commit defaults}"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BAG_DIR="${BAG_DIR:-$HOME/bags}"
 BAG="${BAG:-m0_live_60s}"
@@ -74,7 +80,7 @@ trap 'rm -rf "$SRC"' EXIT
 git -C "$REPO" archive "$COMMIT" | tar -x -C "$SRC"
 
 docker run --rm --name fa_bench --net=host --ipc=host -e ROS_DOMAIN_ID=83 -e RATE="$RATE" \
-    -e FACES=/faces -e IDENTITY_REUSE_S="$IDENTITY_REUSE_S" -v "$FACES_DIR":/faces:ro \
+    -e FACES=/faces -e IDENTITY_REUSE_S="$IDENTITY_REUSE_S" -e DETECTOR_INPUT="$DETECTOR_INPUT" -v "$FACES_DIR":/faces:ro \
     -v "$SRC":/src:ro -v "$REPO":/tools:ro -v "$BAG_DIR":/bags:ro -v "$OUT_DIR":/out \
     fa-dev bash -c "
 set -e

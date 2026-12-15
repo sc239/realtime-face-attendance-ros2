@@ -43,6 +43,7 @@ from . import evaluation as ev
 from . import image_stats
 from . import liveness_models
 from . import liveness_sweep
+from .detector import INPUT_MODES
 
 DEFAULT_FACE_DB = '~/.ros/face_attendance/faces'
 
@@ -129,12 +130,12 @@ def _enrolled(database):
     return f'{", ".join(database.names) or "nobody"} ({database.directory})'
 
 
-def _detector(confidence, min_face_size):
+def _detector(confidence, min_face_size, input_mode='small', retry_confidence=None):
     from .detector import FaceDetector
     share = _share_dir()
     return FaceDetector(os.path.join(share, 'models/detection/deploy.prototxt'),
                         os.path.join(share, 'models/detection/Widerface-RetinaFace.caffemodel'),
-                        confidence, min_face_size)
+                        confidence, min_face_size, input_mode, retry_confidence)
 
 
 def cmd_run(a):
@@ -149,7 +150,8 @@ def cmd_run(a):
             print(f'warning: nobody is enrolled in {database.directory}, every face will be "unknown"',
                   file=sys.stderr)
         encoder = FaceEncoder()
-    detector = _detector(a.eval_confidence, a.min_face_size)
+    # the retry of small_then_full follows the node's threshold, not the lower one used while evaluating
+    detector = _detector(a.eval_confidence, a.min_face_size, a.detector_input, a.detector_confidence)
     classifier = LivenessClassifier(os.path.join(_share_dir(), 'models/anti_spoof'), 'cpu')
 
     results_csv, timing_csv = _paths(a.out_prefix)
@@ -160,6 +162,7 @@ def cmd_run(a):
         'commit': _commit(),
         'eval_confidence': str(a.eval_confidence),
         'min_face_size': str(a.min_face_size),
+        'detector_input': a.detector_input,
         'enrolled': ('recognition off' if a.no_recognition
                      else _enrolled(database)),
         'torch_threads': str(torch.get_num_threads()),
@@ -222,8 +225,11 @@ def cmd_liveness(a):
     base = results_csv[:-4] + '_models'
     os.makedirs(os.path.dirname(os.path.abspath(base)), exist_ok=True)
     classifier = LivenessClassifier(os.path.join(_share_dir(), 'models/anti_spoof'), 'cpu')
-    header = {'input': os.path.abspath(a.input), 'commit': _commit(), 'eval_confidence': '0.3'}
-    n = liveness_models.run(ev.iter_frames(a.input, a.topic), _detector(0.3, 40), classifier, base + '.csv', header)
+    header = {'input': os.path.abspath(a.input), 'commit': _commit(), 'eval_confidence': '0.3',
+              'detector_input': a.detector_input}
+    n = liveness_models.run(ev.iter_frames(a.input, a.topic),
+                            _detector(0.3, 40, a.detector_input, a.detector_confidence),
+                            classifier, base + '.csv', header)
     print(f'{n} frames -> {base}.csv', file=sys.stderr)
     names, rows = liveness_models.read(base + '.csv')
     print(liveness_models.format_models(os.path.basename(a.input), names, rows, s))
@@ -311,6 +317,8 @@ def main(argv=None):
     p.add_argument('--eval-confidence', type=float, default=0.3,
                    help='detector confidence used while evaluating; higher thresholds are applied afterwards')
     p.add_argument('--min-face-size', type=int, default=40)
+    p.add_argument('--detector-input', choices=INPUT_MODES, default='small',
+                   help='detector input size, as the node parameter detector_input (default small)')
     _add_settings_args(p)
     p.set_defaults(func=cmd_run)
 
@@ -328,6 +336,8 @@ def main(argv=None):
     p.add_argument('--crops', type=int, default=20, help='number of model inputs to draw (0: none)')
     p.add_argument('--detector-confidence', type=float, default=0.6)
     p.add_argument('--liveness-threshold', type=float, default=0.5)
+    p.add_argument('--detector-input', choices=INPUT_MODES, default='small',
+                   help='detector input size, as the node parameter detector_input (default small)')
     p.set_defaults(func=cmd_liveness)
 
     p = sub.add_parser('sweep', help='compare liveness settings over many labelled clips, without the models')

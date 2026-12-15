@@ -7,6 +7,7 @@
     face_db_dir: "~/.ros/face_attendance/faces"   # a db/ folder of .pickle files from the old app works too
     detector_confidence: 0.6
     min_face_size: 40              # pixels; smaller faces are ignored
+    detector_input: "small"        # small (about 192x192, fastest), full, or small_then_full (retry at full size if no face)
     match_tolerance: 0.6           # max embedding distance to accept a match (face_recognition default)
     identity_reuse_s: 0.0          # reuse the name of a face that stays in place for this long (0 = off)
     process_every_n_frames: 1      # raise this if the CPU cannot keep up
