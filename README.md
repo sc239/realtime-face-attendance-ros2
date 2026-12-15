@@ -261,6 +261,22 @@ same recording it is judged on and is not checked on a second device, so it is n
 - Numbers and method: [log 7t and 7z](docs/benchmarks/m0_baseline.md#7t-strangers-from-lfw-against-1-2-and-3-enrolled-pictures-a9-e10-offline),
   [decision D15](docs/decisions.md#d15-several-enrolled-pictures-per-person-a9-not-used-by-the-node-yet).
 
+### Known limitation: scene dependence
+
+In one camera set-up (face right of centre, a bag on the wall behind, black top, night light, glasses) the package
+fails a real, enrolled person in two ways:
+
+- **Detection:** the detector shrinks each frame to about 192x192 pixels before it looks for faces, and at that size it
+  found no face in 451 of 451 frames in each of two 15 s clips. On the whole 640x480 frame it found the face in every
+  frame. In a clip with a centred face and a plain background the shrunk input found 89 % of the frames.
+- **Liveness:** measured offline with whole-frame detection, the real face was judged live in 0.4 % (T-shirt) and
+  29.7 % (striped cardigan) of the frames, against 98.0 % in the centred clip, so nobody was logged.
+
+The cause is not isolated: clothing, background and pose change together between these clips. A larger detector input
+is being tested (it costs about 17 to 20 ms per frame instead of about 4 ms). Until then, place the camera so the face
+is near the centre in front of a plain background, and check that a test person is logged before relying on it
+([log 7za](docs/benchmarks/m0_baseline.md#7za-one-camera-set-up-no-face-found-low-liveness-e15-e13-2026-12-15)).
+
 ## Performance
 
 Measure on your own machine; each node logs its FPS and processing time every 5 s. Useful commands:
