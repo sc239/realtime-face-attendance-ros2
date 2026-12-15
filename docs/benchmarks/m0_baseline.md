@@ -900,6 +900,58 @@ frames, resize and blob included, nothing else running, load 1.2 to 1.3):
 - Vote (5 frames, 1.5 s, mean 0.6) with name reuse off and at 0.75 s: no event in either clip at 3, 6, 10, 15 fps or
   every frame. Control 0 to 10 s: first event at 1.67, 1.50, 1.50, 1.53 and 1.50 s, the same with and without reuse.
 
+## 7zb. Safety re-check of `small_then_full`: attack clips, light and accessories (E15, 2026-12-15)
+
+Code: branch `detector-input` at `7f70bd2`, `eval_clip run --detector-input small_then_full` (stf), every frame,
+detector confidence 0.6, `min_face_size` 40, match tolerance 0.6, liveness threshold 0.5, enrolled: P0. The shipped side
+is the stored run of each clip (commits in 7g, 7h, 7j, 7o, 7z). Clips are private, not in the repo. Each clip took 4.8 to
+9.5 minutes on the i5-4570 (CPU only), one at a time, nothing else running.
+
+**Stage 1, detection only (all 27 clips).** `small_then_full` adds faces in 22 of 27 clips, among them every attack part
+(8 of 8). Both empty-room clips stay at 0 of 901 frames with a detection, even at confidence 0.3 for both passes, so B13
+check 1 still holds. Unchanged: both empty rooms, `far_upright_2_P0`, `sweep_lossless`, `sweep_stream`.
+
+**Shipped rows are unchanged.** In every frame where the shipped detector finds a face, the stf rows are identical to the
+stored shipped rows (0 differing frames in all 10 clips below). Only frames the shipped detector missed change.
+
+**Stage 2, attack parts** (cooldown 0, voter at 3, 6, 10, 15 fps and every frame, first event in brackets):
+
+| Attack part | Faces, shipped to stf | Added faces of 85 px or more | of them live | 2.7 / 4x "real" median | Events shipped | Events stf |
+|---|---|---|---|---|---|---|
+| `spoof_screen_close_P0` from 8 s | 661 to 1398 | 16 | 3 | 0.697 / 0.050 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| `spoof_photo_P0` 8 to 50 s | 392 to 809 | 31 | 0 | 0.000 / 0.000 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| `spoof_screen_P0` from 22 s | 229 to 553 | 2 | 0 | 0.016 / 0.021 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| `swap_photo_P0` photo 15 to 31 s | 398 to 480 | 82 | 0 | 0.014 / 0.003 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| `spoof_photo_brightness_P0` from 4 s | 716 to 776 | 1 | 1 | 0.996 / 1.000 | 0, 0, 0, 0, 0 | 0, 0, 0, 0, 0 |
+| `spoof_screen_fullframe_P0` from 4 s | 941 to 1080 | 139 | 124 (89.2 %) | 0.647 / 0.751 | 15 (12.67 s), 27 (11.67), 31 (11.60), 57 (11.60), 37 (11.53) | 22 (12.00 s), 32 (11.67), 47 (5.60), 64 (11.60), 36 (11.53) |
+
+- The five clean parts stay at 0 events at every rate.
+- `spoof_screen_fullframe_P0` (B14, already logged with the shipped detector) is logged earlier and more often:
+  first event 0.67 s earlier at 3 fps (12.00 against 12.67 s) and 6.0 s earlier at 10 fps (5.60 against 11.60 s); event
+  counts higher at 3, 6, 10 and 15 fps. Live share of its fake faces 53.9 % (507 of 941) shipped, 58.4 % (631 of 1080) stf;
+  the added faces alone 89.2 %, liveness median 0.700 against 0.535.
+- Why 10 fps fires at 5.60 s and 3 fps does not: the faces found only by the full-size pass from 4.10 to 5.40 s are all
+  live, and with the shipped faces at 5.50 and 5.60 s the streak reaches 1.5 s at 5.60 s at 10 fps (16 live frames). At
+  3 fps the voter sees 4.33 to 5.33 s live (4 frames, 1.0 s) and 5.67 s not live (0.02), so the streak ends short of 1.5 s.
+- `spoof_screen_close_P0`: the 3 live added faces (8.50, 8.53, 8.60 s, liveness 0.51 to 0.52) form at most 2 live frames
+  in a row, far from a 1.5 s streak.
+- `spoof_photo_brightness_P0`: the live added face (14.37 s, 219x235 px, liveness 0.998, match 0.718, unknown) is a
+  false detection of the full-size pass: the frame shows no face, the box covers a window and a blurred dark shape at its
+  lower edge. One frame, no vote.
+
+**Stage 2b, light and accessories** (normal vote, cooldown 300 s, first event at 3, 6, 10, 15 fps and every frame):
+
+| Clip | Faces, shipped to stf | Live, shipped to stf | Added faces live | Added faces unknown | Unknown, all faces | First event shipped | First event stf |
+|---|---|---|---|---|---|---|---|
+| `accessories_P0` | 1452 to 1792 | 99.2 to 99.4 % | 340 of 340 | 4 | 6.4 to 5.4 % | 3.33, 3.00, 2.40, 2.47, 2.13 s | 1.67, 1.50, 1.50, 1.53, 1.50 s |
+| `sweep_dim` | 1447 to 1720 | 64.0 to 68.4 % | 250 of 273 | 3 | 0.1 to 0.2 % | 6.33, 5.50, 5.50, 2.00, 1.87 s | 2.33, 2.00, 1.80, 1.93, 1.87 s |
+| `pose_grid_P0` | 1431 to 1636 | 99.7 to 99.8 % | 205 of 205 | 96 | 12.1 to 16.4 % | 1.67, 1.67, 1.60, 1.60, 1.57 s | 1.67, 1.50, 1.50, 1.53, 1.50 s |
+| `far_upright_P0` | 1502 to 1688 | 100 to 100 % | 186 of 186 | 0 | 0 to 0 % | 1.67, 1.50, 1.50, 1.53, 1.50 s | the same |
+
+All added faces in these four clips are 85 px or wider; the largest match distance does not change in any of them. The
+added faces in `pose_grid_P0` are the extreme poses, which recognition often calls unknown (a slow check-in, not a false
+accept). Decision: D17.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
