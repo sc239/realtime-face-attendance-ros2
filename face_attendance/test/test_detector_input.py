@@ -23,6 +23,7 @@ class StubNet:
 def make(mode, small_score, full_score, confidence=0.6, retry_confidence=None):
     det = D.FaceDetector.__new__(D.FaceDetector)
     det.net = StubNet(small_score, full_score)
+    det._full_net = det.net   # one stub records both passes
     det.confidence_threshold = confidence
     det.min_face_size = 40
     det.input_mode = D.check_input_mode(mode)
@@ -69,6 +70,14 @@ def test_retry_follows_the_node_threshold_when_evaluating_lower():
     det = make('small_then_full', 0.45, 0.95, confidence=0.3, retry_confidence=0.6)
     boxes = det.detect(FRAME)
     assert det.full_passes == 1 and boxes[0].score == pytest.approx(0.95)
+
+
+def test_retry_pass_has_its_own_net():
+    det = make('small_then_full', 0.1, 0.9)
+    retry_net = StubNet(0.1, 0.9)
+    det._full_net = retry_net
+    det.detect(FRAME)
+    assert det.net.widths == [221] and retry_net.widths == [640]
 
 
 def test_unknown_mode_is_refused():
