@@ -490,5 +490,6 @@ at tolerance 0.6, 63 of 10,000 strangers are close enough to P0 with one picture
 three; 197 LFW people enrolled the same way give 50, 82 and 105. The increase is roughly one more "first picture's worth"
 per picture, not small, so the node is **not** changed to several pictures yet. Options to decide on: a smaller tolerance
 when a person has several pictures (at 0.55 three pictures give 20 of 10,000 for the LFW people, fewer than one picture
-at 0.6, 50), or a second picture only for people who are often unknown. LFW press photos are not webcam frames, so the
+at 0.6, 50; how many real faces become unknown at 0.55 is not measured yet), or a second picture only for people
+who are often unknown. LFW press photos are not webcam frames, so the
 check with a real stranger (P1) is still open.
