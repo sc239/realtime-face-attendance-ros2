@@ -517,3 +517,17 @@ check with a real stranger (P1) is still open.
 (89, 23 and 22 today), and on LFW 20 to 25 strangers per 10,000 come within the tolerance (50 to 63 today). Both are
 better than today, but the second and third pictures come from my own clips (one from the same session), and LFW is not
 webcam frames. Decision for v1: one picture; this is the option to test first when strangers from the webcam exist.
+
+## D16. Ship v1 with the screen replay limitation; a head-turn challenge comes later
+
+**Context.** The full-frame screen replay (B14) is logged with today's models and settings, and no threshold, fusion,
+crop or second model fixes it without losing real people (D14).
+
+**Options considered.** (a) Ship v1 with the limitation written in the README with its numbers. (b) One timeboxed day
+for an active check: the node asks for a head turn (a ROS 2 action) and logs only if the face turns in time. Risks of
+(b): a replayed video that also turns its head defeats it, and a short time limit makes real people fail.
+
+**Decision (user, 2026-12-15).** (a) now. (b) afterwards on its own branch, if there is time, with new attack clips.
+
+**Revisit** when v1 is released, or earlier if a deployment needs protection against replays.
+
