@@ -9,7 +9,7 @@ above the confidence threshold instead of only the most confident one.
 """
 from dataclasses import dataclass
 import math
-from typing import List
+from typing import List, Optional
 
 import cv2
 import numpy as np
@@ -34,20 +34,53 @@ class Box:
         return (self.y, self.x + self.w, self.y + self.h, self.x)
 
 
+# How large the detector's input is (parameter `detector_input`):
+#   small            shrink the frame to about 192x192 pixels in area first (the original get_bbox(); fastest)
+#   full             the whole frame (640x480: about 5 times the time of small)
+#   small_then_full  small, and one more pass on the whole frame when small finds no face at the threshold
+INPUT_MODES = ('small', 'full', 'small_then_full')
+SMALL_AREA_SIDE = 192
+
+
+def check_input_mode(mode: str) -> str:
+    if mode not in INPUT_MODES:
+        raise ValueError(f'detector_input must be one of {", ".join(INPUT_MODES)}, got {mode!r}')
+    return mode
+
+
 class FaceDetector:
     def __init__(self, prototxt: str, caffemodel: str,
-                 confidence_threshold: float = 0.6, min_face_size: int = 40):
+                 confidence_threshold: float = 0.6, min_face_size: int = 40,
+                 input_mode: str = 'small', retry_confidence: Optional[float] = None):
         self.net = cv2.dnn.readNetFromCaffe(prototxt, caffemodel)
         self.confidence_threshold = confidence_threshold
         self.min_face_size = min_face_size
+        self.input_mode = check_input_mode(input_mode)
+        # small_then_full retries when no box reaches this score (default: the confidence threshold).
+        # The offline evaluation detects at a lower threshold and passes the node's one here.
+        self.retry_confidence = retry_confidence
+        self.full_passes = 0
 
     def detect(self, bgr: np.ndarray) -> List[Box]:
+        if self.input_mode == 'full':
+            return self._detect(bgr, shrink=False)
+        boxes = self._detect(bgr, shrink=True)
+        if self.input_mode == 'small_then_full':
+            need = self.confidence_threshold if self.retry_confidence is None else self.retry_confidence
+            if not any(b.score >= need for b in boxes):
+                self.full_passes += 1
+                full = self._detect(bgr, shrink=False)
+                if any(b.score >= need for b in full):
+                    return full
+        return boxes
+
+    def _detect(self, bgr: np.ndarray, shrink: bool) -> List[Box]:
         height, width = bgr.shape[:2]
         img = bgr
         # Same downscaling as the original get_bbox(): about 192x192 pixels in area.
-        if width * height >= 192 * 192:
+        if shrink and width * height >= SMALL_AREA_SIDE * SMALL_AREA_SIDE:
             aspect = width / height
-            img = cv2.resize(bgr, (int(192 * math.sqrt(aspect)), int(192 / math.sqrt(aspect))),
+            img = cv2.resize(bgr, (int(SMALL_AREA_SIDE * math.sqrt(aspect)), int(SMALL_AREA_SIDE / math.sqrt(aspect))),
                              interpolation=cv2.INTER_LINEAR)
         blob = cv2.dnn.blobFromImage(img, 1, mean=(104, 117, 123))
         self.net.setInput(blob, 'data')
