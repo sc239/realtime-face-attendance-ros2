@@ -430,9 +430,21 @@ second. On `swap_photo_P0` (a phone photo of another man raised in front of the 
 name at any rate, at detector confidence 0.6 and 0.4, with and without reuse. Off, the bookkeeping costs a few
 microseconds per frame.
 
-**Why it is still off by default.** Open: (1) the real face in `swap_photo_P0` is judged live only 28 to 37 % of the
-time, so that clip cannot show that a real person is still logged with reuse on (E13); (2) no clip with two real
-people; (3) the switch itself is a decision (D16 or later), not a measurement.
+**Final state (2026-12-15): built, kept, off by default.**
+- Speed: on the saturated 10 Hz bag with one person in view (i5-4570, CPU only, `d02af08`, three runs each, adjacent
+  sets) the recognition node processes 6.9 to 7.4 Hz with `identity_reuse_s` 0.75 against 4.7 to 4.9 Hz without.
+  About 70 % of the faces are named by reuse, and fresh embeddings fall from 2.80 to 2.90 to 1.45 to 1.58 per second
+  (about half). Not tested at 3 Hz (unsaturated) or with several people in view; 264 to 266 MiB of swap were in use
+  in both sets.
+- Acceptance point 4 (a real person is logged at most 1 s later with reuse): met on `tilt_nolamp_glasses_P0` (+0.00 s at
+  3, 6, 10, 15 fps and every frame) and in the 22-clip simulation (no later than without reuse at 3 and 6 fps, at most
+  0.87 s later above). Not testable on `swap_photo_P0`, `real_cardigan_P0` and `real_nocardigan_P0`: no event occurs
+  there even with reuse off (E13; for the two new clips the shipped detector finds no face at all, E15).
+
+**Why it is still off by default.** Open: (1) no clip with two real people in view; (2) point 4 rests on one real
+clip of today and the simulation, because the three clips that should have tested it give no event without reuse
+either; (3) switching it on is a decision (after D16), not a measurement. **Revisit** when a clip with two real people
+exists, or when E13 and E15 are resolved so that the swap clip logs the real person.
 
 **Alternatives.** Feeding `faces_verified` back to the recognition node to clear the names: a loop between two nodes
 with a delay of up to a second, so a stale name could still get through. Embedding in a second thread: more frames,

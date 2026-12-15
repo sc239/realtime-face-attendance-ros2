@@ -842,6 +842,64 @@ Numbering note: sections 7v to 7y exist only in my own notes, not in this file.
 
 Strangers from LFW (log 7t), per 10,000: one picture at 0.6: 63 (P0) and 50 (197 LFW people); three pictures at 0.6: 107 and 105; three pictures at 0.55: 24.5 and 19.5. So three pictures at 0.55 leave fewer people unknown in backlight than one picture at 0.6 (54 against 89 of 414 in the worst clip) and let fewer LFW strangers within the tolerance (about 20 to 25 against 50 to 63 per 10,000). With one picture at 0.55 the same clip would have 237 of 414 unknown. Not switched on (decision: one picture for v1); the stranger check with webcam frames is open.
 
+## 7za. One camera set-up: no face found, low liveness (E15, E13, 2026-12-15)
+
+Two 15 s clips of P0 (15.033 s each, 640x480 at 30 fps, h264 like the earlier clips; private, not in the repo), night,
+one light above, glasses, face right of centre, a bag on the wall: `real_cardigan_P0` (striped cardigan over a printed
+black T-shirt) and `real_nocardigan_P0` (the T-shirt only). Control: `tilt_nolamp_glasses_P0` (teal top, face centred,
+plain wall). Detector confidence 0.6, `min_face_size` 40, match tolerance 0.6, liveness threshold 0.5, enrolled: P0.
+
+**Detection.** `eval_clip run` at `704e3b4`: no face in 451 of 451 frames of either clip (7 detections between 0.3 and
+0.6, all in the cardigan clip). The detector shrinks each frame to about 192x192 pixels in area (`detector.py`).
+Best detector score on every third frame (150 per clip):
+
+| Detector input | `real_cardigan_P0`, frames at 0.6 or more | `real_nocardigan_P0` | control |
+|---|---|---|---|
+| about 192x192 in area (shipped) | 0 of 150 | 0 of 150 | 136 of 150 |
+| 320 side | 0 | 0 | 23 |
+| full 640x480 | 150 (median 0.997) | 150 (median 0.997) | 150 |
+| mirrored, about 192x192 | 150 | 111 | 150 |
+
+Every frame, with the `detector_input` modes of branch `detector-input` (`825813b`; `small` is the shipped behaviour,
+`small_then_full` adds a full-size pass when the small one finds no face at 0.6):
+
+| Clip, segment | small | full | small_then_full (full-size passes) |
+|---|---|---|---|
+| `real_cardigan_P0`, whole clip | 0 of 451 | 451 of 451 | 451 of 451 (451) |
+| `real_nocardigan_P0`, whole clip | 0 of 451 | 451 of 451 | 451 of 451 (451) |
+| `swap_photo_P0`, real 0 to 13 s | 278 of 390 (71.3 %) | 382 of 390 (97.9 %) | 388 of 390 (99.5 %) (112) |
+| `swap_photo_P0`, real 32 to 40 s | 57 of 241 (23.7 %) | 241 of 241 | 241 of 241 (184) |
+| control, upright 0 to 10 s | 267 of 300 (89.0 %) | 300 of 300 | 300 of 300 (33) |
+
+So the swap clip numbers of 7z counted only the frames in which the shipped detector found the real face.
+
+**Detector time per frame** (i5-4570, CPU only, OpenCV 4.6.0 with 4 threads, `fa-dev`, 100 frames after 10 warm-up
+frames, resize and blob included, nothing else running, load 1.2 to 1.3):
+
+| Input | control p50 / p95 | `real_nocardigan_P0` p50 / p95 |
+|---|---|---|
+| about 192x192 in area | 3.7 / 5.2 ms | 3.7 / 3.9 ms |
+| 320 side | 8.0 / 11.1 ms | 6.8 / 8.2 ms |
+| full 640x480 | 19.7 / 28.8 ms | 16.8 / 23.5 ms |
+
+**Liveness and identity with whole-frame detection** (offline, the detector without the shrink, equal to
+`--detector-input full`; boxes about 1.08 times taller than wide, so compare rows only inside this table):
+
+| Segment | Faces | Judged live | 2.7 model median (faces at 0.5 or more) | 4x model median (faces at 0.5 or more) |
+|---|---|---|---|---|
+| `real_cardigan_P0` | 451 | 134 (29.7 %) | 0.374 (159) | 0.400 (118) |
+| `real_nocardigan_P0` | 451 | 2 (0.4 %) | 0.239 (49) | 0.052 (0) |
+| `swap_photo_P0`, real 0 to 13 s | 390 | 188 (48.2 %) | 0.601 (253) | 0.362 (115) |
+| control, upright 0 to 10 s | 300 | 294 (98.0 %) | 0.901 (297) | 0.803 (263) |
+
+- Identity: P0 on 451 of 451 faces in both clips, match distance median 0.346 (cardigan) and 0.317 (T-shirt).
+- The T-shirt clip is lower than the cardigan clip in both models, most of all in the 4x model, so the cardigan is not
+  the cause. At this face size both models get nearly the same crop (effective scale 2.24 to 2.31 for both).
+- The three weak segments share a black top, the wall bag, the chair position and a face right of centre; clothing,
+  background and pose are not separated yet.
+- Vote (5 frames, 1.5 s, mean 0.6) with name reuse off and at 0.75 s: no event in either clip at 3, 6, 10, 15 fps or
+  every frame. Control 0 to 10 s: first event at 1.67, 1.50, 1.50, 1.53 and 1.50 s, the same with and without reuse.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
