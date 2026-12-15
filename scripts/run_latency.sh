@@ -26,6 +26,13 @@ DURATION="${4:-60}"
 RATE="${RATE:-10}"
 FACES="${FACES:-}"
 IDENTITY_REUSE_S="${IDENTITY_REUSE_S:-}"
+if [ -n "$IDENTITY_REUSE_S" ]; then
+    # The node declares a double: "0" in params.yaml would be an integer and stop the node at start.
+    if ! IDENTITY_REUSE_S="$(python3 -c 'import sys; print(float(sys.argv[1]))' "$IDENTITY_REUSE_S" 2>/dev/null)"; then
+        echo "identity_reuse_s must be a number of seconds, such as 0.75 or 0" >&2
+        exit 1
+    fi
+fi
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA="$(mktemp -d /tmp/fa_latency.XXXXXX)"
 mkdir -p "$(dirname "$OUT")"

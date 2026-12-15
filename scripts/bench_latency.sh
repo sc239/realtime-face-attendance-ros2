@@ -32,6 +32,13 @@ DURATION="${DURATION:-60}"
 RATE="${BENCH_HZ:-${RATE:-10}}"
 FACES_DIR="${FACES_DIR:-$HOME/fa_data/faces}"
 IDENTITY_REUSE_S="${4:-${IDENTITY_REUSE_S:-}}"
+if [ -n "$IDENTITY_REUSE_S" ]; then
+    # The node declares a double: "0" in params.yaml would be an integer and stop the node at start.
+    if ! IDENTITY_REUSE_S="$(python3 -c 'import sys; print(float(sys.argv[1]))' "$IDENTITY_REUSE_S" 2>/dev/null)"; then
+        echo "identity_reuse_s must be a number of seconds, such as 0.75 or 0" >&2
+        exit 1
+    fi
+fi
 reuse_on=$(awk -v v="${IDENTITY_REUSE_S:-0}" 'BEGIN { print (v + 0 > 0) ? 1 : 0 }')
 case "$NAME" in
     *_on*) if [ "$reuse_on" != 1 ]; then
