@@ -285,8 +285,13 @@ different `RATE` or from different desktop sessions.
 The enrolled faces in `~/fa_data/faces` (`FACES_DIR`) are mounted read-only and copied into the throwaway data
 folder, so the pipeline recognises people as it does live. Runs before this option had nobody enrolled. To measure name
 reuse ([D13](decisions.md#d13-re-identification-with-a-cached-name-a3-built-off-by-default)), run the same commit
-twice in the same session, without and with `IDENTITY_REUSE_S=0.75` in front of the command. The `note` line must say
-`1 face(s) enrolled` (or your number), and `identity_reuse_s 0.75` for the second set.
+twice in the same session, adjacent: `scripts/bench_latency.sh d02af08 a3_on 3 0.75` and
+`scripts/bench_latency.sh d02af08 a3_off 3 0`. Give the value as the 4th argument: an environment variable set on
+another line or for another command of a chain does not reach the script. A name with `_on` needs a value above 0 and a
+name with `_off` must not have one. Every run checks the value the running node reports (`node reports:` line) and stops
+if it differs. The `reuse:` line gives the faces embedded per second and the share of faces with a reused name.
+`BENCH_HZ=3` in front of the command feeds 3 images per second, below what the pipeline handles, so the latency is
+the work per frame and not mostly queue wait (at 10 Hz the processed rate is the number to compare).
 
 Compare commits with the "with a face" rows (p50 and p95): frames without a face take a few ms and hide the
 real cost. Run-to-run spread on the same commit is the noise; a change has to beat it.

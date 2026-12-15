@@ -48,6 +48,7 @@ class Listener(Node):
     def __init__(self, image_topic: str, faces_topic: str, verified_topic: str):
         super().__init__('latency_bench')
         self.events: List[tuple] = []   # (topic, stamp_ns, recv_s, n_faces)
+        self.identified: List[tuple] = []   # faces messages: (recv_s, faces identified on that frame, reused)
         self.topics = [image_topic, faces_topic, verified_topic]
         self.create_subscription(Image, image_topic, self._on_image, qos_profile_sensor_data, raw=True)
         self.create_subscription(FaceResultArray, faces_topic, lambda m: self._on_faces('faces', m), 50)
@@ -61,7 +62,11 @@ class Listener(Node):
 
     def _on_faces(self, topic: str, msg: FaceResultArray):
         stamp = msg.header.stamp.sec * 1_000_000_000 + msg.header.stamp.nanosec
-        self.events.append((topic, stamp, time.monotonic(), len(msg.faces)))
+        now = time.monotonic()
+        self.events.append((topic, stamp, now, len(msg.faces)))
+        ages = [getattr(f, 'identity_age_s', None) for f in msg.faces]
+        if topic == 'faces' and None not in ages:   # older pipelines do not report it
+            self.identified.append((now, sum(a <= 0.0 for a in ages), sum(a > 0.0 for a in ages)))
 
 
 MAX_MATCH_S = 10.0   # a looped bag repeats stamps every pass; older matches belong to an earlier pass
@@ -95,8 +100,19 @@ def read_offered(path: str) -> List[float]:
     return [float(sent) for _, sent in rows]
 
 
+def reuse_line(identified: List[tuple], t_from: float, t_to: float) -> str:
+    """Embeddings (faces identified on their own frame) per second, and the share of faces with a reused name."""
+    rows = [r for r in identified if t_from <= r[0] < t_to]
+    if not rows:
+        return 'reuse: not reported by this pipeline (no identity_age_s in the faces messages)'
+    fresh, reused = sum(r[1] for r in rows), sum(r[2] for r in rows)
+    share = f'{100.0 * reused / (fresh + reused):.1f} %' if fresh + reused else '-'
+    return (f'reuse: {fresh} faces embedded ({fresh / (t_to - t_from):.2f} per s), {reused} of {fresh + reused} faces '
+            f'with a reused name ({share}), in {len(rows)} faces messages')
+
+
 def summarize(events: List[tuple], t_from: float, t_to: float, header: Dict[str, str],
-              offered: Optional[List[float]] = None) -> str:
+              offered: Optional[List[float]] = None, identified: Optional[List[tuple]] = None) -> str:
     """Latency table over the events received in [t_from, t_to) (monotonic seconds).
 
     `offered`: send times of the player, if known. The images seen here can be fewer (best-effort loss)."""
@@ -137,6 +153,8 @@ def summarize(events: List[tuple], t_from: float, t_to: float, header: Dict[str,
         lines.append(f'processed: {count["faces"]} of {count["image"]} images by recognition '
                      f'({100.0 * count["faces"] / count["image"]:.1f} %), {count["verified"]} of {count["faces"]} '
                      f'faces messages by anti-spoofing')
+    if identified is not None:
+        lines.append(reuse_line(identified, t_from, t_to))
     if unmatched:
         lines.append(f'note: {unmatched} faces messages had no image seen by this listener within '
                      f'{MAX_MATCH_S:g} s (best-effort loss)')
@@ -185,6 +203,7 @@ def main(argv=None):
     p.add_argument('--verified-topic', default='/face_attendance/faces_verified')
     p.add_argument('--first-image-timeout', type=float, default=120.0)
     p.add_argument('--note', default='', help='free text for the summary header (input, parameters)')
+    p.add_argument('--node-setting', default='', help='setting reported by the running node, for the header')
     p.add_argument('--pipeline-commit', default='', help='commit of the pipeline code, if not this checkout')
     p.add_argument('--offered-log', default='', help='log of paced_play.py, to report the offered rate')
     a = p.parse_args(argv)
@@ -215,6 +234,7 @@ def main(argv=None):
         'pipeline commit': a.pipeline_commit or commit_of(here),
         'script commit': commit_of(here),
         'note': a.note,
+        'node reports': a.node_setting or 'not checked',
         'warmup_s': f'{a.warmup:g}',
         'machine at start': state_before,
         'machine at end': machine_state(),
@@ -225,7 +245,7 @@ def main(argv=None):
                              'another pipeline or bag player is running')
     t_from, t_to = first + a.warmup, first + a.warmup + a.duration
     offered = read_offered(a.offered_log) if a.offered_log else None
-    text = summarize(node.events, t_from, t_to, header, offered)
+    text = summarize(node.events, t_from, t_to, header, offered, node.identified)
     os.makedirs(os.path.dirname(os.path.abspath(a.out_prefix)) or '.', exist_ok=True)
     with open(a.out_prefix + '_events.csv', 'w', newline='') as f:
         w = csv.writer(f)

@@ -11,7 +11,8 @@
 # runs before 2026-12-14 did; numbers from the two are not comparable. Writes <out_prefix>_summary.txt,
 # _events.csv, _offered.csv and _launch.log. Set PIPELINE_COMMIT if the built package is not this checkout.
 # FACES=<folder>: enroll copies of these faces (the folder is only read). Without it nobody is enrolled, every
-# face is "unknown", and names are never reused. IDENTITY_REUSE_S=0.75 sets identity_reuse_s of the recognition node.
+# face is "unknown", and names are never reused. IDENTITY_REUSE_S=0.75 sets identity_reuse_s of the recognition node;
+# the value the running node reports is written into the summary, and the run stops if it differs.
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
@@ -82,6 +83,25 @@ if [ "$ready" != 1 ]; then
     exit 1
 fi
 
+# What the running node really uses, not what was asked for.
+reported=""
+for _ in $(seq 1 10); do
+    reported="$(ros2 param get /face_attendance/face_recognition identity_reuse_s 2>/dev/null \
+        | sed -n 's/^Double value is: *//p')"
+    [ -n "$reported" ] && break
+    sleep 1
+done
+share="$(ros2 pkg prefix --share face_attendance)"
+if [ -z "$reported" ] && ! grep -q 'identity_reuse_s' "$share/config/params.yaml"; then
+    reported="none (this commit has no name reuse)"
+fi
+if [ -n "$IDENTITY_REUSE_S" ] && ! awk -v a="$reported" -v b="$IDENTITY_REUSE_S" \
+        'BEGIN { exit !(a != "" && a + 0 == b + 0) }'; then
+    echo "identity_reuse_s $IDENTITY_REUSE_S was asked for, but the node reports \"${reported:-nothing}\"." >&2
+    echo "Stopping: this run would not measure what its name says." >&2
+    exit 1
+fi
+
 if [ "$RATE" = bag ]; then
     feed="ros2 bag play --loop, recorded speed"
     offered=()
@@ -91,7 +111,8 @@ else
 fi
 note="bag $BAG (/camera/image_raw, $feed), attendance.launch.py camera:=false view:=false, $setting"
 python3 "$HERE/latency_bench.py" "$OUT" --warmup "$WARMUP" --duration "$DURATION" \
-    --note "$note" ${offered[@]+"${offered[@]}"} ${PIPELINE_COMMIT:+--pipeline-commit "$PIPELINE_COMMIT"} &
+    --note "$note" --node-setting "identity_reuse_s ${reported:-unknown}" \
+    ${offered[@]+"${offered[@]}"} ${PIPELINE_COMMIT:+--pipeline-commit "$PIPELINE_COMMIT"} &
 bench=$!
 sleep 2
 if [ "$RATE" = bag ]; then
