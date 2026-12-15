@@ -93,8 +93,9 @@ fi
 # What the running node really uses, not what was asked for.
 reported=""
 for _ in $(seq 1 10); do
+    # "|| true": one slow answer must not end the script through set -e and pipefail
     reported="$(ros2 param get /face_attendance/face_recognition identity_reuse_s 2>/dev/null \
-        | sed -n 's/^Double value is: *//p')"
+        | sed -n 's/^Double value is: *//p' || true)"
     [ -n "$reported" ] && break
     sleep 1
 done
