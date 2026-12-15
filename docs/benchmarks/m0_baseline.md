@@ -1010,6 +1010,65 @@ all widths; live = mean of the two models at 0.5 or more; tta3 = mean over the s
 - **tta3** moves every real clip by -2.0 to +4.7 points and the full-frame fake by +0.9; `sweep_dim` loses 2.0 points.
 - Decisions: D19 (E16) and D20 (E17).
 
+## 7zd. Brightening dark crops before the liveness models (E18, 2026-12-15)
+
+Variants fixed in D18 before the run: a crop region (the part of the squashed frame that goes into a model, before
+resizing) with a mean grey below 80 of 255 is brightened, either by the gamma that brings its mean to 110
+(`gamma_dark`) or by CLAHE on the L channel, clip limit 2.0, 8 by 8 tiles (`clahe_dark`). Brighter regions are not
+touched. `eval_clip rescore` (`5c7e9d8`) on all 39 stored runs (42,408 faces at detector 0.6), i5-4570, CPU only.
+
+**Bright crops are unchanged.** Every face whose two crop regions have a mean grey of 80.05 or more has exactly the
+`base` liveness. 13 faces (`gamma_dark`) and 11 (`clahe_dark`) differ while their grey reads 80.0 in the output: their
+true mean lies just under 80 (the column was rounded to one decimal), so they were brightened as specified. Such a crop
+can jump, for example from 0.78 to 0.58 for a region at 79.97: the threshold is a step.
+
+**Runs with brightened faces** (live share at detector 0.6, all widths, liveness median in brackets; every other run has
+no crop below 80 and identical rows):
+
+| Run, part | Faces | Brightened | base | gamma_dark | clahe_dark |
+|---|---|---|---|---|---|
+| `accessories_P0` (shipped boxes), real | 1452 | 22 | 99.2 % (0.971) | 98.8 % (0.971) | 98.1 % (0.971) |
+| `backlight_P0` (shipped boxes), real | 1085 | 306 | 99.8 % (0.992) | 99.8 % (0.992) | 81.6 % (0.992) |
+| `sweep_dim` (shipped boxes), real | 1447 | 3 | 64.0 % (0.626) | 63.9 % (0.626) | 63.9 % (0.626) |
+| `far_upright_2_P0` (shipped boxes), real | 1801 | 1588 | 61.6 % (0.557) | 68.9 % (0.644) | 37.1 % (0.443) |
+| `far_upright_3_backlight_P0` (shipped boxes), real | 1694 | 148 | 100.0 % (0.991) | 100.0 % (0.991) | 99.4 % (0.991) |
+| `sweep_lossless` (shipped boxes), real | 1801 | 25 | 95.9 % (0.691) | 95.9 % (0.688) | 94.4 % (0.687) |
+| `pose_grid_P0` (shipped boxes), real | 1431 | 29 | 99.7 % (0.965) | 99.7 % (0.964) | 99.1 % (0.964) |
+| `spoof_photo_P0` (shipped boxes), real | 149 | 2 | 99.3 % (0.893) | 99.3 % (0.893) | 99.3 % (0.891) |
+| `spoof_photo_brightness_P0` (shipped boxes), fake | 716 | 181 | 0.0 % (0.000) | 0.0 % (0.000) | 0.0 % (0.000) |
+| `spoof_photo_brightness_P0` (shipped boxes), real | 64 | 31 | 21.9 % (0.000) | 21.9 % (0.000) | 21.9 % (0.000) |
+| `spoof_photo_small_P0` (shipped boxes), real | 120 | 3 | 0.0 % (0.000) | 0.0 % (0.000) | 0.0 % (0.000) |
+| `spoof_screen_close_P0` (shipped boxes), fake | 661 | 3 | 1.4 % (0.026) | 1.4 % (0.026) | 1.4 % (0.026) |
+| `sweep_stream` (shipped boxes), real | 1801 | 28 | 96.9 % (0.750) | 96.9 % (0.743) | 96.2 % (0.741) |
+| `swap_photo_P0` (shipped boxes), real | 338 | 4 | 35.8 % (0.453) | 35.8 % (0.453) | 35.8 % (0.453) |
+| `tilt_backlight_P0` (shipped boxes), real | 1166 | 123 | 99.9 % (0.964) | 99.7 % (0.964) | 94.4 % (0.963) |
+| `tilt_lamp_glasses_P0` (shipped boxes), real | 1116 | 26 | 97.4 % (0.894) | 97.4 % (0.893) | 97.2 % (0.890) |
+| `tilt_lamp_noglasses_P0` (shipped boxes), real | 1050 | 9 | 99.5 % (0.841) | 99.5 % (0.843) | 99.3 % (0.841) |
+| `tilt_nolamp_glasses_P0` (shipped boxes), real | 1144 | 1 | 96.9 % (0.923) | 96.9 % (0.923) | 96.9 % (0.922) |
+| `accessories_P0` (stf boxes), real | 1792 | 22 | 99.4 % (0.978) | 99.1 % (0.978) | 98.5 % (0.978) |
+| `sweep_dim` (stf boxes), real | 1720 | 6 | 68.4 % (0.660) | 68.1 % (0.659) | 68.3 % (0.660) |
+| `pose_grid_P0` (stf boxes), real | 1636 | 29 | 99.8 % (0.970) | 99.7 % (0.970) | 99.2 % (0.970) |
+| `spoof_photo_P0` (stf boxes), fake | 809 | 1 | 0.0 % (0.000) | 0.0 % (0.000) | 0.0 % (0.000) |
+| `spoof_photo_P0` (stf boxes), real | 150 | 3 | 99.3 % (0.895) | 99.3 % (0.895) | 99.3 % (0.890) |
+| `spoof_photo_brightness_P0` (stf boxes), fake | 776 | 205 | 0.1 % (0.000) | 0.1 % (0.000) | 0.1 % (0.000) |
+| `spoof_photo_brightness_P0` (stf boxes), real | 77 | 44 | 18.2 % (0.000) | 18.2 % (0.000) | 18.2 % (0.000) |
+| `spoof_screen_P0` (stf boxes), fake | 553 | 127 | 8.7 % (0.059) | 8.7 % (0.069) | 8.7 % (0.049) |
+| `spoof_screen_close_P0` (stf boxes), fake | 1398 | 3 | 5.9 % (0.063) | 5.9 % (0.063) | 5.9 % (0.063) |
+| `swap_photo_P0` (stf boxes), real | 632 | 4 | 59.5 % (0.542) | 59.5 % (0.542) | 59.5 % (0.542) |
+
+- **Attacks:** events at 3, 6, 10, 15 fps and every frame, cooldown 0, are identical to `base` in all 8 attack parts with
+  both boxes for both variants (the full-frame screen has no dark crop). Acceptance rule 2 passes for both.
+- **Targets:** the target clips are not dark. `sweep_dim` has 3 (shipped boxes) and 6 (stf boxes) brightened faces of
+  1447 and 1720; `real_cardigan_P0`, `real_nocardigan_P0` and `sweep_tilt` have none; the real parts of `swap_photo_P0`
+  have 4. No target moves by more than 0.3 points, so rule 3 fails for both variants.
+- **Elsewhere:** `gamma_dark` lifts `far_upright_2_P0` from 61.6 to 68.9 %, but the gain lies below the 85 px gate (below
+  75 px 25.0 to 36.9 %, 75 to 85 px 85.7 to 98.7 %; at 85 px and up at most 1.5 points), where faces never vote.
+  `clahe_dark` lowers the backlight clips: `backlight_P0` 99.8 to 81.6 %, `tilt_backlight_P0` 99.9 to 94.4 %,
+  `far_upright_2_P0` 61.6 to 37.1 %, so it also fails rule 4.
+- **Cost:** 23.2 (`gamma_dark`) and 15.6 ms (`clahe_dark`) per face in the models, face-weighted, both variants in one
+  pass, against 24.6 to 28.1 ms for `base` alone; brightening runs only on dark crops, so its cost is within the noise.
+- Decision: D21.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
