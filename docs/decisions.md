@@ -455,6 +455,11 @@ people are logged late or not at all in poor light, and it is not checked on a s
 `scripts/crop_experiment.py` reproduces the crop comparison. A real clip must only keep the limits that it reaches with
 today's settings, and the known failure `sweep_tilt` must only not get worse.
 
+**Another model tested** on 2026-12-15 ([log 7u](benchmarks/m0_baseline.md#7u-another-anti-spoofing-model-minifas-onnx-from-suriaiface-antispoof-onnx-b14-experiment)):
+MiniFAS ONNX of suriAI/face-antispoof-onnx stops the full-frame screen (0 of 941 live) but judges almost every real face
+in backlight fake (1 of 3945) and lets a photo on a phone through (308 of 392). No threshold or mix with today's score
+passes the rule, so it is not used.
+
 **Alternatives for later**, none tested: another or a newly trained anti-spoofing model (the two used here were published in 2020); a check for
 the straight dark edges of a screen; a second cue such as a depth camera or a requested head turn. Each needs more than
 one device and one person to be judged.
@@ -478,5 +483,12 @@ service still replaces the person with one picture.
 **Evidence** ([log 7q](benchmarks/m0_baseline.md#7q-a-second-enrolled-picture-in-backlight-a9)): 89 unknown faces become 3 with a
 picture from the same session (optimistic) and 21 with one taken two days earlier.
 
-**Not switched on:** every extra picture also brings strangers closer. First a set of strangers (E10) has to stay above
-the tolerance 0.6 with the extra pictures.
+**Not switched on:** every extra picture also brings strangers closer.
+
+**Strangers from LFW** ([log 7t](benchmarks/m0_baseline.md#7t-strangers-from-lfw-against-1-2-and-3-enrolled-pictures-a9-e10-offline)):
+at tolerance 0.6, 63 of 10,000 strangers are close enough to P0 with one picture, 81 to 95 with two and 107 with
+three; 197 LFW people enrolled the same way give 50, 82 and 105. The increase is roughly one more "first picture's worth"
+per picture, not small, so the node is **not** changed to several pictures yet. Options to decide on: a smaller tolerance
+when a person has several pictures (at 0.55 three pictures give 20 of 10,000 for the LFW people, fewer than one picture
+at 0.6, 50), or a second picture only for people who are often unknown. LFW press photos are not webcam frames, so the
+check with a real stranger (P1) is still open.

@@ -742,6 +742,64 @@ Match distance of the same faces, median (max):
 - The direction is clear all the same: every run with reuse processed more images (374 to 397) than every run without (165 to 268).
 - The p50 now describes a frame with a reused name. The frames that are embedded set the p95, which is still about 1.0 to 1.3 s end to end, so report both.
 
+## 7t. Strangers from LFW against 1, 2 and 3 enrolled pictures (A9, E10 offline)
+
+`scripts/stranger_distances.py` on 2026-12-15, commit of this entry. Strangers: the first picture of every person in LFW (Labeled Faces in the Wild, `lfw.tgz`, sha256 `055f7d9c...d536c0`), found by the node's detector and embedded by its encoder: 5716 of 5749 people (no face found in 36 pictures). One comparison: one stranger against the closest enrolled picture. "Per 10,000" with the upper end of the 95 % interval in brackets. The dataset and the embeddings stay outside the repository.
+
+| Enrolled | Strangers at 0.50 or closer | at 0.55 or closer | **at 0.60 or closer (today's tolerance)** | Closest stranger |
+|---|---|---|---|---|
+| P0, 1 picture (today) | 1 = 1.7 (< 9.9) | 7 = 12.2 (< 25.3) | **36 = 63.0 (< 87.1)** | 0.499 |
+| P0, + same-day backlight picture | 1 = 1.7 (< 9.9) | 11 = 19.2 (< 34.4) | **54 = 94.5 (< 123.1)** | 0.499 |
+| P0, + room-light picture two days earlier | 1 = 1.7 (< 9.9) | 11 = 19.2 (< 34.4) | **46 = 80.5 (< 107.2)** | 0.499 |
+| P0, all 3 pictures | 1 = 1.7 (< 9.9) | 14 = 24.5 (< 41.1) | **61 = 106.7 (< 136.9)** | 0.499 |
+| 197 LFW people with 1 of their own pictures, against the other 5714 | 154 = 1.4 | 1073 = 9.5 | **5643 = 50.1** | 0.395 |
+| the same with 2 pictures | 280 = 2.5 | 1735 = 15.4 | **9243 = 82.1** | 0.386 |
+| the same with 3 pictures | 344 = 3.1 | 2199 = 19.5 | **11793 = 104.8** | 0.386 |
+
+- **Every extra picture adds about as many close strangers as the first one has**: at 0.6, 63 per 10,000 with one picture of P0, 81 to 95 with two, 107 with three. The 197 LFW people show the same (50, 82, 105), so this is not a property of P0's pictures.
+- **Already with one picture, 36 of 5715 strangers are within 0.6 of P0** (0.63 %). That is a single comparison of a still photo; whether a stranger in front of the camera would also hold that for the 5 frames and 1.5 s of the vote is not measured.
+- **LFW photos are not webcam frames.** They are press photos of public figures, mostly in good light, sharp and well framed, and some of these people may be among the pictures the dlib model was trained on. Strangers in front of this webcam, in this room's light (especially backlight) can be closer or further. The check with a real stranger (P1) is still open.
+- Not changed: the node still enrolls one picture per person.
+
+## 7u. Another anti-spoofing model: MiniFAS ONNX from suriAI/face-antispoof-onnx (B14, experiment)
+
+`scripts/onnx_liveness.py` on 2026-12-15 with `models/best/98.20/best_model.onnx` (Apache-2.0, commit `2f8dd93`, sha256 `af2381b8...a42b6`), the project's own crop (square, 1.5 times the face, mirrored at the edge, 128x128 RGB) and threshold (real logit above spoof logit). It is not added to the repository. Same labelled parts and rule as 7p, detector confidence 0.6.
+
+**Checks that the model runs as intended:** OpenCV 4.6 gives the same logits as onnxruntime 1.20.1 to three decimals on 10 inputs, and the project's own example picture `assets/docs/face.jpg` comes out real (logits 2.47 against -2.47).
+
+Faces judged live at threshold 0.5 (in the order the stages were run):
+
+| Part | Kind | Faces | Today's models | ONNX model |
+|---|---|---|---|---|
+| `spoof_screen_fullframe_P0` | fake | 941 | 507 | **0** |
+| `backlight_P0` | real | 1085 | 1083 | **0** |
+| `tilt_backlight_P0` | real | 1166 | 1165 | **0** |
+| `spoof_screen_P0` | fake | 229 | 45 | 3 |
+| `spoof_photo_held_by_P0` | fake | 322 | 10 | 111 |
+| `spoof_screen_close_P0` | fake | 661 | 9 | 0 |
+| `spoof_photo_P0` | fake | 392 | 0 | **308** |
+| `spoof_photo_small_P0` | fake | 538 | 0 | 0 |
+| `spoof_photo_brightness_P0` | fake | 716 | 0 | 0 |
+| `sweep_lossless` | real | 1801 | 1728 | 96 |
+| `sweep_stream` | real | 1801 | 1745 | 1648 |
+| `sweep_dim` | real | 1447 | 926 | 956 |
+| `sweep_tilt` (known failure) | real | 1708 | 299 | 57 |
+| `far_upright_P0` | real | 1502 | 1502 | 759 |
+| `far_upright_2_P0` | real | 1801 | 1110 | 860 |
+| `far_upright_3_backlight_P0` | real | 1694 | 1694 | 1 |
+| `pose_grid_P0` | real | 1431 | 1427 | 409 |
+| `accessories_P0` | real | 1452 | 1441 | 136 |
+| `tilt_lamp_glasses_P0` | real | 1116 | 1087 | 786 |
+| `tilt_lamp_noglasses_P0` | real | 1050 | 1045 | 849 |
+| `tilt_nolamp_glasses_P0` | real | 1144 | 1108 | 999 |
+| `tilt_nolamp_noglasses_P0` | real | 1184 | 1175 | 565 |
+
+- **It fails the rule.** Alone: 33 failures, among them 273 fake events on `spoof_photo_P0` (photo on a phone) and no event at all for 4 real clips. Averaged with today's score: 26 failures. Of 70 settings (thresholds 0.3 to 0.9, vote means 0.6 to 0.9, alone or averaged) none passes; 36 stop every fake, and the best of those still breaks 11 checks, among them no event at all in `backlight_P0`, `tilt_backlight_P0` and `far_upright_3_backlight_P0`. At detector confidence 0.4 the result is the same (best: 10 failures).
+- **Backlight is the main problem**: 1 live of 3945 faces in the three backlight clips. The project's own notes name harsh backlight as a limitation.
+- It is a different kind of mistake from today's models: they let the full-frame screen through, this one lets a phone photo through. A good result on one attack says little.
+
+Stopped here, within the 2 hours; nothing in the pipeline changed.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
