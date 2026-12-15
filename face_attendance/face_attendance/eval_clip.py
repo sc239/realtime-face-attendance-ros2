@@ -29,6 +29,12 @@ Compare liveness settings over all labelled clips (no models, needs the runs and
     ros2 run face_attendance eval_clip sweep docs/benchmarks/liveness_labels.csv /clips/eval \\
         --liveness-threshold 0.5,0.7 --min-mean-liveness 0.6,0.8 --fusion mean,min
 
+Recompute only the liveness of a stored run with an experimental variant (E16 to E18, D18; `base` must
+reproduce the stored liveness):
+
+    ros2 run face_attendance eval_clip rescore /clips/sweep_dim.mkv /clips/eval/dim --variant base,gamma_dark \\
+        --out-dir /clips/eval/variants
+
 Brightness, contrast, colour and motion of the faces (second pass over the recording, no models):
 
     ros2 run face_attendance eval_clip image-stats /clips/eval/lossless
@@ -54,6 +60,11 @@ def _share_dir():
         return get_package_share_directory('face_attendance')
     except Exception:  # running from a source tree without ROS
         return os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+
+
+def _variant_names():
+    from .liveness_variants import names
+    return names()
 
 
 def _commit():
@@ -241,6 +252,45 @@ def cmd_liveness(a):
             print(f'model inputs -> {base}_crops.png (shows faces, keep it private)', file=sys.stderr)
 
 
+def cmd_rescore(a):
+    from . import liveness_variants as lv
+    from .liveness import LivenessClassifier
+
+    try:
+        variants = [lv.parse(n) for n in a.variant.split(',')]
+    except ValueError as e:
+        sys.exit(f'eval_clip: {e}')
+    results_csv, _ = _paths(a.run_prefix)
+    stem = os.path.join(a.out_dir or os.path.dirname(os.path.abspath(results_csv)),
+                        os.path.basename(results_csv)[:-4])
+    todo = [v for v in variants if not os.path.exists(f'{stem}__{v.name}.csv')]
+    for v in variants:
+        if v not in todo:
+            print(f'{stem}__{v.name}.csv exists, skipped', file=sys.stderr)
+    if not todo:
+        return
+    os.makedirs(os.path.dirname(stem), exist_ok=True)
+    header, rows = lv.read_rows(results_csv)
+    scorer = lv.VariantScorer(LivenessClassifier(os.path.join(_share_dir(), 'models/anti_spoof'), 'cpu'))
+    out = lv.rescore(ev.iter_frames(a.input, a.topic), rows, scorer, todo, a.face_stride)
+    model_fields = ['frame', 't_s', 'face', 'x', 'y', 'w', 'h', 'det_score', 'liveness']
+    for name in scorer.classifier.names:
+        model_fields += [f'{name}:{c}' for c in ('print', 'real', 'replay', 'grey')]
+    for v in todo:
+        res, mod, secs, count = out[v.name]
+        ms = 1000 * secs / count if count else 0.0
+        head = dict(header, rescore_of=os.path.abspath(results_csv), rescore_commit=_commit(),
+                    liveness_variant=v.name, face_stride=a.face_stride, liveness_ms_per_face=f'{ms:.2f}')
+        lv.write_csv(f'{stem}__{v.name}_models.csv', head, model_fields, mod)
+        lv.write_csv(f'{stem}__{v.name}.csv', head, ev.RESULT_FIELDS, res)
+        line = f'{v.name}: {count} faces, {ms:.1f} ms per face in the models'
+        if v.name == 'base':
+            stored = {(r['frame'], r['face']): float(r['liveness']) for r in rows if int(r['face']) >= 0}
+            diff = max((abs(float(r['liveness']) - stored[(r['frame'], r['face'])]) for r in mod), default=0.0)
+            line += f'; largest difference against the stored liveness {diff:.6f}'
+        print(f'{line} -> {stem}__{v.name}.csv')
+
+
 def cmd_enroll(a):
     import cv2
     from . import face_sets
@@ -353,6 +403,16 @@ def main(argv=None):
     p.add_argument('--known-bad', default='tilt', help='real clips that only must not get worse (comma list)')
     p.add_argument('--verdict-only', action='store_true', help='only PASS or FAIL per setting, without the tables')
     p.set_defaults(func=cmd_sweep)
+
+    p = sub.add_parser('rescore', help='recompute only the liveness of a stored run with an experimental variant')
+    p.add_argument('input', help='the recording of the run')
+    p.add_argument('run_prefix',
+                   help='the stored run; writes <prefix>__<variant>.csv and <prefix>__<variant>_models.csv')
+    p.add_argument('--variant', default='base', help='comma list: ' + ', '.join(_variant_names()))
+    p.add_argument('--out-dir', default=None, help='folder for the new files (default: next to the run)')
+    p.add_argument('--face-stride', type=int, default=1, help='score every Nth face only (tables, not the vote)')
+    p.add_argument('--topic', default='/camera/image_raw', help='image topic when the input is a bag')
+    p.set_defaults(func=cmd_rescore)
 
     p = sub.add_parser('enroll', help='add a person from a still image to a throwaway set of enrolled faces')
     p.add_argument('image', help='image with exactly one face')
