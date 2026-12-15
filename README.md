@@ -221,7 +221,7 @@ From recorded clips of one person with one webcam (640x480), so treat it as a st
   nothing is seen for `max_gap_s` (1 s). Faces narrower than `min_liveness_face_px` (default 85 px in a
   640x480 image) are too small for a liveness verdict: they are marked `too_far` (grey box) and do not vote
   ([why](docs/decisions.md#d7-no-liveness-verdict-below-85-px-face-width-b5)). The time condition keeps the vote equally strict however fast the
-  pipeline runs: on a recorded phone-screen attack, 5 frames in a row passed 14 times when every frame was
+  pipeline runs: on a recorded iPad screen attack, 5 frames in a row passed 14 times when every frame was
   processed, and the time-based vote passed 0 times at 3, 6, 10, 15 and 30 fps
   ([decisions](docs/decisions.md#d1-time-based-vote-b8)).
 - **Optional name reuse (off by default):** with `identity_reuse_s` above 0, a face that stays in the same place reuses
