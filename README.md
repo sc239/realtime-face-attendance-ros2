@@ -224,6 +224,12 @@ From recorded clips of one person with one webcam (640x480), so treat it as a st
   pipeline runs: on a recorded phone-screen attack, 5 frames in a row passed 14 times when every frame was
   processed, and the time-based vote passed 0 times at 3, 6, 10, 15 and 30 fps
   ([decisions](docs/decisions.md#d1-time-based-vote-b8)).
+- **Optional name reuse (off by default):** with `identity_reuse_s` above 0, a face that stays in the same place reuses
+  its last name instead of a new embedding. On a saturated 10 Hz bag with one person in view (i5-4570, CPU only, commit
+  `d02af08`) the pipeline processed 6.9 to 7.4 Hz instead of 4.7 to 4.9 Hz, 70 % of faces named by reuse.
+- Conditions of that number: 264 MiB of swap in use during the runs; not tested with several people in view or at 3 Hz
+  ([D13](docs/decisions.md#d13-re-identification-with-a-cached-name-a3-built-off-by-default),
+  [log 7z](docs/benchmarks/m0_baseline.md#7z-name-reuse-checked-benchmark-swap-clip-regression-extra-pictures-a3-a9-2026-12-15)).
 
 ### Known limitation: a screen that fills the picture
 
