@@ -622,3 +622,16 @@ hypothesis it was meant to fix is refuted. Spending the evening on fitting would
 
 **Revisit** only with more attack recordings from another device, if a box rule is proposed for another reason.
 
+## D20. No averaging over box jitters (E17, rejected)
+
+**Context.** Averaging the liveness over three box scales (0.92, 1.0, 1.08; `tta3`) could steady the score of faces
+near the threshold.
+
+**Evidence** ([log 7zc](benchmarks/m0_baseline.md#7zc-liveness-and-the-size-of-the-face-box-e16-e17-2026-12-15)):
+the largest gain on a real clip is 4.7 points (`spoof_photo_P0` before the photo), `swap_photo_P0` +4.4, the target
+`sweep_dim` -2.0 points with a lower median (0.652 to 0.635); the full-frame fake +0.9 points. Cost on the i5-4570,
+CPU only: 62.8 against 20.2 ms per face in the models (281 faces of `tilt_lamp_glasses_P0`, median of three
+alternating rounds, load 3.8 at the start), so 42.7 ms more.
+
+**Decision.** Rejected. It fails acceptance rule 3 (no target clip gains 8 points; `sweep_dim` gets worse) and rule
+5 (more than 40 ms per face).
