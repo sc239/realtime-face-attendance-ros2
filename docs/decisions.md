@@ -601,3 +601,60 @@ training data and no GPU, so only the inputs of the two pretrained models and th
 - Time box: one evening for E16 to E18. A clean negative result ends that line.
 
 **Results** are added below each experiment as it finishes.
+
+## D19. The face box size is not a safe lever for liveness (E16, closed)
+
+**Context.** The faces added by `small_then_full` in the full-frame screen replay score higher than the faces the
+shipped pass finds (liveness median 0.700 against 0.535, D17). Hypothesis: the full-size boxes are larger, so the
+liveness crop differs.
+
+**Evidence** ([log 7zc](benchmarks/m0_baseline.md#7zc-liveness-and-the-size-of-the-face-box-e16-e17-2026-12-15)):
+- On real faces the full-size boxes are 1 to 5 % wider and 5 to 10 % taller than the shipped boxes (E16a).
+- Growing the box by 1.08 or 1.15 moves the live share of the full-frame fake by +0.4 and -0.4 points (E16b), so the
+  hypothesis is refuted: the added faces score higher because they come from other frames.
+- Shrinking the box to 0.85 raises the real face of `swap_photo_P0` by 30.4 points, but raises both screen fakes by
+  18.3 points and lowers `tilt_lamp_glasses_P0` by 13.5 points. The box size moves real and fake faces the same way.
+
+**Decision.** No box rule. E16c (one canonical box for faces found by the full-size pass, fitted on half the clips) is
+not run, against the plan in D18: the only direction with an effect above 10 points raises the fake live share by
+far more than the 2 points that acceptance rule 2 allows (already 4.3 points at 0.92 on the full-frame fake), and the
+hypothesis it was meant to fix is refuted. Spending the evening on fitting would only find a value that fails rule 2.
+
+**Revisit** only with more attack recordings from another device, if a box rule is proposed for another reason.
+
+## D20. No averaging over box jitters (E17, rejected)
+
+**Context.** Averaging the liveness over three box scales (0.92, 1.0, 1.08; `tta3`) could steady the score of faces
+near the threshold.
+
+**Evidence** ([log 7zc](benchmarks/m0_baseline.md#7zc-liveness-and-the-size-of-the-face-box-e16-e17-2026-12-15)):
+the largest gain on a real clip is 4.7 points (`spoof_photo_P0` before the photo), `swap_photo_P0` +4.4, the target
+`sweep_dim` -2.0 points with a lower median (0.652 to 0.635); the full-frame fake +0.9 points. Cost on the i5-4570,
+CPU only: 62.8 against 20.2 ms per face in the models (281 faces of `tilt_lamp_glasses_P0`, median of three
+alternating rounds, load 3.8 at the start), so 42.7 ms more.
+
+**Decision.** Rejected. It fails acceptance rule 3 (no target clip gains 8 points; `sweep_dim` gets worse) and rule
+5 (more than 40 ms per face).
+
+## D21. No brightening of dark crops (E18, rejected)
+
+**Context.** Real people are judged live too rarely in some recordings; dim light was one suspect (D18).
+
+**Evidence** ([log 7zd](benchmarks/m0_baseline.md#7zd-brightening-dark-crops-before-the-liveness-models-e18-2026-12-15)):
+- The weak recordings are not dark at the crop: `sweep_dim` has 3 of 1447 crops below grey 80 (the face there is lit,
+  partly blown out, as E5 found), the weak camera set-up and `sweep_tilt` have none. No target clip moves by more than
+  0.3 points with either variant.
+- `gamma_dark` changes no attack result and no first event, and its only gain (`far_upright_2_P0`, 61.6 to 68.9 %) lies
+  below the 85 px gate, where faces do not vote.
+- `clahe_dark` lowers real faces in backlight by up to 18.2 points (`backlight_P0`) and 24.5 points (`far_upright_2_P0`).
+
+**Decision.** Both rejected. `gamma_dark` passes acceptance rules 1, 2, 4 and 5 but fails rule 3 (no benefit on a target);
+`clahe_dark` fails rules 3 and 4. A crop just under the threshold can change by 0.2 in score, so a step at grey 80 would
+also be a poor design for a node.
+
+**What this closes.** E16 to E18 found no input change that helps the weak recordings: neither the box (D19), nor
+averaging (D20), nor brightness. The cause of the weak scores in the weak camera set-up and `sweep_tilt` lies in what
+the models see in the scene, not in these inputs. Next candidates, not built: the lens clips that separate clothing,
+background and pose (handoff 13), another anti-spoofing model, an active check (D16).
+
+**Revisit** if a recording with genuinely dark faces (below grey 80 at 85 px or wider) shows real faces judged not live.
