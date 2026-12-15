@@ -601,3 +601,24 @@ training data and no GPU, so only the inputs of the two pretrained models and th
 - Time box: one evening for E16 to E18. A clean negative result ends that line.
 
 **Results** are added below each experiment as it finishes.
+
+## D19. The face box size is not a safe lever for liveness (E16, closed)
+
+**Context.** The faces added by `small_then_full` in the full-frame screen replay score higher than the faces the
+shipped pass finds (liveness median 0.700 against 0.535, D17). Hypothesis: the full-size boxes are larger, so the
+liveness crop differs.
+
+**Evidence** ([log 7zc](benchmarks/m0_baseline.md#7zc-liveness-and-the-size-of-the-face-box-e16-e17-2026-12-15)):
+- On real faces the full-size boxes are 1 to 5 % wider and 5 to 10 % taller than the shipped boxes (E16a).
+- Growing the box by 1.08 or 1.15 moves the live share of the full-frame fake by +0.4 and -0.4 points (E16b), so the
+  hypothesis is refuted: the added faces score higher because they come from other frames.
+- Shrinking the box to 0.85 raises the real face of `swap_photo_P0` by 30.4 points, but raises both screen fakes by
+  18.3 points and lowers `tilt_lamp_glasses_P0` by 13.5 points. The box size moves real and fake faces the same way.
+
+**Decision.** No box rule. E16c (one canonical box for faces found by the full-size pass, fitted on half the clips) is
+not run, against the plan in D18: the only direction with an effect above 10 points raises the fake live share by
+far more than the 2 points that acceptance rule 2 allows (already 4.3 points at 0.92 on the full-frame fake), and the
+hypothesis it was meant to fix is refuted. Spending the evening on fitting would only find a value that fails rule 2.
+
+**Revisit** only with more attack recordings from another device, if a box rule is proposed for another reason.
+
