@@ -635,3 +635,26 @@ alternating rounds, load 3.8 at the start), so 42.7 ms more.
 
 **Decision.** Rejected. It fails acceptance rule 3 (no target clip gains 8 points; `sweep_dim` gets worse) and rule
 5 (more than 40 ms per face).
+
+## D21. No brightening of dark crops (E18, rejected)
+
+**Context.** Real people are judged live too rarely in some recordings; dim light was one suspect (D18).
+
+**Evidence** ([log 7zd](benchmarks/m0_baseline.md#7zd-brightening-dark-crops-before-the-liveness-models-e18-2026-12-15)):
+- The weak recordings are not dark at the crop: `sweep_dim` has 3 of 1447 crops below grey 80 (the face there is lit,
+  partly blown out, as E5 found), the weak camera set-up and `sweep_tilt` have none. No target clip moves by more than
+  0.3 points with either variant.
+- `gamma_dark` changes no attack result and no first event, and its only gain (`far_upright_2_P0`, 61.6 to 68.9 %) lies
+  below the 85 px gate, where faces do not vote.
+- `clahe_dark` lowers real faces in backlight by up to 18.2 points (`backlight_P0`) and 24.5 points (`far_upright_2_P0`).
+
+**Decision.** Both rejected. `gamma_dark` passes acceptance rules 1, 2, 4 and 5 but fails rule 3 (no benefit on a target);
+`clahe_dark` fails rules 3 and 4. A crop just under the threshold can change by 0.2 in score, so a step at grey 80 would
+also be a poor design for a node.
+
+**What this closes.** E16 to E18 found no input change that helps the weak recordings: neither the box (D19), nor
+averaging (D20), nor brightness. The cause of the weak scores in the weak camera set-up and `sweep_tilt` lies in what
+the models see in the scene, not in these inputs. Next candidates, not built: the lens clips that separate clothing,
+background and pose (handoff 13), another anti-spoofing model, an active check (D16).
+
+**Revisit** if a recording with genuinely dark faces (below grey 80 at 85 px or wider) shows real faces judged not live.
