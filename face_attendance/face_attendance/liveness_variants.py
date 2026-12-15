@@ -208,7 +208,7 @@ def rescore(frames, rows: Sequence[dict], scorer: VariantScorer, variants: Seque
                     for j, name in enumerate(scorer.classifier.names):
                         for c, cls in enumerate(('print', 'real', 'replay')):
                             m[f'{name}:{cls}'] = f'{probs[j, k, c]:.6f}'
-                        m[f'{name}:grey'] = f'{greys[j, k]:.1f}'
+                        m[f'{name}:grey'] = f'{greys[j, k]:.2f}'
                     mod.append(m)
                     k += 1
             out[v.name] = (res, mod, secs, count)

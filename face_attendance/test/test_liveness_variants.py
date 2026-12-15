@@ -109,7 +109,7 @@ def test_rescore_keeps_rows_and_replaces_liveness():
     assert [r['face'] for r in res] == ['0', '1', '-1', '0']
     assert [r['liveness'] for r in res] == ['0.500000', '0.500000', '', '0.500000']
     assert res[0]['match_distance'] == '0.300000' and res[1]['nearest'] == 'q'
-    assert count == 3 and len(mod) == 3 and mod[0]['a:real'] == '0.500000' and mod[0]['b:grey'] == '100.0'
+    assert count == 3 and len(mod) == 3 and mod[0]['a:real'] == '0.500000' and mod[0]['b:grey'] == '100.00'
     assert out['tta3'][0][0]['liveness'] == '0.750000'
 
 
