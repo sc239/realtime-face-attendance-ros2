@@ -1,0 +1,687 @@
+# Decisions
+
+Design and process decisions made during M1, with the evidence behind each one. Newest last. Every number
+names the commit and parameters it was measured with. Machine: i5-4570, CPU only.
+
+Format: **Context** (what we saw), **Decision**, **Alternatives** (and why not), **Evidence**, **Revisit
+when**.
+
+Offline evaluation results below come from the `eval_clip run` CSVs made at `07232f2` (models and detection
+code unchanged since). `summarize` only re-applies thresholds and the voter to those CSVs, so voter changes
+can be checked without running the models again.
+
+---
+
+## D1. Time-based vote (B8)
+
+**Context.** The attendance manager logged a person after 5 recognized and live frames in a row. At the
+current speed (about 3 processed frames per second) that takes about 1.4 s, but at 30 fps it takes 0.13 s.
+Every M1 speed-up would therefore make spoofing easier. On `spoof_screen_P0` (iPad playing a video of me,
+from 22 s, cooldown 0) the 5-frame vote fired 0, 2, 6, 4 and 14 times at 3, 6, 10, 15 fps and every frame.
+
+**Decision.** A streak must meet three conditions:
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `min_consecutive_frames` | 5 (unchanged) | at least this many live frames |
+| `min_streak_s` (new) | 1.5 | first to latest live frame spans at least this many seconds |
+| `min_mean_liveness` (new) | 0.6 | mean liveness over the streak, i.e. `liveness_threshold` 0.5 plus 0.1 |
+
+All three are parameters of `attendance_manager`, settable at run time, and the same names exist in
+`eval_clip summarize` (`--min-consecutive`, `--min-streak`, `--min-mean-liveness`). Setting the two new
+ones to 0 gives a pure frame-count vote again.
+
+**Alternatives.**
+- Raise the frame count (for example 15 frames): still tied to the frame rate, so it would need retuning
+  after every speed change.
+- Smooth liveness (moving average) and threshold that: harder to reason about, and a slow spoof could
+  still pass at a high frame rate.
+- Time only, no frame count: at a very low frame rate two frames 1.5 s apart would be enough. The frame
+  count stays as a floor.
+
+**Evidence** (`summarize`, commit with this change, CSVs from `07232f2`, detector_confidence 0.6,
+match_tolerance 0.6, liveness_threshold 0.5, max gap 1 s).
+
+Spoof clips, cooldown 0, events at 3 / 6 / 10 / 15 fps / every frame:
+
+| Vote | `spoof_screen_P0` from 22 s | `spoof_photo_held_by_P0` from 23 s |
+|---|---|---|
+| 5 frames only | 0 / 2 / 6 / 4 / 14 | 0 / 0 / 0 / 0 / 0 |
+| 5 frames, 1.0 s, mean 0.6 | 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 |
+| **5 frames, 1.5 s, mean 0.6 (chosen)** | **0 / 0 / 0 / 0 / 0** | **0 / 0 / 0 / 0 / 0** |
+| 5 frames, 2.0 s, mean 0.6 | 0 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 0 |
+
+The longest live run in the screen attack, every frame: 0.53 s (17 frames, mean liveness 0.541). It fails
+both the time and the mean condition. In the photo attack the longest run is 0.07 s (2 frames).
+
+Real faces, cooldown 300, delay from the start of the live streak to the event (first event time in the
+clip in brackets), at 3 / 6 / 10 / 15 fps / every frame, chosen vote:
+
+| Clip | Delay s | First event at s |
+|---|---|---|
+| `far_upright_P0` | 1.7 / 1.5 / 1.5 / 1.5 / 1.5 | 1.7 / 1.5 / 1.5 / 1.5 / 1.5 |
+| `pose_grid_P0` | 1.7 / 1.7 / 1.6 / 1.6 / 1.6 | 1.7 / 1.7 / 1.6 / 1.6 / 1.6 |
+| `accessories_P0` | 1.7 / 1.5 / 1.5 / 1.5 / 1.5 | 3.3 / 3.0 / 2.4 / 2.5 / 2.1 |
+| `sweep_lossless`, `sweep_stream` | 1.7 / 1.5 / 1.5 / 1.5 / 1.5 | same |
+| `sweep_dim` | 2.0 / 1.7 / 1.9 / 1.6 / 1.5 | 6.3 / 5.5 / 5.5 / 2.0 / 1.9 |
+| `sweep_tilt` | no event | no event (5 frames only: 18.7 s at 3 fps) |
+
+So a real, upright person is logged within about 1.5 to 1.7 s of a clean streak at every rate, against
+0.1 to 1.3 s before. That is the price of the protection.
+
+Why 0.6 for the mean: it changes no first-event time above. With cooldown 0 at 3 fps it removes 14 of 141
+real streak events in `sweep_lossless` (the morning session with thin margins) and none in the other upright
+clips. 0.7 would remove 80 of 141 there and 46 of 147 in `sweep_stream`, so it is too strict for days with a
+thin margin.
+
+Why 1.5 s and not 1.0 s: both stop the recorded attacks, but the margin over the longest spoof run (0.53 s)
+is 3 times at 1.5 s and only 2 times at 1.0 s, and the recorded spoofs are all small fake faces (under
+95 px). Large, close spoofs are untested (B9). The extra 0.5 s wait is cheap for attendance.
+
+**Revisit when** the close spoof clips (B9: `spoof_screen_close_P0`, `spoof_photo_P0`) and friend attacks
+exist. Check the longest live run of each attack against `min_streak_s`, and tune on some clips while
+keeping one clip per group out of the tuning.
+
+## D2. Frames where a person is not seen do not break the streak
+
+**Context.** The old voter broke a person's streak on any frame where they were not reported as live,
+including frames with no detection at all. `pose_grid_P0` has 58 frames without a face in its first 9.5 s
+while I sit upright (single-frame detector dropouts). With a frame-count vote this hardly mattered, but with a
+1.5 s vote each dropout restarted the clock. Before this decision, the 1.5 s vote first accepted me in
+`pose_grid_P0` at 8.7 to 9.0 s at 6 fps and above, against 1.8 s at 3 fps (measured before the subsample
+fix in D4). A faster pipeline sees more dropouts, so real people would have waited longer the faster we get.
+
+**Decision.** Only these break a streak: a frame where the person is recognized but judged not live (also if
+another box with the same name is live in that frame), or no live sighting for longer than `max_gap_s`
+(1.0 s). A frame without that person (no detection, or the face is "unknown" at an extreme pose) is
+neutral.
+
+**Alternatives.** Keep breaking on missing frames (punishes real users more as speed goes up); allow a fixed
+number of missing frames (again tied to frame rate).
+
+**Security reasoning.** A spoof gains nothing: every frame where the fake face is seen and judged not live
+still breaks the streak, and a gap of over 1 s restarts it. On both spoof clips the result is 0 events at
+every rate (D1 table, measured with this rule).
+
+**Evidence.** After the change, `pose_grid_P0` first event at 1.6 to 1.7 s at every rate (D1 table).
+
+## D3. E1 was not a missing width bin
+
+**Context.** The segment summaries of the spoof clips seemed to lose faces: 295 faces in the segment, but
+the width rows add up to 229 (screen); 412 against 322 (photo).
+
+**Finding.** The rows are complete. 229 is the number of faces at detector_confidence 0.6 from 22 s on (all
+under 95 px; checked with a direct count from the CSV). The 295 is the `n` in the timing table, which counts
+frames with any detection at the evaluation confidence 0.3; the other 66 only have detections between 0.3
+and 0.6, which the node drops. Photo clip from 23 s: 412 frames with a detection at 0.3, 322 faces at 0.6.
+The 115 px and larger faces in the full-clip table are my real face before 22 s.
+
+**Decision.** Make it impossible to misread: an `all` total row under the width table, a "not counted: N
+detection(s) with confidence 0.3 to 0.6" line, and the timing table now says "with a detection" and names
+the confidence. E4 is done in the same change: the time table has `unknown` and `match max` columns.
+
+## D4. Voter subsampling fixed to a fixed time grid
+
+**Context.** `--voter-fps 10` and `--voter-fps 15` both kept 381 frames of the 1141 in the screen segment.
+Cause: the CSV stores times rounded to 0.1 ms, and `subsample` measured each step from the rounded time of
+the last kept frame, so 15 fps kept every 3rd frame and 3 fps kept about 2.9 frames per second.
+
+**Decision.** Slots on a fixed grid from the first frame with a 1 ms tolerance (commit `c4a14f2`, with a
+test on rounded times).
+
+**Effect on logged numbers.** The 3 fps voter lines in 7h were at about 2.9 fps. The conclusions there do
+not change: the spoof clips still give 0 events at 3 fps with the old vote, and the screen attack still
+passes at every frame (14 events).
+
+## D5. Enrolled faces in `~/fa_data`, mounted at the default path
+
+**Context.** The container runs with `--rm`, so enrollments and `attendance.db` were lost on every restart.
+
+**Decision.** `scripts/dev_container.sh` mounts `FA_DATA` (default `~/fa_data`) at
+`/root/.ros/face_attendance`, the default `face_db_dir` and `db_path` (PR #15).
+
+**Alternatives.** Mount all of `~/.ros` (also mixes logs and other ROS state into the host folder); pass
+`data_dir` to every launch (easy to forget, and `eval_clip` would need it too). Mounting at the default
+path makes the launch files and `eval_clip` work with no extra arguments.
+
+**Known cost.** Files written by the container are owned by root on the host.
+
+## D6. How latency is measured (A6 baseline script)
+
+**Context.** Hand measurements with `ros2 topic delay` and the node logs were noisy and not comparable (M0
+sections 5 and 7f). M1 needs one repeatable number per change.
+
+**Decision.** `scripts/run_latency.sh` starts the pipeline without a camera (throwaway `data_dir`, view off),
+waits until both models are loaded, then loops `/camera/image_raw` of the `m0_live_60s` bag at recorded speed.
+`scripts/latency_bench.py` listens to the images, `faces` and `faces_verified` and matches them by header
+stamp. Warm-up 30 s, then 60 s measured (about one pass through the 57.6 s bag). Reported per stage and end to
+end: p50, p95, max and count, split into frames with and without a face, plus the message rates and how many
+images each node processed.
+
+Choices inside it:
+- **Receive time in one listener process**, not timestamps written by the nodes: one clock, no code change in
+  the nodes, so the same script measures the M1 start commit and every later commit. The numbers include
+  queueing, which is what a user feels.
+- **The listener reads only the stamp from the raw image bytes** (no deserialization), so it adds almost no
+  load at 30 Hz.
+- **Same Docker settings as the dev container** (`--net=host --ipc=host`) with its own `ROS_DOMAIN_ID`. In a
+  container with Docker's default 64 MB `/dev/shm` and its own network, large images were lost between
+  processes (recognition got its first image 41 s after playback began, then a 12 s gap), which measures
+  Docker, not the pipeline.
+- **`ros2 bag play --read-ahead-queue-size 30`.** The default queue of 1000 images (about 0.9 GB) pushed the
+  7 GB machine into swap: recognition's first frame took 23.8 s and only 1.2 images per second arrived.
+- **Machine state in every summary** (available memory, swap in use, load average at start and end). The dev
+  machine also runs a desktop and a browser; a run under memory pressure is visible in its own summary
+  instead of silently slower.
+- **The pipeline is built from a `git archive` of the commit under test** and the script from the current
+  checkout, so the M1 start commit can be measured with the new script. Both commits are printed.
+
+- **Each run stops its launch and bag player as whole process groups and refuses to start if pipeline nodes
+  are already running**, and the summary prints the publisher count per topic (a `WARNING` if any is not 1).
+  The first 3-run attempt did not do this: stopping `ros2 launch` left its nodes running, so runs 2 and 3
+  measured two and three pipelines at once (recognition published 119 % and 176 % as many `faces` messages
+  as there were images, load average up to 18). Those runs were discarded.
+- **Matches older than 10 s are dropped.** A looped bag repeats every stamp each pass; if the listener missed
+  an image on the second pass, its `faces` message was matched with the first pass (a 62 s "latency").
+
+**Alternatives.** Timestamps published by each node (more precise per stage, but needs node changes and so
+cannot measure the start commit); `ros2 topic delay` (one topic at a time, image header against wall clock,
+min of 0.01 s seen in M0, A7); a fixed list of frames fed in lock-step (that is `eval_clip`, which measures
+compute, not the live behaviour with queues and drops).
+
+**Known limits.** Best-effort image delivery drops frames under load, both for the nodes and for the
+listener; the summary prints how many `faces` messages had no image seen by the listener. Delivery of large
+images at 30 Hz is part of what is measured.
+
+## D7. No liveness verdict below 85 px face width (B5)
+
+**Context.** Small real faces were labelled SPOOF. `far_upright_2_P0` (0.5 to 3 m) shows that liveness, not
+recognition, sets the distance limit: all 1801 faces are recognised, but the share judged live falls with
+face width. Raw liveness verdicts at threshold 0.5, every frame:
+
+| Face width | `far_upright_2_P0` | `sweep_lossless` | `sweep_stream` | `sweep_dim` | `spoof_screen_P0` from 22 s (fake) |
+|---|---|---|---|---|---|
+| <75 px | 210 of 841 (25.0 %) | - | - | - | 7 of 79 (8.9 %) |
+| 75-85 px | 191 of 223 (85.7 %) | 10 of 14 | 16 of 35 | 6 of 100 | 21 of 104 (20.2 %) |
+| 85-95 px | 195 of 198 (98.5 %) | 90.5 % of 398 | 93.0 % of 385 | 82.4 % of 170 | 17 of 46 (37.0 %) |
+
+Below 85 px the verdict is unreliable in both directions: real faces are rejected and fakes are accepted.
+
+**Decision.** New parameter `min_liveness_face_px` (default 85, 0 turns it off) on `anti_spoofing`. A narrower
+face is published with `too_far: true`, `is_live: false`, `liveness_score: -1`, drawn grey as "too far", and
+left out of the attendance vote. The liveness models are not run on it.
+
+Choices inside it:
+- **A `too_far` flag in `FaceResult`**, not a special score or an identity text: every consumer can tell "not
+  judged" from "judged fake". An enum was considered, but there is only one such state (see D8).
+- **The anti-spoofing node decides**, because the limit is a property of the liveness models. The rule is one
+  function (`liveness.is_too_far`) used by the node and by `eval_clip`.
+- **Neutral in the vote**, like an unseen face (D2): it neither feeds nor breaks a streak. Making it break the
+  streak would be stricter, because a small fake judged as spoof no longer breaks one. Both variants were run
+  on 16 clips and give the same attack results and the same first-event times, so the simpler rule that
+  matches D2 was kept. Near frames judged spoof still break the streak.
+- **`summarize` keeps the raw verdict at every width** and adds a `too far` column, so tables stay comparable
+  with 7g to 7j and the limit can be re-checked. Its voter applies the limit (`--min-liveness-face-px`).
+
+**Evidence** (CSVs from `3ceef67`, `07232f2` and `bb1bed6`, vote as in D1, cooldown 0):
+- Attack parts, events at 3 / 6 / 10 / 15 fps / every frame: 0 at every rate for `spoof_screen_P0` from 22 s,
+  `spoof_photo_held_by_P0` from 23 s, `spoof_screen_close_P0` from 8 s and `spoof_photo_P0` from 8 to 50 s.
+  They are also 0 without the limit: B8 already stops them, the limit is a second layer.
+- Real faces: in 11 of 12 clips the first event is at the same time with and without the limit (`sweep_tilt`
+  has none either way). At 3 fps the
+  number of frames on which a vote would pass drops by 3 in `far_upright_2_P0` (58 to 55) and by 1 in
+  `sweep_dim` (59 to 58).
+- `far_upright_2_P0` from 35 s (all faces under 85 px): 0 events at every rate, also 0 without the limit.
+- Nodes: T1 replay (207 px) with the limit set to 250 px at run time: `too_far=True`, 0 events. Back at
+  85 px: 1 event.
+
+**Known limits.** One person, one camera, 640x480. The limit is in pixels of the camera image, so another
+resolution or lens needs its own value. Old bags that contain `faces` or `faces_verified` use the previous
+message definition; replaying only `/camera/image_raw` (as all our scripts do) is not affected.
+
+**Revisit when** other people's `far_upright_*` clips exist, or the camera resolution changes.
+
+## D8. No "too close" state: the lost close faces are weak detections, not cut-off faces
+
+**Context.** `far_upright_P0` has 94 of 150 frames without a face at 10 to 15 s, at about 184 px width. The
+suspicion was that a close face is cut off at the frame edge.
+
+**Finding** (from the CSV, evaluation confidence 0.3). It is not cut off. 93 of the 94 frames do contain a
+detection, in the right place and size (median width 185 px against 184 px in the kept frames), and 0 of 149
+boxes touch the frame edge (they end at 283 px of 480 or higher up). Their confidence is just below the
+limit: median 0.51 against `detector_confidence` 0.6. The kept frames around them are close to it as well
+(median 0.65). 35 to 40 s is the same: 75 of 77 lost frames have a weak detection (median 0.50). The first
+10 s of the two lamp clips too: 219 of 220 lost frames have one, 0 at the frame edge.
+
+In this clip confidence is highest for the smaller faces (kept median 0.76 at 187 px, 0.93 at 120 px, 0.98 at
+99 px), but not in a straight line: it drops again at 126 px (0.75). Width is therefore not the only cause.
+
+**Decision.** No "too close" state, because nothing is wrong with the position of the face. The lever is
+`detector_confidence`, which is B7. Frames without a face at each value, from the same CSVs:
+
+| `detector_confidence` | 0.6 (now) | 0.5 | 0.4 | 0.3 |
+|---|---|---|---|---|
+| 12 real-face clips, 19 212 frames | 1775 | 925 | 437 | 179 |
+| of these `far_upright_P0` (1801) | 299 | 135 | 55 | 11 |
+| of these `sweep_dim` (1801) | 354 | 209 | 94 | 30 |
+| Frames with a second box, all 16 clips | 0 | 0 | 0 | 0 |
+| Events in the 4 attack parts, any rate | 0 | 0 | 0 | 0 |
+
+**Not changed yet.** 0.4 looks like a good candidate, but it is an accuracy change and must not be mixed into
+the speed measurements. More detections also mean more embeddings. Missing evidence: an empty room and a busy
+background (false boxes), which no clip covers on its own.
+
+**Revisit** with the B7 experiments (CLAHE on `sweep_dim` and the lamp clips) and an empty-room clip.
+
+## D9. Image conditions as a second pass over the recording (E5)
+
+**Context.** `sweep_tilt` has 18 % live faces, and four new clips with the same movement have 97 to 100 %. The
+question was whether brightness, contrast or motion differ between that session and the later ones.
+
+**Decision.** `eval_clip image-stats` reads the recording again and measures the pixels inside the boxes of the
+existing CSV; `eval_clip conditions` compares clips and bins. Choices inside it:
+- **A separate file (`<prefix>_image.csv`)**, so the result CSVs stay byte-identical for identical input and old
+  runs need no second model run (seconds instead of 10 minutes per clip).
+- **Frames without a detection use the last box for up to 1 s**, otherwise the missing faces could not be
+  compared with anything. Older boxes are not used, because the person may have moved.
+- **Motion over 0.2 s in face widths per second**, not between neighbouring frames: there, one pixel of box jitter
+  is as large as the real movement.
+- **Red/blue ratio added** to the requested measures, because daylight against lamp light was a suspect.
+- **The command refuses a recording whose frames do not match the CSV**, so a renamed file cannot give wrong
+  numbers silently.
+
+**Finding** ([log 7m](benchmarks/m0_baseline.md#7m-image-conditions-per-clip-e5)). None of the measures separates
+`sweep_tilt` from the good clips, so no brightness or motion rule is added to the pipeline. In `sweep_dim` liveness
+falls where the face is partly blown out.
+
+**Alternatives.** Measuring in `eval_clip run`: every old clip would have to run again. Adding a light check to
+the node now: nothing in the data supports a threshold.
+
+**Revisit** with the planned morning clips. If they reproduce the bad result, change one thing at a time
+(camera position, window, shirt), because the cause is something these numbers do not measure.
+
+## D10. Scoring a run against other enrolled people (E2)
+
+**Context.** A second person must be evaluated both as a stranger and as an enrolled person, without touching the
+real enrolled faces. The results CSV only holds the nearest name and distance for the faces enrolled at run time.
+
+**Decision.** `eval_clip run` also writes the embeddings (`<prefix>_embeddings.npz`), and
+`summarize --face-db-dir FOLDER` matches them again in that folder. `eval_clip enroll IMAGE NAME SET` creates or
+extends a throwaway face set. Choices inside it:
+- **Embeddings in their own file**: the results CSV keeps its format and stays byte-identical for identical input.
+- **A marker file decides what may be written.** `enroll` only writes to a folder that it created, and refuses the
+  real data folder by its resolved path (also through a link), anything inside or above it, and any other folder
+  that already has files. Checking only "is it the default path" would miss links and mistyped folders.
+- **A missing face folder is an error** for `--face-db-dir`. Before, a typing mistake created an empty folder and
+  scored every face as "unknown".
+
+**Evidence.** On the three sample images, re-scoring a run against a second set gives the same tables as running
+the models with that set.
+
+**Alternatives.** Distances to every enrolled person in the CSV: cannot handle a person added later. Running the
+models again per set: about 10 minutes per clip and set.
+
+**Known limits.** Runs made before this change have no embeddings. `enroll` uses one still, like the node.
+
+## D11. A per-model liveness diagnostic (E6)
+
+**Context.** `sweep_tilt` (real face, 17.5 % judged live) is not explained by brightness, contrast, colour or
+motion (D9). The score is a mean of two models, so it hides which one fails and what it was shown.
+
+**Decision.** `eval_clip liveness` runs detection and liveness only, writes the three class probabilities of each
+model and the crop scale used, and draws the exact model inputs. Choices inside it:
+- **It detects faces itself** instead of reading the boxes of an earlier run: detection costs about 6 ms, and a new
+  clip can be checked before the 10 minute evaluation.
+- **`score()` is now built on `score_models()`**, so the diagnostic and the node cannot drift apart. The scores of
+  1722 and 1201 faces are identical to the earlier CSVs (largest difference 0.0 at 6 decimals).
+- **All three classes are kept** (print, real, replay), because which attack a model believes in is a clue.
+- **The crop scale really used is recorded.** The models are named 2.7 and 4, but a crop larger than the image is
+  shrunk. From about 120 px face width the 4x crop gets smaller, and from about 180 px both models get the same crop.
+
+**Finding** ([log 7n](benchmarks/m0_baseline.md#7n-what-each-liveness-model-says-e6)). Both models fail on `sweep_tilt`, the
+2.7 model far more. Over four attack parts the 2.7 model passes 194 of 1604 fake faces, the 4x model 5.
+
+**Not decided.** No change to the models, their weights in the mean, or the threshold: one person and
+four attacks are not enough to tune on. More weight for the 4x model is a candidate for the threshold sweep (E3).
+
+## D12. Benchmark input at a fixed rate (E7)
+
+**Context.** Six clean runs had a spread of 12 to 14 % and the image rate seemed to change (7.1 to 10.7 Hz). That
+number is what the listener received. `ros2 bag play` always sent about 28.7 images per second; the rest was lost
+on the way (best-effort delivery of 0.9 MB images on a busy machine), a different part in every run.
+
+**Decision.** `scripts/paced_play.py` sends 10 images per second (`RATE`), and the summary prints the offered,
+received and processed numbers. Choices inside it:
+- **Own player instead of `ros2 bag play --rate`**: that option slows the scene down as well, which changes how long
+  a face is in view. The new player picks the first recorded image at or after every 100 ms, so the scene runs at
+  real speed and every run gets the same images at the same times.
+- **10 Hz**: still about three times what the pipeline processes with a face in view, so queues and dropped frames
+  stay part of the measurement, with much less data to lose on the way.
+- **New, always rising stamps.** A looped bag repeats its stamps and jumps back in time, which made matching
+  ambiguous (D6).
+- **The send time is logged by the player** with the same clock as the listener.
+- **`RATE=bag` keeps the old behaviour**, to reproduce old numbers.
+- `bench_latency.sh` refuses to start if a `fa_bench` container exists (a leftover one cost a set of runs).
+
+**Evidence** (player and listener alone, normal desktop session, no pipeline): 700 images offered in 70 s (10.0 Hz),
+667 received (95.3 %); 2 of 739 images more than 50 ms late; all stamps 100 ms apart. Whether the spread between runs
+gets smaller is not measured yet.
+
+**Consequence.** The fixed-rate numbers are not comparable with `pre_a3_xfce`. The commit before A3 has to be
+measured once more at 10 Hz.
+
+## D13. Re-identification with a cached name (A3, built, off by default)
+
+**Context.** The dlib embedding takes about 241 ms per frame with a face and detection about 6 ms, so recognition
+can only process 3 to 4 frames per second with a face in view. The name of a face that stays in place does not
+change from frame to frame, so most embeddings repeat a known answer.
+
+**Decision.** With `identity_reuse_s` above 0, the recognition node keeps, per face, the name and the box of the last
+embedding (`identity_cache.py`). A detected face reuses the name if all of these hold, otherwise it is embedded:
+
+| Rule | Value | Why |
+|---|---|---|
+| The last embedding is younger than `identity_reuse_s` | 0.75 planned, 0 (off) by default | Limits how long a wrong name can live |
+| The box overlaps the box **of the last embedding** | at least 0.5 | Moves and size changes; compared with the embedding, not the previous frame, so slow drift adds up |
+| The face was found there in every processed frame since | - | One frame without it drops the name: somebody can change places while the face is lost |
+| No other face is close | centres at least 2 widths of the wider face apart | Two people close together: embed both |
+| The name is an enrolled person | - | "unknown" is often one bad frame of an enrolled person |
+
+- **The overlap** is the intersection of the two boxes divided by their union. A face that moves sideways by a third of
+  its width reaches 0.5.
+- **Time instead of "every N frames"**: N frames mean a different time at every speed, the same problem as the old
+  vote (D1). 0.75 s is half of the 1.5 s streak.
+- Enrolling a person or changing `match_tolerance` forgets all names.
+
+**A fake must never keep an identity alive.** Liveness runs on every frame, also when the name is reused. The
+recognition node cannot know the liveness (it runs before that step), so the rules are in the vote. `FaceResult` has
+`identity_age_s` (0: identified on this frame):
+1. A streak can only start on a fresh identification.
+2. A frame judged not live breaks the streak, as before.
+3. An event needs the usual 1.5 s and mean liveness. On a frame with a reused name it also needs at least two fresh
+   identifications in the streak, and no frame in which the name was missing while a face was freshly identified as
+   "unknown" or somebody else. Otherwise it waits for the next fresh identification of the name.
+4. If another enrolled person is identified in the place where a name was last seen, the streak of that name ends.
+
+The worst case is a wrong name on the debug image for up to 0.75 s. If somebody live takes over the same box
+after the second fresh identification (0.75 s or more into the streak), the first person can still be logged although
+they just left. They were really there and live, but for less than 1.5 s. The person who took over always needs a
+streak of their own.
+
+**Rule 3 was changed on 2026-12-15.** At first every event had to wait for a fresh identification. That rule, not the
+reuse itself, delayed `tilt_lamp_glasses_P0` from 4.7 s to 13.0 s at 3 fps; now it is 4.7 s again
+([log 7s](benchmarks/m0_baseline.md#7s-name-reuse-the-vote-rule-and-the-first-benchmark-a3)). The price: the full-frame
+screen attack (B14) gets more events than with the old rule, but not more than without reuse.
+
+**Changed against the first design:** the separate 0.3 s gap limit is gone (at 3 fps it would have switched reuse off,
+and a missed frame already drops the name), and "unknown" is not reused. Reusing it saved 44 more of 4278 embeddings
+but logged `backlight_P0` up to 1.0 s later.
+
+**Evidence** ([log 7r](benchmarks/m0_baseline.md#7r-reusing-a-name-for-up-to-075-s-simulated-a3)), simulated on 22
+labelled clips with `summarize --identity-reuse 0.75`: 63 % (3 fps) to 93 % (30 fps) of the embeddings saved, no new fake
+event. With the rule of 2026-12-15 (log 7s) no clip is logged later than without reuse at 3 and 6 fps, and at most
+0.87 s later at higher rates. Unit tests cover a live person, a photo and a live stranger who take over the same place
+at several moments, two faces apart, close together and crossing, and leaving and returning.
+
+**Checked on 2026-12-15** ([log 7z](benchmarks/m0_baseline.md#7z-name-reuse-checked-benchmark-swap-clip-regression-extra-pictures-a3-a9-2026-12-15)):
+the benchmark at `d02af08` (10 Hz, adjacent sets, the node confirming the value) processes 6.9 to 7.4 Hz with reuse
+against 4.7 to 4.9 Hz without, 1.49 times the median, with 70 % of faces named by reuse and half the embeddings per
+second. On `swap_photo_P0` (a phone photo of another man raised in front of the face) there is no event and no inherited
+name at any rate, at detector confidence 0.6 and 0.4, with and without reuse. Off, the bookkeeping costs a few
+microseconds per frame.
+
+**Final state (2026-12-15): built, kept, off by default.**
+- Speed: on the saturated 10 Hz bag with one person in view (i5-4570, CPU only, `d02af08`, three runs each, adjacent
+  sets) the recognition node processes 6.9 to 7.4 Hz with `identity_reuse_s` 0.75 against 4.7 to 4.9 Hz without.
+  About 70 % of the faces are named by reuse, and fresh embeddings fall from 2.80 to 2.90 to 1.45 to 1.58 per second
+  (about half). Not tested at 3 Hz (unsaturated) or with several people in view; 264 to 266 MiB of swap were in use
+  in both sets.
+- Acceptance point 4 (a real person is logged at most 1 s later with reuse): met on `tilt_nolamp_glasses_P0` (+0.00 s at
+  3, 6, 10, 15 fps and every frame) and in the 22-clip simulation (no later than without reuse at 3 and 6 fps, at most
+  0.87 s later above). Not testable on `swap_photo_P0`, `real_cardigan_P0` and `real_nocardigan_P0`: no event occurs
+  there even with reuse off (E13; for the two new clips the shipped detector finds no face at all, E15).
+
+**Why it is still off by default.** Open: (1) no clip with two real people in view; (2) point 4 rests on one real
+clip of today and the simulation, because the three clips that should have tested it give no event without reuse
+either; (3) switching it on is a decision (after D16), not a measurement. **Revisit** when a clip with two real people
+exists, or when E13 and E15 are resolved so that the swap clip logs the real person.
+
+**Alternatives.** Feeding `faces_verified` back to the recognition node to clear the names: a loop between two nodes
+with a delay of up to a second, so a stale name could still get through. Embedding in a second thread: more frames,
+but it competes for the same 4 cores. A tracker: planned for M4; the class is small enough to be replaced by it.
+
+**Known limit.** A person who takes over within one processed frame and is "unknown" does not end the old streak. If the
+first person is identified again within `max_gap_s`, the frames in between count for them.
+
+## D14. No change against the full-frame screen attack yet (B14)
+
+**Context.** A video of P0 on an iPad that fills most of the picture is judged live in 507 of 941 faces and logged as P0
+([log 7o and 7p](benchmarks/m0_baseline.md#7p-the-full-frame-screen-can-the-existing-models-stop-it-b14-e9-e12)).
+
+**Decision.** Thresholds, vote, model weights and crops stay as they are, and the attack is listed as a known
+limitation in the README. The acceptance rule was fixed before the numbers, and none of the 1020 combinations passes.
+The closest one, a vote mean of 0.85 instead of 0.6, stops the fake at every rate but never logs the real person
+in `far_upright_2_P0` (nor in `sweep_dim` at 3 fps), logs them 17 s late in another clip, and was found on the same single attack clip that it
+would be judged on.
+
+**Confirmed on 2026-12-15:** no more tuning of the two models. The acceptance rule counts `spoof_screen_P0` from 22 s
+and `spoof_photo_held_by_P0` from 23 s (not 8 s and 10 s), because the real face is in view until about 20 s and 21 s.
+
+**For a stricter installation**, `min_mean_liveness: 0.85` can be set in the configuration. The price is that some real
+people are logged late or not at all in poor light, and it is not checked on a second device.
+
+**Tools.** `eval_clip sweep` compares settings over all clips of `docs/benchmarks/liveness_labels.csv` and checks the rule;
+`scripts/crop_experiment.py` reproduces the crop comparison. A real clip must only keep the limits that it reaches with
+today's settings, and the known failure `sweep_tilt` must only not get worse.
+
+**Another model tested** on 2026-12-15 ([log 7u](benchmarks/m0_baseline.md#7u-another-anti-spoofing-model-minifas-onnx-from-suriaiface-antispoof-onnx-b14-experiment)):
+MiniFAS ONNX of suriAI/face-antispoof-onnx stops the full-frame screen (0 of 941 live) but judges almost every real face
+in backlight fake (1 of 3945) and lets a photo on a phone through (308 of 392). No threshold or mix with today's score
+passes the rule, so it is not used.
+
+**Alternatives for later**, none tested: another or a newly trained anti-spoofing model (the two used here were published in 2020); a check for
+the straight dark edges of a screen; a second cue such as a depth camera or a requested head turn. Each needs more than
+one device and one person to be judged.
+
+**Revisit** when `spoof_screen_fullframe_phone_P0` exists (does the attack also work with a phone?) and before any
+claim about spoofing protection outside the recorded cases.
+
+## D15. Several enrolled pictures per person (A9, not used by the node yet)
+
+**Context.** In backlight the enrolled person is called unknown in 89 of 414 faces at 65 to 95 px, because the only
+enrolled picture was taken in other light.
+
+**Decision.** A person can have several embeddings, and the distance to a person is the distance to their closest one.
+`eval_clip enroll --add-sample` adds a picture to a throwaway set. The node can read such files, but its `enroll_face`
+service still replaces the person with one picture.
+- **All embeddings in the person's one file** (an array with one row per picture), so old files work unchanged and a
+  person is still deleted by removing one file. The version before this change cannot read a file with several.
+- **Closest picture, not the mean**: a picture in backlight and one in normal light should each match their own case,
+  while a mean of both lies between them.
+
+**Evidence** ([log 7q](benchmarks/m0_baseline.md#7q-a-second-enrolled-picture-in-backlight-a9)): 89 unknown faces become 3 with a
+picture from the same session (optimistic) and 21 with one taken two days earlier.
+
+**Not switched on:** every extra picture also brings strangers closer.
+
+**Strangers from LFW** ([log 7t](benchmarks/m0_baseline.md#7t-strangers-from-lfw-against-1-2-and-3-enrolled-pictures-a9-e10-offline)):
+at tolerance 0.6, 63 of 10,000 strangers are close enough to P0 with one picture, 81 to 95 with two and 107 with
+three; 197 LFW people enrolled the same way give 50, 82 and 105. The increase is roughly one more "first picture's worth"
+per picture, not small, so the node is **not** changed to several pictures yet. Options to decide on: a smaller tolerance
+when a person has several pictures (at 0.55 three pictures give 20 of 10,000 for the LFW people, fewer than one picture
+at 0.6, 50; how many real faces become unknown at 0.55 is not measured yet), or a second picture only for people
+who are often unknown. LFW press photos are not webcam frames, so the
+check with a real stranger (P1) is still open.
+
+**Three pictures at tolerance 0.55** (log 7z): in the backlight clips 54, 12 and 14 faces at 65 to 95 px stay unknown
+(89, 23 and 22 today), and on LFW 20 to 25 strangers per 10,000 come within the tolerance (50 to 63 today). Both are
+better than today, but the second and third pictures come from my own clips (one from the same session), and LFW is not
+webcam frames. Decision for v1: one picture; this is the option to test first when strangers from the webcam exist.
+
+## D16. Ship v1 with the screen replay limitation; a head-turn challenge comes later
+
+**Context.** The full-frame screen replay (B14) is logged with today's models and settings, and no threshold, fusion,
+crop or second model fixes it without losing real people (D14).
+
+**Options considered.** (a) Ship v1 with the limitation written in the README with its numbers. (b) One timeboxed day
+for an active check: the node asks for a head turn (a ROS 2 action) and logs only if the face turns in time. Risks of
+(b): a replayed video that also turns its head defeats it, and a short time limit makes real people fail.
+
+**Decision (user, 2026-12-15).** (a) now. (b) afterwards on its own branch, if there is time, with new attack clips.
+
+**Revisit** when v1 is released, or earlier if a deployment needs protection against replays.
+
+## D17. Detector input: an optional parameter, default `small` (E15)
+
+**Context.** The detector shrinks each frame to about 192x192 pixels in area. In one camera set-up it finds no face at
+all, and in others it misses frames in dim light, with accessories and at extreme poses
+([log 7za](benchmarks/m0_baseline.md#7za-one-camera-set-up-no-face-found-low-liveness-e15-e13-2026-12-15)).
+
+**Options considered.**
+- `small` (shipped): about 4 ms per frame.
+- `full`: every frame at 640x480, about 17 to 20 ms per frame; finds the most faces.
+- `small_then_full`: the shipped pass, and a full-size pass (its own detector net) only when the shipped pass finds no
+  face at the detector confidence. On the 10 Hz bag the rate was 4.6 Hz against 4.5 Hz for `small` (one run each, machine
+  not quiet). Rows of frames the shipped pass finds are identical to the shipped rows.
+
+**Acceptance rule (set before the test).** On the attack parts, cooldown 0, at 3, 6, 10, 15 fps and every frame: the
+five parts that are clean today stay at 0 events; for the full-frame screen replay (B14, already logged today) the
+first event must not come earlier and the event count must not be clearly higher.
+
+**Evidence** ([log 7zb](benchmarks/m0_baseline.md#7zb-safety-re-check-of-small_then_full-attack-clips-light-and-accessories-e15-2026-12-15),
+`7f70bd2`, i5-4570, CPU only):
+- `small_then_full` does not open a new hole: the five clean attack parts stay at 0 events at every rate, and both empty
+  rooms stay without a detection even at confidence 0.3.
+- It makes an existing hole work faster: the full-frame screen replay is logged at 5.60 s instead of 11.60 s at 10 fps
+  and 12.00 s instead of 12.67 s at 3 fps, with more events at 3, 6, 10 and 15 fps. The rule fails.
+- It helps real people: the light and accessory clips gain 186 to 340 real faces each, 91.6 to 100 % of them live, and
+  the first event comes 0.6 to 4.0 s earlier in dim light (`sweep_dim`) and with accessories (`accessories_P0`) at 3 to
+  10 fps. In the weak camera set-up it finds the face in 451 of 451 frames instead of 0.
+- It can find a face that is not there: one frame of `spoof_photo_brightness_P0` (a window, liveness 0.998, unknown).
+
+**Decision.** `detector_input` is a node parameter with the values `small`, `full` and `small_then_full`, default `small`.
+The default stays until B14 is closed, because the rule was set before the test, and because on faster hardware the
+10 fps column, where the replay is logged 6 s earlier, is the one that applies. `full` is offered but was not re-checked
+on the attack clips; treat it like `small_then_full` or worse.
+
+**Where the code lives.** The branch `detector-input` is merged into `m1-latency` as an opt-in parameter, because a
+finding that exists only on an unmerged branch would leave the README pointing nowhere. Conditions, all checked before
+the merge: default behaviour unchanged (identical rows, above), the full unit test suite passes, CI is green on Humble,
+Jazzy and Lyrical, and the README explains each value and the screen replay trade. Had one failed, the code would have
+stayed on the branch and only the finding would have been documented.
+
+**Consequences.** Installations with poor light or accessories can switch to `small_then_full` and accept that a screen
+replay of an enrolled person, which today's models already let through, is logged sooner.
+
+**Revisit** when B14 is closed (D16 b or a better model), and after the friend clips (other people and a stranger) are
+evaluated with both detector inputs.
+
+## D18. How the liveness experiments E16 to E18 are run and judged
+
+**Context.** Real people are judged live too rarely in some conditions: `sweep_dim` 68.4 % (stf boxes), the weak camera
+set-up 29.7 % and 0.4 % (full-size boxes), the real parts of `swap_photo_P0` 48.2 %, `sweep_tilt` 17.5 %. There is no
+training data and no GPU, so only the inputs of the two pretrained models and the use of their scores can change.
+
+**Method (fixed 2026-12-15, before any run).**
+- One tool for every variant: `eval_clip rescore` reads the boxes and match columns of a stored run, decodes the frames,
+  recomputes only the liveness and writes a run of the same format, so `summarize` works unchanged. The variant `base`
+  must reproduce the stored liveness (largest difference below 0.0001), or the tool is wrong and nothing is judged.
+- Variants and their values, fixed now and not tuned: box scaled about its centre by 0.85, 0.92, 1.08 or 1.15 (E16);
+  the mean over the box scales 0.92, 1.0 and 1.08 (`tta3`, E17); a crop region whose mean grey level is below 80 of 255
+  brightened by a gamma that brings its mean to 110 (`gamma_dark`) or by CLAHE on the L channel with clip limit 2.0 and
+  8 by 8 tiles (`clahe_dark`) (E18). Brighter crops are not touched.
+- Acceptance (set by the reviewer, 2026-12-15): the five clean attack parts stay at 0 events at every rate; on the
+  full-frame screen replay the variant is compared with `base` on the same boxes (first event not earlier, no count
+  higher at any rate, live share of the fake faces not more than 2 points higher); at least one target clip gains 8
+  live-share points or more without its median falling; no other real clip loses more than 1 point or gets its first
+  event more than 0.2 s later; at most 40 ms more per face; anything fitted comes with leave-one-clip-out numbers.
+- 27 clips of one person are a small set, so no default changes on this evidence. A variant that passes ships as an
+  optional parameter, off by default, until the friend clips (other people, a stranger, a photo held by another person)
+  have been evaluated as a hold-out.
+- Time box: one evening for E16 to E18. A clean negative result ends that line.
+
+**Results** are added below each experiment as it finishes.
+
+## D19. The face box size is not a safe lever for liveness (E16, closed)
+
+**Context.** The faces added by `small_then_full` in the full-frame screen replay score higher than the faces the
+shipped pass finds (liveness median 0.700 against 0.535, D17). Hypothesis: the full-size boxes are larger, so the
+liveness crop differs.
+
+**Evidence** ([log 7zc](benchmarks/m0_baseline.md#7zc-liveness-and-the-size-of-the-face-box-e16-e17-2026-12-15)):
+- On real faces the full-size boxes are 1 to 5 % wider and 5 to 10 % taller than the shipped boxes (E16a). On the
+  full-frame fake (`spoof_screen_fullframe_P0` from 4 s, 941 paired faces) the width ratio full over small has median
+  1.11, 10th percentile 1.05 and 90th percentile 1.17.
+- Growing the box by 1.08 or 1.15 moves the live share of the full-frame fake by +0.4 and -0.4 points (E16b), so the
+  hypothesis is refuted: the added faces score higher because they come from other frames.
+- Shrinking the box to 0.85 raises the real face of `swap_photo_P0` by 30.4 points, but raises both screen fakes by
+  18.3 points and lowers `tilt_lamp_glasses_P0` by 13.5 points. The box size moves real and fake faces the same way.
+
+**Decision.** No box rule. E16c (one canonical box for faces found by the full-size pass, fitted on half the clips) is
+not run, against the plan in D18: the only direction with an effect above 10 points raises the fake live share by
+far more than the 2 points that acceptance rule 2 allows (already 4.3 points at 0.92 on the full-frame fake), and the
+hypothesis it was meant to fix is refuted. Spending the evening on fitting would only find a value that fails rule 2.
+The E16c condition (a box change that moves a real clip by more than 10 points) was met in the letter by 0.85
+(`swap_photo_P0` real +30.4), but the same shrink lifted the fake faces by 18.3 points on both screen attacks, so the
+effect is not separable from the attack. A canonical box rule fitted on half the clips would fail rule 2 on the
+other half. The reviewer confirmed skipping E16c on 2026-12-16.
+
+**Revisit** only with more attack recordings from another device, if a box rule is proposed for another reason.
+
+## D20. No averaging over box jitters (E17, rejected)
+
+**Context.** Averaging the liveness over three box scales (0.92, 1.0, 1.08; `tta3`) could steady the score of faces
+near the threshold.
+
+**Evidence** ([log 7zc](benchmarks/m0_baseline.md#7zc-liveness-and-the-size-of-the-face-box-e16-e17-2026-12-15)):
+the largest gain on a real clip is 4.7 points (`spoof_photo_P0` before the photo), `swap_photo_P0` +4.4, the target
+`sweep_dim` -2.0 points with a lower median (0.652 to 0.635); the full-frame fake +0.9 points. Cost on the i5-4570,
+CPU only: 62.8 against 20.2 ms per face in the models (281 faces of `tilt_lamp_glasses_P0`, median of three
+alternating rounds, load 3.8 at the start), so 42.7 ms more.
+
+**Decision.** Rejected. It fails acceptance rule 3 (no target clip gains 8 points; `sweep_dim` gets worse) and rule
+5 (more than 40 ms per face).
+
+## D21. No brightening of dark crops (E18, rejected)
+
+**Context.** Real people are judged live too rarely in some recordings; dim light was one suspect (D18).
+
+**Evidence** ([log 7zd](benchmarks/m0_baseline.md#7zd-brightening-dark-crops-before-the-liveness-models-e18-2026-12-15)):
+- The weak recordings are not dark at the crop: `sweep_dim` has 3 of 1447 crops below grey 80 (the face there is lit,
+  partly blown out, as E5 found), the weak camera set-up and `sweep_tilt` have none. No target clip moves by more than
+  0.3 points with either variant.
+- `gamma_dark` changes no attack result and no first event, and its only gain (`far_upright_2_P0`, 61.6 to 68.9 %) lies
+  below the 85 px gate, where faces do not vote.
+- `clahe_dark` lowers real faces in backlight by up to 18.2 points (`backlight_P0`) and 24.5 points (`far_upright_2_P0`).
+
+**Decision.** Both rejected. `gamma_dark` passes acceptance rules 1, 2, 4 and 5 but fails rule 3 (no benefit on a target);
+`clahe_dark` fails rules 3 and 4. A crop just under the threshold can change by 0.2 in score, so a step at grey 80 would
+also be a poor design for a node.
+
+**What this closes.** E16 to E18 found no input change that helps the weak recordings: neither the box (D19), nor
+averaging (D20), nor brightness. The weak scores in the weak camera set-up and `sweep_tilt` are not explained by the
+box or by the brightness of the crop. A cause in the scene (clothing, background, pose) fits E16 to E18 but is
+unproven; the lens clips would test it. Next candidates, not built: the lens clips that separate clothing,
+background and pose (handoff 13), another anti-spoofing model, an active check (D16).
+
+**Revisit** if a recording with genuinely dark faces (below grey 80 at 85 px or wider) shows real faces judged not live.
+
+## D22. Release readiness of v2.1.0-rc.1 (R1)
+
+**Context.** Before PR #14 goes to main and the pre-release is tagged, the defaults, the privacy of the tracked files
+and the README are checked (handoff 17, R1).
+
+**Checks (2026-12-16, on top of `d9d6d41`).**
+- Defaults: `git diff 1e11072 HEAD -- face_attendance/config/params.yaml` adds only `detector_input: "small"`. The 21
+  defaults declared in the three nodes match `params.yaml` and the parameter table of the project guide.
+- Privacy: the only tracked images, videos or per-face data files are Minivision's three sample images, the demo GIF
+  and `docs/benchmarks/liveness_labels.csv` (labels per clip part, no faces). No `eval_clip` command writes into the
+  repository by default: every output path comes from a required argument, and `rescore` writes CSV files only
+  (next to the run, or `--out-dir`). `.gitignore` now also ignores evaluation outputs and recordings.
+- History: `db/swarnava.pickle` (1174 bytes, one face embedding of the v1 app) was added and removed on 2024-10-02
+  and is in the history of main, `v1.0` and `v2.0`. It is not in the tree. Removing it would rewrite main's history,
+  which the project rules forbid, so it is left and reported to the owner.
+
+**Decision.** R1 passes; the README now states the scope of the tests, the limitations and the rejected options.
+
+**Revisit** if the owner decides to purge the old embedding from history.

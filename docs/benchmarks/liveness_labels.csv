@@ -1,0 +1,26 @@
+# Which part of each evaluated clip shows a real or a fake face (for `eval_clip sweep`).
+# run: prefix in the evaluation folder. kind: real or fake. from_s/to_s: clip seconds, empty = start or end.
+# The fake parts start after the device has covered the real face.
+run,kind,from_s,to_s,note
+spoof_screen_fullframe_P0,fake,4,,video on an iPad that fills most of the picture
+spoof_screen_P0,fake,22,,video on an iPad at arm's length; real face until about 20 s
+spoof_photo_held_by_P0,fake,23,,photo on an iPad held by P0; real face until about 21 s
+spoof_screen_close_P0,fake,8,,video on an iPad held close
+spoof_photo_P0,fake,8,50,photo on a phone; at 50 to 55 s the real head is visible behind it
+spoof_photo_small_P0,fake,4,,small photo on a phone
+spoof_photo_brightness_P0,fake,4,,photo on a phone at three brightness levels
+lossless,real,,,upright sweep
+stream,real,,,the same recording with stream compression
+dim,real,,,upright sweep in a dim room
+tilt,real,,,known failure (sweep_tilt); only checked for getting worse
+far_upright_P0,real,,,
+far_upright_2_P0,real,,,marks out to 3 m
+far_upright_3_backlight_P0,real,,,window behind P0
+backlight_P0,real,,,window behind P0
+tilt_backlight_P0,real,,,window behind P0
+pose_grid_P0,real,,,head poses
+accessories_P0,real,,,sunglasses then cap then scarf
+tilt_lamp_glasses_P0,real,,,
+tilt_lamp_noglasses_P0,real,,,
+tilt_nolamp_glasses_P0,real,,,
+tilt_nolamp_noglasses_P0,real,,,

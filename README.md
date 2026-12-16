@@ -5,7 +5,7 @@
 ROS2 rebuild of my [original standalone app (v1.0)](https://github.com/sc239/realtime-face-attendance-ros2/tree/v1.0).
 A camera stream is processed continuously: faces are detected and identified, every face is checked for
 liveness (real person vs. printed photo or phone screen), and a person is marked present only after being
-recognized **and** judged live over several consecutive frames.
+recognized **and** judged live over an unbroken streak of at least 1.5 s.
 
 ## Project history
 
@@ -16,15 +16,19 @@ app. Clicking "login" ran anti-spoofing and recognition on a single frame.
 
 | v1 problem | v2 fix |
 |---|---|
-| Decision from one frame on a button click | Continuous stream; a person is logged only after 5 consecutive recognized and live frames |
+| Decision from one frame on a button click | Continuous stream; a person is logged only after a 1.5 s streak of recognized and live frames |
 | Anti-spoofing reloaded model weights from disk on every check | Models loaded once: 76.5 ms -> 17.3 ms per frame (detection + liveness, 2-core CPU) |
 | Only the most confident face was checked | Every detected face is scored, in batches |
 | Recognition took the first match under the threshold, so file order mattered | Nearest enrolled face |
 | Hard-coded Windows paths, no tests, no packaging | ROS2 packages, parameters, launch file, 30 tests, CI on Humble and Jazzy, Docker |
 
-**Next** (tracked in [issues](https://github.com/sc239/realtime-face-attendance-ros2/issues?q=label%3Amilestone)):
-offline evaluation and latency benchmarks on recorded clips, camera calibration, replay regression tests in CI,
-a C++17 multi-face tracker with a Kalman filter, a C++ hot path, and 6-DoF head pose.
+**v2.1** (M1, 2026): offline evaluation of recorded clips (`eval_clip`), a scripted latency benchmark, a time-based vote, no
+liveness verdict for faces under 85 px, an optional detector input and name reuse, and a record of what was tried and
+rejected (below, and [docs/decisions.md](docs/decisions.md)).
+
+**Next** ([roadmap](docs/roadmap.md), [issues](https://github.com/sc239/realtime-face-attendance-ros2/issues?q=label%3Amilestone)):
+camera calibration, replay regression tests in CI, a C++17 multi-face tracker with a Kalman filter, a C++ hot path,
+6-DoF head pose, and a head-turn challenge against screen replays.
 
 <p align="center"><img src="docs/media/demo_t1_f1_f2.gif" width="270"
 alt="Debug image: green box on an enrolled real face, then red SPOOF boxes on a printed photo and a phone screen"></p>
@@ -34,6 +38,13 @@ a printed photo (red, SPOOF, 0.07) and a face on a phone screen (red, SPOOF, 0.1
 sample images (see Credits), captured with `scripts/capture_topic.py`, steps in [docs/running-tests.md](docs/running-tests.md).
 
 Developed and tested with ROS2 **Jazzy** in Docker. CI builds and tests on **Humble**, **Jazzy** and **Lyrical**.
+
+**Status and limits.** Every accuracy number here comes from recordings of **one person** with one webcam in one room
+(see "What was measured" below); an evaluation with other people is still to come. Known limitations: a
+[screen that fills the picture](#known-limitation-a-screen-that-fills-the-picture) can pass the liveness check,
+results [depend on the scene](#known-limitation-scene-dependence), [recognition margins](#known-limitation-recognition-margins)
+are measured on still photos only, and the [detector input](#detector-input-optional) trades missed faces against
+faster logging of screen replays.
 
 ## Architecture
 
@@ -182,6 +193,17 @@ All parameters and their defaults are in [`config/params.yaml`](face_attendance/
 Enrolled faces are stored in `~/.ros/face_attendance/faces/`; the `.pickle` files from the standalone app can be
 copied there and load as-is.
 
+### Camera placement and light
+
+From recorded clips of one person with one webcam (640x480), so treat it as a starting point
+([log 7j and 7m](docs/benchmarks/m0_baseline.md#7j-night-clips-2026-12-13-commit-bb1bed6)):
+
+- Do not point a lamp at a face close to the camera. At about 190 px face width, 220 of 600 frames had no
+  detected face with a lamp on the face, 33 of 600 without it. The other clips used the ceiling light only.
+- Glasses are fine in even light. With the lamp and glasses together, 197 of 218 close faces were judged live, against
+  161 of 162 with the lamp and no glasses.
+- Keep the face between about 85 and 175 px wide. Narrower faces get no liveness verdict (`min_liveness_face_px`).
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |
@@ -203,9 +225,139 @@ copied there and load as-is.
 - **Anti-spoofing:** ensemble of two MiniFASNet models from
   [Silent-Face-Anti-Spoofing](https://github.com/minivision-ai/Silent-Face-Anti-Spoofing), on crops at two scales
   around each face. Models are loaded once at start-up.
-- **Decision:** a person is logged after `min_consecutive_frames` (default 5) frames in a row where they are both
-  recognized and live, then not again for `cooldown_s` (default 5 min). A single spoofed or misrecognized frame
-  cannot log anyone.
+- **Decision:** a person is logged after a streak of frames where they are both recognized and live that has at
+  least `min_consecutive_frames` (default 5) frames, lasts at least `min_streak_s` (default 1.5 s) and has a mean
+  liveness of at least `min_mean_liveness` (default 0.6); then not again for `cooldown_s` (default 5 min). A frame
+  where they are seen but judged not live breaks the streak; a frame where they are not detected does not, unless
+  nothing is seen for `max_gap_s` (1 s). Faces narrower than `min_liveness_face_px` (default 85 px in a
+  640x480 image) are too small for a liveness verdict: they are marked `too_far` (grey box) and do not vote
+  ([why](docs/decisions.md#d7-no-liveness-verdict-below-85-px-face-width-b5)). The time condition keeps the vote equally strict however fast the
+  pipeline runs: on a recorded iPad screen attack, 5 frames in a row passed 14 times when every frame was
+  processed, and the time-based vote passed 0 times at 3, 6, 10, 15 and 30 fps
+  ([decisions](docs/decisions.md#d1-time-based-vote-b8)).
+- **Optional name reuse (off by default):** with `identity_reuse_s` above 0, a face that stays in the same place reuses
+  its last name instead of a new embedding. On a saturated 10 Hz bag with one person in view (i5-4570, CPU only, commit
+  `d02af08`) the pipeline processed 6.9 to 7.4 Hz instead of 4.7 to 4.9 Hz, 70 % of faces named by reuse.
+- Conditions of that number: 264 MiB of swap in use during the runs; not tested with several people in view or at 3 Hz
+  ([D13](docs/decisions.md#d13-re-identification-with-a-cached-name-a3-built-off-by-default),
+  [log 7z](docs/benchmarks/m0_baseline.md#7z-name-reuse-checked-benchmark-swap-clip-regression-extra-pictures-a3-a9-2026-12-15)).
+
+### Detector input (optional)
+
+The detector shrinks each frame to about 192x192 pixels in area before it looks for faces. The parameter
+`detector_input` of `face_recognition` (settable while the node runs) chooses the input:
+
+| Value | What it does | Detection time per frame (i5-4570, CPU only) |
+|---|---|---|
+| `small` (default) | the shrunk frame only | about 4 ms |
+| `small_then_full` | the shrunk frame, and the whole 640x480 frame only when no face was found | about 4 ms, about 17 to 20 ms more on frames where the second pass runs |
+| `full` | the whole frame every time | about 17 to 20 ms |
+
+`small_then_full` gives the same result as `small` on every frame where `small` finds a face, and finds faces that
+`small` misses: on recorded clips of one person it found 186 to 340 more real faces per clip in dim light, with
+sunglasses, a cap or a scarf, and at extreme head poses, 91.6 to 100 % of them judged live, and logged the person 0.6
+to 4.0 s sooner in dim light and with accessories when 3 to 10 frames per second are processed. Use it when people are missed in poor light or with accessories.
+
+The price: it also finds more faces on screens and photos. Five recorded photo and screen attacks still logged nobody,
+but the screen that fills the picture (the limitation below) was logged sooner, at 5.6 s instead of 11.6 s when 10
+frames per second are processed. So the default stays `small`, and `full` was not checked on the attack clips
+([D17](docs/decisions.md#d17-detector-input-an-optional-parameter-default-small-e15),
+[log 7zb](docs/benchmarks/m0_baseline.md#7zb-safety-re-check-of-small_then_full-attack-clips-light-and-accessories-e15-2026-12-15)).
+
+### What was measured, and what was not
+
+All recordings show one person (the author), with one webcam at 640x480, in one room, evaluated on an i5-4570, CPU only.
+22 recordings are labelled real or fake part by part ([liveness_labels.csv](docs/benchmarks/liveness_labels.csv)).
+
+| | Measured | Not measured |
+|---|---|---|
+| Camera | one webcam at 640x480; one clip also as an H.264 stream | other cameras, lenses and resolutions |
+| Light | ceiling light at night, a desk lamp on the face, a dimmed room, a window behind the person | daylight from the side, outdoors, coloured light, crops darker than grey 80 of 255 at 85 px or wider ([D21](docs/decisions.md#d21-no-brightening-of-dark-crops-e18-rejected)) |
+| Distance | face widths from 40 px (the smallest box kept) to more than 200 px; liveness verdicts from 85 px | |
+| Pose and look | head tilt and turn, glasses, sunglasses, cap, scarf | masks, heavy make-up |
+| Attacks | photos on a phone and an iPad, iPad videos at arm's length, close, and filling the picture | printed photos (except the Minivision sample image), masks, other phones and screens, other people's faces |
+| People | one enrolled person; 5715 public still photos (LFW) as strangers | strangers in front of the webcam, several people in view at once |
+
+So the package is not shown to work in "any lighting": it worked in the conditions on the left and is untested in the
+conditions on the right.
+
+### Known limitation: a screen that fills the picture
+
+The anti-spoofing models do **not** reliably stop a good video of an enrolled person on a screen that fills most of the
+camera picture. In one recorded test with an iPad, 507 of 941 fake faces were judged live and the person was logged.
+Without the 5 minute pause after a log entry there would have been 15 wrong entries at 3 frames per second and 31 at 10.
+Six other recorded attack parts (photos on a phone and an iPad, iPad videos from arm's length and from close with the
+edge of the device in view) gave 0 events, also when every frame was processed. All of this is one person and a few
+devices, so it is not a general accuracy claim. Other thresholds, model weights and crops did not solve it
+([numbers](docs/benchmarks/m0_baseline.md#7p-the-full-frame-screen-can-the-existing-models-stop-it-b14-e9-e12),
+[decision](docs/decisions.md#d14-no-change-against-the-full-frame-screen-attack-yet-b14)). Do not use this package as the
+only protection where somebody has a reason to cheat without being watched.
+
+**Optional stricter setting:** `min_mean_liveness: 0.85` instead of 0.6 (in `config/params.yaml`, or while running:
+`ros2 param set /face_attendance/attendance_manager min_mean_liveness 0.85`). It gave 0 wrong entries on that recording
+at every frame rate. The price: of 15 recordings of a real person, one was never logged (`far_upright_2_P0`), one in
+dim light was not logged at 3 frames per second, and one was logged after 21.7 s instead of 4.7 s. It was chosen on the
+same recording it is judged on and is not checked on a second device, so it is not the default.
+
+### Known limitation: recognition margins
+
+- **Strangers:** of 5715 public face photos (LFW), 36 were within the match tolerance 0.6 of my one enrolled picture
+  (63 per 10,000), and on average 50 per 10,000 for 197 other people enrolled the same way. These are single still photos,
+  not webcam frames, and the vote needs 5 frames over 1.5 s, so this is not the rate at which a stranger would be logged
+  as somebody else; that is not measured yet. Every extra enrolled picture adds about as many look-alikes, so the
+  package enrolls one picture per person.
+- **Slow check-in at a distance in backlight:** with a window behind the person, 89 of 414 faces at 65 to 95 px wide
+  were not recognised (21 %; 4 to 16 % in two other clips). The person is still logged when they come closer.
+- Numbers and method: [log 7t and 7z](docs/benchmarks/m0_baseline.md#7t-strangers-from-lfw-against-1-2-and-3-enrolled-pictures-a9-e10-offline),
+  [decision D15](docs/decisions.md#d15-several-enrolled-pictures-per-person-a9-not-used-by-the-node-yet).
+
+### Known limitation: scene dependence
+
+In one camera set-up (face right of centre, a bag on the wall behind, black top, night light, glasses) the package
+fails a real, enrolled person in two ways:
+
+- **Detection:** the detector shrinks each frame to about 192x192 pixels before it looks for faces, and at that size it
+  found no face in 451 of 451 frames in each of two 15 s clips. On the whole 640x480 frame it found the face in every
+  frame. In a clip with a centred face and a plain background the shrunk input found 89 % of the frames.
+- **Liveness:** measured offline with whole-frame detection, the real face was judged live in 0.4 % (T-shirt) and
+  29.7 % (striped cardigan) of the frames, against 98.0 % in the centred clip, so nobody was logged.
+
+The cause is not isolated: clothing, background and pose change together between these clips. With
+`detector_input: small_then_full` (see "Detector input" above) the face is found in all 451 frames, but liveness stays
+low, so this does not fix the set-up. Place the camera so the face is near the centre in front of a plain background,
+and check that a test person is logged before relying on it
+([log 7za](docs/benchmarks/m0_baseline.md#7za-one-camera-set-up-no-face-found-low-liveness-e15-e13-2026-12-15)).
+
+## What was tried and rejected
+
+Each of these was judged by a rule fixed before the numbers; none passed, so nothing was changed.
+
+- **Other thresholds, vote means, crops and per-model weights against the full-frame screen**
+  ([D14](docs/decisions.md#d14-no-change-against-the-full-frame-screen-attack-yet-b14),
+  [log 7p](docs/benchmarks/m0_baseline.md#7p-the-full-frame-screen-can-the-existing-models-stop-it-b14-e9-e12)):
+  6 crops, 6 weightings of the two models, 15 pairs of crops, 4 thresholds and 5 vote means, 1020 settings in all.
+  0 pass; 454 stop every fake but break at least 3 checks on real recordings. Asking both models to agree does not help:
+  both say live at the same time in 371 of 941 fake faces. The closest setting, a vote mean of 0.85, is offered as an
+  optional stricter setting above.
+- **Another anti-spoofing model**, MiniFAS ONNX from suriAI/face-antispoof-onnx (D14,
+  [log 7u](docs/benchmarks/m0_baseline.md#7u-another-anti-spoofing-model-minifas-onnx-from-suriaiface-antispoof-onnx-b14-experiment)):
+  it stops the full-frame screen (0 of 941 fake faces live) but judges 1 of 3945 real faces in backlight live and lets
+  308 of 392 faces of a photo on a phone through. Of 70 settings, alone or averaged with today's score, none passes.
+- **A larger or smaller face box before the liveness crop**
+  ([D19](docs/decisions.md#d19-the-face-box-size-is-not-a-safe-lever-for-liveness-e16-closed),
+  [log 7zc](docs/benchmarks/m0_baseline.md#7zc-liveness-and-the-size-of-the-face-box-e16-e17-2026-12-15)): growing the box
+  by 1.08 or 1.15 moves the full-frame fake by +0.4 and -0.4 points. Shrinking it to 0.85 raises a weak real recording by
+  30.4 points but both screen fakes by 18.3 points, so the box size moves real and fake faces the same way.
+- **Averaging over three box sizes** (0.92, 1.0, 1.08;
+  [D20](docs/decisions.md#d20-no-averaging-over-box-jitters-e17-rejected)): at most +4.7 points on a real recording,
+  -2.0 points on the dim one, and 42.7 ms more per face (62.8 against 20.2 ms, i5-4570, CPU only).
+- **Brightening dark crops** by gamma or CLAHE ([D21](docs/decisions.md#d21-no-brightening-of-dark-crops-e18-rejected),
+  [log 7zd](docs/benchmarks/m0_baseline.md#7zd-brightening-dark-crops-before-the-liveness-models-e18-2026-12-15)): the weak
+  recordings are not dark at the crop (3 of 1447 crops below grey 80 in the dim one), no weak recording moved by more than
+  0.3 points, and CLAHE lowered real faces in backlight by up to 24.5 points.
+
+The weak recordings are therefore not explained by the box or the brightness of the crop; a cause in the scene is
+unproven. The next steps are in the [roadmap](docs/roadmap.md).
 
 ## Performance
 
@@ -220,10 +372,16 @@ ros2 topic hz /face_attendance/faces_verified
 |---|---|---|
 | Detection + liveness per frame, standalone code (weights reloaded per call) | 2-core cloud CPU | 76.5 ms |
 | Detection + liveness per frame, this package | 2-core cloud CPU | 17.3 ms |
+| Camera image to verified faces, bag replayed at recorded speed (`scripts/bench_latency.sh`, 3 runs, commit `4f0da11`) | i5-4570, CPU only | p50 1365 to 1629 ms, including queue wait; 60 to 69 % of the 10.8 to 12.1 images per second processed |
 | End-to-end pipeline FPS | _your machine_ | _fill in_ |
 
+Offline evaluation of a recording, every frame and repeatable: `ros2 run face_attendance eval_clip run <video|bag> <prefix>`
+(see [docs/running-tests.md](docs/running-tests.md)).
+
 First hand measurements on an i5-4570 (CPU only), including accuracy sweeps over distance, head pose, light and
-stream compression: [docs/benchmarks/m0_baseline.md](docs/benchmarks/m0_baseline.md). Scripted latency numbers follow in M1.
+stream compression: [docs/benchmarks/m0_baseline.md](docs/benchmarks/m0_baseline.md). Scripted latency method:
+[D6](docs/decisions.md#d6-how-latency-is-measured-a6-baseline-script); numbers in
+[log 7l](docs/benchmarks/m0_baseline.md#7l-latency-baseline-in-the-quiet-xfce-session-2026-12-14-pre_a3_xfce-commit-4f0da11).
 
 ## Tests
 

@@ -148,6 +148,157 @@ between replays because the pipeline is slower than 30 fps and drops frames.
 
 Smaller bags for sharing: `scripts/shrink_bag.sh <in> <out> [start-s] [duration-s]` (mcap `zstd_small`).
 
+### Offline evaluation (every frame, repeatable)
+
+The live pipeline only processes about 2 to 3 of 30 frames per second, and different ones on every run.
+`eval_clip` runs the same detector, recognition and liveness code on every frame of a recording instead,
+with no ROS nodes running. Stop any running launch first (section 2) so the timing is not disturbed.
+
+```bash
+ros2 run face_attendance eval_clip run /clips/sweep_lossless.mkv /clips/eval/lossless
+ros2 run face_attendance eval_clip run /bags/m0_live_60s /clips/eval/bag          # bag: /camera/image_raw
+ros2 run face_attendance eval_clip summarize /clips/eval/lossless --liveness-threshold 0.4
+ros2 run face_attendance eval_clip summarize /clips/eval/lossless --by-time 5     # table per 5 s of clip time
+ros2 run face_attendance eval_clip summarize /clips/eval/spoof --from-s 10 --to-s 50 --cooldown 0 \
+    --voter-fps 3,6,10,15,0                                                          # one voter line per rate
+```
+
+Input: a video, an image, a folder of images or a rosbag2 folder. Output: `<prefix>.csv` (one row per face,
+one row per frame without a face; byte-identical for identical input), `<prefix>_timing.csv`, and a
+summary by face width with a voter simulation. The detector runs at confidence 0.3 and every score is kept,
+so `summarize` can apply any `--detector-confidence`, `--match-tolerance` or `--liveness-threshold` in
+seconds. The width table ends with an `all` row; detections between the evaluation confidence and
+`--detector-confidence` are reported as "not counted" (the node drops them). `--by-time S` adds a table per
+S seconds (frames, empty frames, faces, judged live, liveness median, median face width, unknown faces,
+match max). Faces narrower than `--min-liveness-face-px` (default 85, 0 = off) are counted in the `too far`
+column and do not vote ([decisions D7](decisions.md#d7-no-liveness-verdict-below-85-px-face-width-b5)); "judged
+live" stays the raw score at every width, so old and new tables compare. `--from-s` and `--to-s` judge only that part of the clip (for example only
+while the spoof is held up); every table, the voter and the timing then use only those frames. The voter uses
+the node's rule (`--min-consecutive`, `--min-streak`, `--min-mean-liveness`, see
+[decisions D1](decisions.md#d1-time-based-vote-b8)) and is fed 3 frames per second by default, about what
+the live pipeline processes with a face in view (`--voter-fps 0` for every frame, or a list such as
+`3,6,10,15,0`). `--cooldown 0` lets every live streak fire, so a spoof clip shows each
+event the voter would have logged. Recognition uses the faces enrolled in `~/.ros/face_attendance/faces` (`--face-db-dir` to change).
+About 0.35 s per frame with a face on an i5-4570, so roughly 10 minutes for a 60 s clip.
+
+**Another detector confidence.** The CSV keeps every detection down to 0.3, so 0.4 needs no new run:
+
+```bash
+ros2 run face_attendance eval_clip summarize /clips/eval/CLIP --detector-confidence 0.4 --by-time 5
+ros2 run face_attendance eval_clip summarize /clips/eval/SPOOF --detector-confidence 0.4 --from-s 8 \
+    --cooldown 0 --voter-fps 3,6,10,15,0                                             # attack part: 0 events wanted
+```
+
+**Reused names.** `--identity-reuse 0.75` simulates `identity_reuse_s` of the recognition node
+([decisions D13](decisions.md#d13-re-identification-with-a-cached-name-a3-built-off-by-default)) and prints how many
+embeddings it saves, how long a wrong name was shown, and the events with and without it:
+
+```bash
+ros2 run face_attendance eval_clip summarize /clips/eval/CLIP --identity-reuse 0.75 --voter-fps 3,6,10,15,0
+```
+
+**Other people enrolled.** `eval_clip run` also saves the face embeddings (`<prefix>_embeddings.npz`), so one
+run can be scored with a person enrolled and again with the same person as a stranger. `enroll` builds a
+throwaway face set from a still image: a new set starts with copies of the real enrolled faces, and the real
+folder is only read (the command refuses to write to it, or to any folder that it did not create).
+
+```bash
+ros2 run face_attendance eval_clip enroll /clips/enroll_P1.png P1 /clips/faces_P0_P1
+ros2 run face_attendance eval_clip run /clips/two_faces_P0_P1.mkv /clips/eval/two_faces_P0_P1
+ros2 run face_attendance eval_clip summarize /clips/eval/two_faces_P0_P1                  # P1 is a stranger
+ros2 run face_attendance eval_clip summarize /clips/eval/two_faces_P0_P1 --face-db-dir /clips/faces_P0_P1
+```
+
+A second picture of somebody who is already in the set (for example in other light) needs `--add-sample`; a face is
+then compared with the closest picture of each person:
+
+```bash
+ros2 run face_attendance eval_clip enroll /clips/still_backlight.png P0 /clips/faces_two_pictures --add-sample
+```
+
+Check the `enrolled:` line of every summary. Runs made before this option have no embeddings file and must be run
+again. Embeddings are biometric data like the clips: to delete a person, remove their clips, their
+`/clips/eval/<clip>*` files and the face set.
+
+**What each liveness model sees.** The liveness score is the mean of two models with different crops (2.7 and 4
+times the face box). This mode runs only detection and liveness, about 50 s for a 60 s clip:
+
+```bash
+ros2 run face_attendance eval_clip liveness /clips/sweep_tilt.mkv /clips/eval/tilt
+```
+
+It writes `<prefix>_models.csv` (per model: the probability of print, real and replay, and the crop scale really
+used), prints a table per face width, and draws `<prefix>_models_crops.png`: 20 faces in time order, half judged
+live and half spoof where there are enough, each with the exact input of both models. The picture shows faces: keep
+it out of git. A crop that does not fit in the image is shrunk, so from about 180 px face width both models get
+the same crop.
+
+**Compare liveness settings over all clips.** `docs/benchmarks/liveness_labels.csv` says which part of which clip is real
+or fake. The sweep reads the saved results (no models, a few seconds per setting), prints every clip for every setting
+and ends each block with PASS or FAIL against the rule of
+[decisions D14](decisions.md#d14-no-change-against-the-full-frame-screen-attack-yet-b14). The first setting is the
+reference:
+
+```bash
+cd /ws/src/repo
+ros2 run face_attendance eval_clip sweep docs/benchmarks/liveness_labels.csv /clips/eval \
+    --liveness-threshold 0.5,0.7 --min-mean-liveness 0.6,0.85 --fusion mean,min,w4=0.75
+```
+
+`--fusion` other than `mean` needs the `liveness` results of every clip. `--verdict-only` hides the tables. A new clip
+needs a line in the labels file; for a fake, start after the device has covered the real face.
+
+**Image conditions.** To see why one clip scores worse than another, a second pass measures the picture inside
+the boxes that are already in the CSV (no models, about 8 s per 60 s clip):
+
+```bash
+ros2 run face_attendance eval_clip image-stats /clips/eval/lossless /clips/eval/dim     # writes <prefix>_image.csv
+ros2 run face_attendance eval_clip image-stats /clips/eval/old --input /clips/renamed.mkv
+ros2 run face_attendance eval_clip conditions /clips/eval/lossless /clips/eval/dim /clips/eval/spoof:22-50
+```
+
+`conditions` prints the medians per clip and, over all given clips together, live share, liveness and missing
+faces per bin of: `luma` (mean grey level of the face, 0 to 255), `luma/frame` (against the whole frame),
+`contrast` (standard deviation), `saturated %` (pixels at 250 or more), `red/blue` (higher is warmer light) and
+`motion` (face widths per second, over 0.2 s). A frame without a detection uses the last box for up to 1 s; older
+ones are left out. Compare clips at similar width (`--min-width`, `--max-width`), and give one clip alone to see
+whether a pattern also holds inside it: a pooled table can just show the difference between two clips.
+
+### Latency benchmark (bag replay, p50 and p95)
+
+Measures how long each frame takes from the camera topic to `faces` (recognition) and to `faces_verified`
+(anti-spoofing), with queues and dropped frames included, on the `m0_live_60s` bag. How and why:
+[decisions D6](decisions.md#d6-how-latency-is-measured-a6-baseline-script).
+
+1. Close the browser and anything else heavy. HOST: `scripts/check_clean.sh` (must be clean).
+2. HOST: `scripts/bench_latency.sh <commit> <name> 3`, e.g. `scripts/bench_latency.sh 07232f2 base 3`.
+   About 8 minutes for 3 runs. It builds that commit in a throwaway container and prints the key lines of
+   each run; full summaries are in `~/clips/latency/<name>_<commit>_<i>_summary.txt`.
+3. Check each summary: `publishers` must be 1 for every topic (no `WARNING` line), and the `machine` lines
+   show free memory, swap and load at start and end. Note them with the result. The `offered` line must say
+   10.0 Hz; it also shows how many images the nodes processed.
+
+The bag is fed at 10 images per second (`RATE=10`, `scripts/paced_play.py`), so every run gets the same images at
+the same times. `RATE=bag` gives the recorded speed, used by all runs before 2026-12-14. Never compare runs with a
+different `RATE` or from different desktop sessions.
+
+The enrolled faces in `~/fa_data/faces` (`FACES_DIR`) are mounted read-only and copied into the throwaway data
+folder, so the pipeline recognises people as it does live. Runs before this option had nobody enrolled. To measure name
+reuse ([D13](decisions.md#d13-re-identification-with-a-cached-name-a3-built-off-by-default)), run the same commit
+twice in the same session, adjacent: `scripts/bench_latency.sh d02af08 a3_on 3 0.75` and
+`scripts/bench_latency.sh d02af08 a3_off 3 0`. Give the value as the 4th argument: an environment variable set on
+another line or for another command of a chain does not reach the script. A name with `_on` needs a value above 0 and a
+name with `_off` must not have one. Every run checks the value the running node reports (`node reports:` line) and stops
+if it differs. The `reuse:` line gives the faces embedded per second and the share of faces with a reused name.
+`BENCH_HZ=3` in front of the command feeds 3 images per second, below what the pipeline handles, so the latency is
+the work per frame and not mostly queue wait (at 10 Hz the processed rate is the number to compare).
+`DETECTOR_INPUT=full` (or `small_then_full`) in front of the command sets the detector input size of a commit that
+has the `detector_input` parameter; the `node reports:` line shows it, and the run stops if the node reports another
+value.
+
+Compare commits with the "with a face" rows (p50 and p95): frames without a face take a few ms and hide the
+real cost. Run-to-run spread on the same commit is the noise; a change has to beat it.
+
 ### Demo GIF
 
 Display-free: the frames come straight from the `debug_image` topic, so this works under Wayland, in the

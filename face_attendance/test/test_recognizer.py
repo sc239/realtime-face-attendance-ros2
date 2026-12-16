@@ -51,3 +51,18 @@ def test_persists_across_instances(tmp_path):
 def test_rejects_unsafe_names(tmp_path, bad):
     with pytest.raises(ValueError):
         FaceDatabase(str(tmp_path)).add(bad, unit(6))
+
+
+def test_several_samples_match_on_the_closest(tmp_path):
+    db = FaceDatabase(str(tmp_path), tolerance=0.6)
+    db.add('alice', unit(1))
+    db.add('bob', unit(2))
+    assert db.match(unit(7))[0] == UNKNOWN
+    db.add('alice', unit(7), keep_samples=True)
+    for again in (db, FaceDatabase(str(tmp_path))):
+        assert again.names == ['alice', 'bob'] and len(again) == 2
+        assert (again.samples('alice'), again.samples('bob'), again.samples('eve')) == (2, 1, 0)
+        assert [again.match(unit(i))[0] for i in (1, 7, 2)] == ['alice', 'alice', 'bob']
+        assert again.closest(unit(7) + 0.001)[0] == 'alice'
+    db.add('alice', unit(1))                # without keep_samples a person is replaced, as before
+    assert db.samples('alice') == 1 and db.match(unit(7))[0] == UNKNOWN

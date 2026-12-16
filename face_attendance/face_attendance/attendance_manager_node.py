@@ -12,7 +12,8 @@ from rclpy.node import Node
 from face_attendance_interfaces.msg import AttendanceEvent, FaceResultArray
 from face_attendance_interfaces.srv import GetAttendance
 
-from .attendance import AttendanceLog, TemporalVoter
+from .attendance import AttendanceLog, Observation, TemporalVoter
+from .ros_utils import msg_to_box
 
 
 def _to_time_msg(stamp: float) -> Time:
@@ -27,11 +28,14 @@ class AttendanceManagerNode(Node):
         self.declare_parameter('min_consecutive_frames', 5)
         self.declare_parameter('max_gap_s', 1.0)
         self.declare_parameter('cooldown_s', 300.0)
+        self.declare_parameter('min_streak_s', 1.5)
+        self.declare_parameter('min_mean_liveness', 0.6)
 
         p = lambda name: self.get_parameter(name).value  # noqa: E731
         self.log = AttendanceLog(p('db_path'))
         self.voter = TemporalVoter(int(p('min_consecutive_frames')), float(p('max_gap_s')),
-                                   float(p('cooldown_s')))
+                                   float(p('cooldown_s')), float(p('min_streak_s')),
+                                   float(p('min_mean_liveness')))
         self.add_on_set_parameters_callback(self._on_params)
 
         self.pub = self.create_publisher(AttendanceEvent, 'attendance_events', 10)
@@ -49,13 +53,22 @@ class AttendanceManagerNode(Node):
                 self.voter.max_gap_s = float(prm.value)
             elif prm.name == 'cooldown_s':
                 self.voter.cooldown_s = float(prm.value)
+            elif prm.name == 'min_streak_s':
+                if float(prm.value) < 0.0:
+                    return SetParametersResult(successful=False, reason='must be >= 0')
+                self.voter.min_streak_s = float(prm.value)
+            elif prm.name == 'min_mean_liveness':
+                self.voter.min_mean_liveness = float(prm.value)
         return SetParametersResult(successful=True)
 
     def _on_faces(self, msg: FaceResultArray):
         stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         if stamp == 0.0:
             stamp = self.get_clock().now().nanoseconds * 1e-9
-        names = self.voter.update(stamp, [(f.identity, f.is_live) for f in msg.faces])
+        # Too-far faces have no liveness verdict: like an unseen face, they neither feed nor break a streak.
+        names = self.voter.update(stamp, [
+            Observation(f.identity, f.is_live, f.liveness_score, f.identity_age_s <= 0.0, msg_to_box(f.bbox))
+            for f in msg.faces if not f.too_far])
         for name in names:
             liveness = max(f.liveness_score for f in msg.faces if f.identity == name)
             self.log.add(name, stamp, liveness)

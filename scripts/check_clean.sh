@@ -7,7 +7,7 @@
 # only sees the container's own processes.
 set -uo pipefail
 
-PATTERN='(^|/)(ffmpeg|v4l2_camera_node|image_publisher_node|rqt_image_view|face_recognition_node|anti_spoofing_node|attendance_manager_node)( |$)|ros2 (launch|bag play|bag record)'
+PATTERN='(^|/)(ffmpeg|v4l2_camera_node|image_publisher_node|rqt_image_view|face_recognition_node|anti_spoofing_node|attendance_manager_node)( |$)|paced_play.py|ros2 (launch|bag play|bag record)'
 
 found=$(ps -eo pid=,args= | grep -E "$PATTERN" | grep -v -E "grep -E|check_clean" || true)
 

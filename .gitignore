@@ -7,3 +7,14 @@ __pycache__/
 .idea/
 .vscode/
 *.db
+# evaluation outputs and recordings can show faces: keep them out of git
+*.npz
+*.npy
+*.pickle
+*.pkl
+*_crops.png
+*.mkv
+*.mp4
+*.avi
+*.db3
+*.mcap

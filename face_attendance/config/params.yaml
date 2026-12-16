@@ -7,13 +7,16 @@
     face_db_dir: "~/.ros/face_attendance/faces"   # a db/ folder of .pickle files from the old app works too
     detector_confidence: 0.6
     min_face_size: 40              # pixels; smaller faces are ignored
+    detector_input: "small"        # small (about 192x192, fastest), full, or small_then_full (retry at full size if no face)
     match_tolerance: 0.6           # max embedding distance to accept a match (face_recognition default)
+    identity_reuse_s: 0.0          # reuse the name of a face that stays in place for this long (0 = off)
     process_every_n_frames: 1      # raise this if the CPU cannot keep up
     no_image_warn_s: 5.0           # warn when no image arrives for this long (0 = off)
 
 /**/anti_spoofing:
   ros__parameters:
     liveness_threshold: 0.5        # min probability of "real" to count a face as live
+    min_liveness_face_px: 85       # narrower faces are "too far": no live/spoof verdict, no vote (0 = off)
     sync_slop_s: 0.05
     publish_debug_image: true
 
@@ -23,3 +26,5 @@
     min_consecutive_frames: 5      # recognized + live this many frames in a row before logging
     max_gap_s: 1.0                 # a longer gap between sightings restarts the count
     cooldown_s: 300.0              # do not log the same person again within this time
+    min_streak_s: 1.5              # the live streak must also last this long (s), whatever the frame rate
+    min_mean_liveness: 0.6         # mean liveness over the streak must reach this

@@ -30,6 +30,7 @@ setup(
             'face_recognition_node = face_attendance.face_recognition_node:main',
             'anti_spoofing_node = face_attendance.anti_spoofing_node:main',
             'attendance_manager_node = face_attendance.attendance_manager_node:main',
+            'eval_clip = face_attendance.eval_clip:main',
         ],
     },
 )
