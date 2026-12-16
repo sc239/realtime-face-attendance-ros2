@@ -720,3 +720,20 @@ and recovers in phases (`sweep_dim` 86 % to 1 % to 75 % between 5 and 30 s).
 
 **Decision.** No README hint and no change. The phases are a lead for v1.1 (what the person does at those seconds),
 next to the lens clips of the roadmap.
+
+## D24. The old face embedding in the history stays; a check keeps new ones out
+
+**Context.** `db/swarnava.pickle` (1174 bytes, one 128-number face embedding of the v1 app) was added and removed
+on 2024-10-02 and is in the history of main, `v1.0` and `v2.0` (D22). Decided on 2026-12-16 under the owner's
+delegation for the night of handoff 18.
+
+**Options.** (a) Rewrite main, `v1.0` and `v2.0` without the file and force-push. (b) Leave it and prevent a repeat.
+
+**Decision.** (b). The project rules forbid rewriting main's history, and a rewrite would break every clone and tag.
+Residual risk, stated plainly: someone holding the vector can test whether a given face matches it (a face
+recognition comparison); it cannot be turned back into a picture. The owner may reopen this at any time.
+
+**Consequences.** `.gitignore` now ignores embeddings (`*.npz`, `*.npy`, `*.pickle`, `*.pkl`), crop sheets, videos,
+bags and the folders `faces/`, `clips/`, `eval/`, `fa_data/`. `scripts/check_no_faces.sh` fails if any tracked file
+could hold faces or private data, except Minivision's three sample images, the demo GIF and
+`docs/benchmarks/liveness_labels.csv`; CI runs it on every PR and push to main, before the build.
