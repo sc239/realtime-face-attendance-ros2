@@ -744,7 +744,7 @@ could hold faces or private data, except Minivision's three sample images, the d
 recording, but the live share falls and recovers in phases (`sweep_dim` 86 % to 1 % to 75 % between 5 and 30 s).
 Handoff 18, Part A. Diagnostic only.
 
-**Method (fixed 2026-12-16 at 05:15, before any number).**
+**Method (fixed 2026-12-16, before any number).**
 - Same four recordings, runs and face filter as D23 (detector score 0.6 or more, 85 px or wider, live = liveness 0.5
   or more).
 - A1: 2 s bins with live share below 20 % (low) and above 80 % (high); neighbouring bins of the same kind form one
@@ -761,7 +761,7 @@ Handoff 18, Part A. Diagnostic only.
   The absolute pose angles count as their own statistics. Live share per 5 s bin as before.
 - Caveat fixed now: the 6-point pose model is generic, so angles are rough (a few degrees); only differences inside
   one recording are read.
-- **Post hoc check, added at 05:40 after seeing the A2 bins, before running it:** the bins suggest that faces turned
+- **Post hoc check, added after seeing the A2 bins, before running it:** the bins suggest that faces turned
   towards the camera are judged live less often. Test on all 17 real recordings with a stored `base` run (every second
   face, same filter): median |yaw| and live share per recording, AUC of |yaw| inside each. Refuted if at least two
   recordings with 95 % live or more have a median |yaw| below 10 degrees. Supported only if, in addition, the AUC of
@@ -786,7 +786,7 @@ measurable from the crop or the landmarks; the lens clips (roadmap item 1) remai
 18, Part B): fake faces flip between live and not live almost like a coin, real faces are live in 95 % of frames or
 more, so a longer unbroken live run might separate them. Stored runs only, no models.
 
-**Method (fixed 2026-12-16 at 05:55, before any number).**
+**Method (fixed 2026-12-16, before any number).**
 - Runs: the stored shipped runs (`small` detector, enrolled: swarnava). Attacks, cooldown 0: the 7 fake parts of
   `liveness_labels.csv` and the photo part of `swap_photo_P0` (15 to 31 s), 8 parts. Real, cooldown 300: the 15 real
   recordings of `liveness_labels.csv` and the real part of `swap_photo_P0` (0 to 12 s and 32 to 40 s as two
@@ -805,7 +805,7 @@ more, so a longer unbroken live run might separate them. Stored runs only, no mo
   (attack: 0 events at every rate; real: logs at every rate, first event under 5 s).
 - All recordings show one person (P0): 100 % of the real set. A good cell is a candidate for the friend hold-out,
   not a default.
-- **Amendment at 06:20, after the first run showed the shipped row:** the shipped vote never logs the two real
+- **Amendment after the first run showed the shipped row:** the shipped vote never logs the two real
   segments of `swap_photo_P0` (42 % and 28 % of their faces live), so with them no cell could ever pass. Like
   `sweep_tilt`, the segments that the shipped vote never logs are treated as known failures that must only not get
   worse; the cost is counted over the other 14 real recordings. The first run's verdict under the original wording (0
