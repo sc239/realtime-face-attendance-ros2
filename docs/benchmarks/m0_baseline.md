@@ -1249,6 +1249,35 @@ python3 scripts/e20_report.py --runs ~/clips/eval/e20/runs --text ~/clips/eval/e
 the same report text as the overnight run, and the same metrics from a stored results CSV (checked on the
 close-screen run at gamma 3.0).
 
+## 7zj. A strict vote profile: cost of the cells with at most 3 full-frame events (2026-12-16)
+
+From the stored vote-map output of 7zg (no new runs; shipped runs, 14 scored real recordings, `sweep_tilt` and the
+swap real parts never logged by the shipped vote). Script `strict.py` (my notes; the full list of 120 cells is in its
+output). Events on `spoof_screen_fullframe_P0` at 3, 6, 10, 15 fps and every frame (cooldown 0); first events in
+seconds from the start of each recording (cooldown 300).
+
+| Cells | Count |
+|---|---|
+| At most 3 full-frame events at every rate | 120 of 300 |
+| ... and no real recording silent at any rate | 38 |
+| ... and the slowest first event under 35 s | 1 |
+
+| Setting (mean, streak, frames, gap) | Full-frame events | Real recordings silent (rates) | First event median / slowest |
+|---|---|---|---|
+| Shipped (0.6, 1.5 s, 5, 1.0 s) | 15, 27, 31, 57, 37 | none | 1.53 / 6.33 s (`sweep_dim`) |
+| Documented option (0.85, 1.5 s, 5, 1.0 s) | 0, 0, 0, 0, 0 | `far_upright_2_P0` (3, 6, 10), `sweep_dim` (3, 6) | 1.53 / 21.67 s (`tilt_lamp_glasses_P0`) |
+| **Candidate (0.85, 1.0 s, 3, 1.5 s)** | 0, 1, 0, 0, 0 | none | 1.00 / 15.7 s (`tilt_lamp_glasses_P0`; all others 2.67 s or less) |
+| Streak 4.0 s, mean 0.5 to 0.7, gap 1.5 s (12 cells, any frame count) | 3, 0, 3, 0, 0 | none | 4.00 / 35.33 s (`sweep_dim`) |
+| Streak 4.0 s, mean 0.5 to 0.7, gap 0.5 or 1.0 s (24 cells) | 3, 0, 2 or 3, 0, 0 | none | 4.00 / 49.60 s (`sweep_dim`) |
+| Candidate with gap 0.5 s (0.85, 1.0 s, 3, 0.5 s) | 0, 1, 0, 0, 0 | none | slowest 53.00 s |
+
+- The other seven attack parts give 0 events in all 120 cells.
+- A short streak with a high mean works better here than a long streak with the shipped mean: the full-frame fake
+  rarely holds a mean of 0.85, while most real recordings reach it within 1 s.
+- The candidate was picked from 300 settings on these recordings of one person (in-sample); D26's leave one out shows
+  how unstable such picks are. Proposal in [D31](../decisions.md#d31-a-strict-vote-profile-as-a-documented-option-proposal);
+  the friend clips are its hold-out.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
