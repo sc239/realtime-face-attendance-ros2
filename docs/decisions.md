@@ -955,3 +955,31 @@ only, measured while nothing else runs).
 the base value on at least 5 of the 6 recordings; (2) on the 27 base clips, detection not lower than `small` alone by
 more than 1 point on any clip; (3) both empty rooms still have 0 faces at 0.3; (4) the faces added on the attack parts
 are counted and sized. Only if (1) to (3) hold would the next step be a vote and liveness check of the added faces.
+
+## D31. A strict vote profile, as a documented option (proposal)
+
+**Context.** The vote map (D26) showed that no cell stops the full-frame replay without cost. Handoff 20 asked for the
+cost of the cells with at most 3 full-frame events at every rate, from the stored vote-map output (no new runs), and a
+proposal for an optional "strict profile" next to the documented `min_mean_liveness` 0.85.
+
+**Result** ([log 7zj](benchmarks/m0_baseline.md#7zj-a-strict-vote-profile-cost-of-the-cells-with-at-most-3-full-frame-events-2026-12-16)).
+120 of 300 cells give at most 3 full-frame events at every rate; 38 of them leave no real recording silent at any
+rate. Of those 38, one has its slowest first event under 35 s: mean 0.85, streak 1.0 s, 3 frames, gap 1.5 s
+(full-frame 0, 1, 0, 0, 0 events at 3, 6, 10, 15 fps and every frame; slowest first event 15.7 s on
+`tilt_lamp_glasses_P0`, every other recording at 2.67 s or less). The documented 0.85 setting (other values shipped)
+gives 0 full-frame events but leaves `far_upright_2_P0` silent at 3, 6 and 10 fps and `sweep_dim` at 3 and 6 fps.
+
+**Proposal (the user decides whether it ships as a documented profile; no default change).** Replace the documented
+0.85 setting by the strict profile `min_mean_liveness` 0.85, `min_streak_s` 1.0, `min_consecutive_frames` 3,
+`max_gap_s` 1.5, with this README paragraph:
+
+> **Optional strict profile** (for places where a replayed video is a real risk): `min_mean_liveness: 0.85`,
+> `min_streak_s: 1.0`, `min_consecutive_frames: 3`, `max_gap_s: 1.5` in `config/params.yaml`. On the recorded attack
+> where an iPad video fills the picture it gave 1 wrong entry at 6 frames per second and none at 3, 10, 15 or 30,
+> against 15 to 57 with the default; the other recorded attacks stayed at 0. All 14 real recordings that the default
+> logs were still logged, 13 of them within 2.7 s; one (head tilted, desk lamp, glasses) took up to 15.7 s instead of
+> 4.7 s. It was chosen from 300 settings on these same recordings of one person, so it is a candidate to be checked on
+> other people and devices, not a measured guarantee.
+
+**Why a proposal only.** The cell was chosen in-sample out of 300; D26's leave one out found no cell admissible for
+most held-out parts. The friend clips are the hold-out: the profile is evaluated there before it is documented.
