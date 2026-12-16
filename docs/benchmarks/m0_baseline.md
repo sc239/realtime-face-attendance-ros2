@@ -1227,6 +1227,28 @@ Other observations:
   contrast 0.3. This fits the idea that the models use fine screen texture.
 - F9 (motion blur) was optional and not run.
 
+**How to rerun** (scripts in the repo since handoff 19: [`scripts/e20_degrade.py`](../../scripts/e20_degrade.py),
+[`scripts/e20_report.py`](../../scripts/e20_report.py), tested in `face_attendance/test/test_e20_degrade.py`). The
+clips are private and not in the repo. On the host, the H.264 segments for F4 (one line per clip and level; the start
+and length of each segment are in `REAL` and `ATT` of the script), for example:
+
+```bash
+mkdir -p ~/clips/eval/e20/f4
+ffmpeg -v error -ss 0 -i ~/clips/far_upright_P0.mkv -t 20 -an -c:v libx264 -preset veryfast -crf 28 -r 30 -pix_fmt yuv420p ~/clips/eval/e20/f4/far_upright_P0_crf28.mkv
+```
+
+Then the sweep in the dev image (clips and faces read-only, the output folder writable; about 4 h 15 min on the
+i5-4570, CPU only), and the report:
+
+```bash
+docker run --rm --cpus 3 -v ~/Attendance-system-with-Face-Spoofing-Detection:/repo:ro -v ~/clips:/clips:ro -v ~/clips/eval/e20:/out -v ~/fa_data/faces:/faces:ro fa-dev bash -c 'source /opt/ros/jazzy/setup.bash; export PYTHONPATH=/repo/face_attendance:$PYTHONPATH; cd /repo; nice -n 10 python3 -u scripts/e20_degrade.py --clips /clips --faces /faces --out /out main'
+python3 scripts/e20_report.py --runs ~/clips/eval/e20/runs --text ~/clips/eval/e20/e20_report.txt
+```
+
+`--plots <folder>` adds one plot per family (needs matplotlib, so run it in the image). The scripts in the repo give
+the same report text as the overnight run, and the same metrics from a stored results CSV (checked on the
+close-screen run at gamma 3.0).
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
