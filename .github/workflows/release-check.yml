@@ -15,7 +15,29 @@ on:
     tags: ['v*']
 
 jobs:
+  # A short hash, a branch or a tag is resolved to the full commit hash here; anything that is not a commit fails
+  # with a clear message before the tests start.
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.r.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: r
+        env:
+          REF: ${{ inputs.ref || github.ref }}
+        run: |
+          if ! sha=$(git rev-parse --verify --quiet "${REF}^{commit}") && ! sha=$(git rev-parse --verify --quiet "origin/${REF}^{commit}"); then
+            echo "::error::'${REF}' is not a commit, branch or tag of this repository; use the full commit hash"
+            exit 1
+          fi
+          echo "checking ${REF} = ${sha}"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
   newest-torch:
+    needs: resolve
     uses: ./.github/workflows/torch-canary.yml
     with:
-      ref: ${{ inputs.ref || github.ref }}
+      ref: ${{ needs.resolve.outputs.sha }}
