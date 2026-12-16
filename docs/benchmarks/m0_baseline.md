@@ -1916,6 +1916,52 @@ because the genuine side here is one person in two clips and LFW is web photos, 
 genuine person (P1 against the P1 set) and the impostor numbers over time (part 3). Until then 0.6 stays. The owner
 decides; the change would be one line in `config/params.yaml` and the README.
 
+## 7zt. Can a prompted head turn be verified at our frame rate? (E29, design spike, 2026-12-16)
+
+Method in [D40](../decisions.md#d40-can-a-prompted-head-turn-be-verified-at-our-frame-rate-e29-design-spike-no-product-code),
+fixed before the run. No turn was prompted in any of these clips: the "deliberate" turns are the poses held in
+`pose_grid_P0`, and the replay is the full-frame iPad video. Yaw from the dlib 68-landmark model and `solvePnP` on
+stored boxes, thinned to 4.8 Hz. Scripts `e29.py` and `e29_analysis.py` and the yaw tracks stay in my private folder.
+i5-4570, CPU only, about 2 minutes for five clips (file times 21:44 to 21:46).
+
+**Yaw at 4.8 Hz.**
+| clip | samples with a face | yaw 5th to 95th percentile | noise (sd of yaw minus its 1 s median) |
+|---|---|---|---|
+| `sweep_lossless` | 289 | -5.6 to 9.0 | 2.24 |
+| `sweep_tilt` | 274 | -15.2 to 5.3 | 4.31 |
+| `far_upright_P0` | 237 | -13.3 to 10.6 | 4.53 |
+| `pose_grid_P0` | 230 | -14.0 to 25.8 | 8.61 (includes the turns) |
+| `spoof_screen_fullframe_P0` from 4 s | 154 | -53.2 to 17.7 | 7.98 |
+
+**The poses in `pose_grid_P0`** (median yaw per 2 s): about +3 when facing the camera, -11 to -14 when turned left
+(30 to 36 s), +14 to +16 when turned right (44 to 49 s), +20 to +28 further right (50 to 55 s). The shipped detector
+lost the face in much of the strongest turn (9 of 60 frames with a face at 50 to 52 s, 31 at 52 to 54 s, 22 at 54 to
+56 s). It also lost it with the chin raised furthest (12 to 16 s, 0 faces).
+
+**Turn rule on `pose_grid_P0`** (2 consecutive samples 25 degrees beyond the 1 s baseline, within 3 s). The left turn
+(about 15 degrees) never passes. The right turn at 43 s passes, 1.03 s after the yaw first left the baseline
+(amplitude 28 degrees). The other three passing episodes, at 56 to 58 s, follow single-frame landmark outliers (yaw up
+to 78 degrees in a frame) and the return from the far right, so they are not clean turns.
+
+**False pass without a prompted turn** (a challenge every 0.5 s, both directions).
+| clip | challenges | passed | share [Wilson 95 %] |
+|---|---|---|---|
+| `sweep_lossless`, `sweep_tilt`, `far_upright_P0` | 622 | 0 | 0.0 % [0.0, 0.6] |
+| `spoof_screen_fullframe_P0` | 112 | 21 | 18.8 % [12.6, 27.0] |
+
+The replayed video moves: its yaw has medians of -23 to -24 degrees for whole 3 s stretches (10 to 13 s and 34 to 40
+s), with single values to -64.
+
+**Answer.** Not yet with this rule. When a real person turns 25 degrees or more and the face stays detected, the
+turn is seen about 1 s after it starts at 4.8 Hz. Real people who did not turn never passed (0 of 622). But (1) the
+replay alone passes 18.8 % of random challenges, because the replayed face moves and its landmarks jump; (2) single
+landmark outliers can fake a turn; (3) in this clip a held head turn was 15 to 28 degrees, and the detector loses
+the face at the strongest turns. A design that might work, still to be tested: a smaller turn (about 15 degrees)
+followed by a return to the centre, in a random direction, with outlier rejection (a median over 3 samples) and
+2 to 3 challenges in a row. A replay that moves at random would pass a series of k challenges with a chance near
+0.19 to the power k at most, if the challenges are independent. That bound is not measured. Prompted turns must be
+recorded before any branch.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.

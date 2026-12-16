@@ -1345,3 +1345,14 @@ passes, per clip. A replay that turns at random would pass a single random chall
 that bound is stated, not measured.
 
 **What may follow.** A number only. Any branch with a challenge is product code and needs the owner's approval.
+
+**Result** ([log 7zt](benchmarks/m0_baseline.md#7zt-can-a-prompted-head-turn-be-verified-at-our-frame-rate-e29-design-spike-2026-12-16)).
+Yaw noise of a still head at 4.8 Hz: sd 2.2 to 4.5 degrees. The 25 degree rule passed 0 of 622 challenges on three
+real clips without a turn (Wilson upper bound 0.6 %). It passed the full-frame replay in 21 of 112 challenges
+(18.8 %, [12.6, 27.0]), because the replayed face moves and its landmarks jump. In `pose_grid_P0` the held left turn
+was about 15 degrees and never passed. The right turn passed 1.03 s after it began. At the strongest turn the
+detector found the face in 9 to 31 of 60 frames per 2 s. **Decision:** a single 25 degree challenge is not a usable
+design. The candidate for a later test is a smaller turn and return, a median over 3 samples against landmark
+outliers, and 2 to 3 random challenges, but only after prompted turns are recorded. No branch; the backlog item stays
+at rank 2 with this spike as its evidence.
+
