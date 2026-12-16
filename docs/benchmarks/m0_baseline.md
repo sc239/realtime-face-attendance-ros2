@@ -1180,6 +1180,53 @@ Stored shipped runs, no models; 300 cells (`min_mean_liveness` 0.5 to 0.85, `min
   failures (amendment in D26).
 - All recordings show one person, so even a passing cell would only have been a candidate for the friend hold-out.
 
+## 7zh. Synthetic degradation sweep: where detection, liveness and recognition break (E20, 2026-12-16)
+
+Method in [D27](../decisions.md#d27-synthetic-degradation-sweep-where-detection-liveness-and-recognition-break-e20).
+**Simulation:** good recordings of one person, degraded in software, not new recordings. 6 real and 4 attack
+segments of 20 s (16 s for `swap_photo_P0`), 8 families with 3 levels each, every third frame (10 fps), shipped `small`
+detector, both liveness models, i5-4570, CPU only, about 4 h 15 min of runs. Real runs: 6 base + 144 degraded; attack runs:
+4 base + 60 degraded, plus 4 base and 17 degraded attack runs again on every frame. Scripts `e20.py` and `e20_report.py` (my notes, not in
+the repo: no tested tool).
+
+**C0 calibration.** No F1 level matches the real dim recording `sweep_dim` (detection 79.9 %, live 69.1 %, face crop
+grey 81.4): the camera's auto exposure keeps the real face brighter than any F1 level does (dim1 grey 34.7, live
+100 %; dim2 grey 20.7, live 14.5 %). **F1 and F2 are indicative only.**
+
+**Breaking point** (first level where detection or live share falls below 90 % of the base value on at least 3 of the
+6 real segments):
+
+| Family | Levels | Breaks at | What fails first (real segments) | Attacks (events at 3/5/10 fps; base full-frame 6/12/23, others 0) |
+|---|---|---|---|---|
+| F1 low light and noise | scale 0.5/0.3/0.15, noise 3/6/10 | level 1 | `small` detection 22 to 40 % on 3 segments (`small_then_full` 100); live share falls to 3 to 42 % at level 2 | full-frame falls; photos reach 67 % live at level 3 but 0 events, recognition fails first |
+| F2 gamma | 1.6/2.2/3.0 | level 1 | `small` detection 15 to 68 % on 3 segments (`small_then_full` 100); live share unchanged | **close screen logs the person (below)**; full-frame 6/19/43 at 3.0 |
+| F6 colour cast | warm/cool/strong warm | level 1 (warm) | `small` detection 0 to 71 % on 4 segments; live share unchanged | not run (F1 to F5 only) |
+| F3 blur | sigma 1/2/3 px | level 3 | live share 36 to 84 % on 3 segments | full-frame up: every frame 123 at sigma 1 (base 20) |
+| F8 overexposure | gain 1.5/2/3 | level 3 | live share 2 to 67 % on 3 segments (`far_upright_2_P0` 18 % already at 1.5) | not run |
+| F4 H.264 | CRF 28/35/42 | does not break | at CRF 42 recognition fails first: unknown 16 to 96 %, 2 segments never logged | full-frame up: every frame 132 at CRF 28 (base 20) |
+| F5 low contrast | 0.7/0.5/0.3 | does not break | unknown 15 to 34 % on 3 segments at 0.3 | full-frame up at every level: every frame 101/164/288 (base 20) |
+| F7 side light | ramp to 0.5/0.3/0.15 | does not break | `small` detection 78 to 94 % | not run |
+
+**Safety finding (F2).** `spoof_screen_close_P0` (iPad video from close, device edge in view) gives 0 events in its
+base run at every rate. Darkened with gamma it logs the enrolled person:
+
+| Level | Events, every 3rd frame, 3/5/10 fps | Events, every frame, 3/10/15 fps and every frame | Live faces recognised as P0 |
+|---|---|---|---|
+| base | 0/0/0 | 0/0/0/0 | 0 |
+| gamma 2.2 | 0/0/0 | 1/0/0/0 | 72 |
+| gamma 3.0 | 1/8/14 | 1/14/22/41 | 86 |
+
+Checked by looking at the frames: they show the iPad edge, so these are fake faces. Gamma also darkens a screen that
+lights itself, which a dark room does not do in the same way, and C0 found that F1/F2 do not match a real dim
+recording; so this is a synthetic warning, not a measured attack. No attack part rose from 0 events in any other family.
+
+Other observations:
+- At base the `small` detector misses 27 % of `far_upright_P0` and 30 % of `accessories_P0`, but finds 98 to 100 % after
+  blur sigma 1, H.264 CRF 28 or contrast 0.7: slight smoothing helps it.
+- Softening the picture (blur, H.264, low contrast) raises the full-frame replay's events, by up to 14 times at
+  contrast 0.3. This fits the idea that the models use fine screen texture.
+- F9 (motion blur) was optional and not run.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
