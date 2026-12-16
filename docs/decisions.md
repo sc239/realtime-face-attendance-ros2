@@ -1414,3 +1414,76 @@ request at all).
 locally with a stub `docker` that refuses Docker Hub: the script took the ECR mirror. PR #30 merged on a green run;
 PR #31 went through the Markdown-only path (privacy check green, builds skipped).
 
+
+## D42. Which part of the near-head band carries the surroundings effect, and which property? (E30)
+
+**Context.** E26 (D36) found the surroundings cue between 0.5 and 1.0 box widths from the box (to the crop edge on
+large faces); E28 (D39) measured brightness only in the first 0.3 box widths and found no link. Handoff 25 asks where
+in the band the effect sits and what property of it matters. Measurement only. Fixed on 2026-12-17 before any run;
+the rules are the handoff's, the choices marked "mine" were made here.
+
+**Method, part 1.** Band = between the box grown by 0.5 and by 1.0 box widths on every side. Sectors by angle from
+the box centre: top, bottom, left, right (90 degree wedges). Replaced pixels come from the T1 `m` 0.5 picture (edges
+replicated from just inside 0.5); face, inner area and everything beyond the band stay original. Variants: T0
+(control), B-all, B-top, B-bottom, B-left, B-right, B-inner (0.5 to 0.75), B-outer (0.75 to 1.0). Clips: the E26
+set plus `far_upright_3_backlight_P0`, `backlight_P0` and `tilt_backlight_P0` as real controls. Real clips every 10th
+frame; attack clips every frame, as in E26 (mine: events at 10 fps and every frame need every frame). Per model and
+mean: live share of faces 85 px or wider; attacks: events at 3 fps, 10 fps and every frame, cooldown 0. **Rule:** a
+sector carries the effect on a clip if its live-share change is at least 60 % of the B-all change. Localised if one
+sector carries it on at least 2 of the 3 weak clips and on the close replay; otherwise distributed.
+
+**Method, part 2.** In the carrying sector (the whole band if distributed), on the original pixels of the 18 real
+units of E28 (every 5th frame, largest face, medians per unit): mean luminance, luminance standard deviation, mean
+Sobel gradient, share of pixels with luma below 60, mean colour distance (CIELAB) to the face box's mean colour.
+Spearman against the E28 live share with a bootstrap 95 % interval (2 000 draws, units resampled). Risky end (mine,
+fixed now): the high end for every statistic (brighter, more varied, stronger edges, more dark pixels, more colour
+contrast to the face). **H2 supported** only if |rho| is at least 0.6 with an interval that excludes 0 for at least
+one statistic and the three weak clips are in the top third at its risky end. With 18 units the interval is wide.
+
+## D43. Which of the two liveness models carries the surroundings dependence? (E31)
+
+**Context and method.** Handoff 25. No model is run: per-model "real" probabilities come from the stored
+`*_models.csv` (all frames, 25 clips with a face, 26 units with the `swap_photo_P0` split), E26 (T1 `m` 0.5 and 1.0)
+and E30 (B-all, B-inner, B-outer), and E25 for LFW `L43` and `P640`. Rules compared (mine, fixed now): the shipped
+mean, `2.7 V2` alone, `4 V1SE` alone, min, max, 0.75/0.25 and 0.25/0.75 weights; live at 0.5 per face, the vote with
+shipped settings and cooldown 0. A rule is reported as passing if it meets handoff 23 section 4 (a) to (d) against
+the shipped mean on these data: (a) +20 points on 2 of the 3 weak clips, (b) no other real unit down more than 2
+points, (c) no attack unit with more events at any rate or with its fake live share up more than 2 points, (d) LFW
+`L43` and `P640` at most 1 point lower. (e) needs the friend clips and stays open. A passing rule gets a written
+specification without code; building it needs the owner's sentence.
+
+## D44. A second liveness cue that does not depend on the surroundings? (E32, survey and evaluation)
+
+**Survey** (2026-12-17, desk research, at most three candidates: passive, CPU, permissive licence, ONNX or a
+`weights_only` torch file). (1) `anti-spoof-mn3` (OpenVINO Open Model Zoo; MobileNetV3; upstream
+`kprokofi/light-weight-face-anti-spoofing`, MIT; OMZ files Apache 2.0): ONNX 12.3 MB, input 128 by 128 RGB, mean and
+scale normalisation, crop = the face box, output p(real), p(spoof); trained on CelebA-Spoof. (2)
+`facenox/face-antispoof-onnx` (Apache 2.0, commit `2f8dd93`): MiniFASNet V2 SE trained by others on CelebA-Spoof with
+a Fourier auxiliary loss, ONNX 1.9 MB (FP32 file of the "98.20" model; the demo ships its INT8 copy), input 128 by 128
+RGB / 255, square crop 1.5 times the box with reflected edges, output logits, live if real minus spoof is at least
+0.5 (its default). (3) Rejected without download: `adedev-w/livenessmodels-onnx` (MIT, ViT, 327 MB at 224 by 224; far
+over the 40 ms budget on this CPU, no training data stated). Other finds were conversions of the MiniFASNet models we
+already ship. Both candidates see at most 0.25 box widths beyond the box, so neither sees the band of D36. Caveat:
+CelebA-Spoof is licensed for non-commercial research; the weights' licences are permissive. Files and checksums
+stay in my private folder; the OMZ file matched its published SHA-384.
+
+**Evaluation** (rules fixed in handoff 25 before any run; published preprocessing only, mine: no tuning of crop or
+colour order on our clips). Per candidate, alone and combined with the shipped cue (live only if both say live; in
+the vote the face's liveness is set to 0 when the candidate says not live): the 27 clips every frame (stored boxes,
+largest face), E26 T0 and T1 at 0.5, LFW `L43` and `P640` (boxes from the E25 records), latency per face. Accepted as
+a candidate to recommend if (a) the combination gives at most half of the shipped full-frame replay events at every
+rate; (b) every other attack stays at 0 events; (c) no real clip loses more than 2 points of live share and no clip
+already below 50 % gets worse; (d) LFW live share at most 3 points below the shipped one; (e) on the close and the
+full-frame replay at T1 (0.5) at most half of the shipped events at T1; (f) at most 40 ms per face extra, i5-4570,
+CPU only. Adopting anything is the owner's decision.
+
+## D45. Can YuNet replace the detector modes? (E33, optional)
+
+**Method** (handoff 25, D17 protocol; only after E30 to E32). YuNet (`cv2.FaceDetectorYN`, OpenCV Zoo, MIT). The
+current zoo files (2023mar, 2026may) need OpenCV 4.8 or later, and the ROS distros ship 4.5.4 (humble) and 4.6
+(jazzy), so only the older `face_detection_yunet_2022mar.onnx` (zoo commit `c97242c`) can run in the package; that is
+the one tested, score threshold 0.6, input = the whole 640 by 480 frame. Pass if (a) detection on the E20 families F1,
+F2 and F6 at level 1 is at least that of `small_then_full` (100 %); (b) the five non-full-frame attack parts stay at 0
+events at every rate and the full-frame replay gets no earlier first event than with the shipped detector; (c) at
+most 20 ms per frame at 640 by 480, i5-4570, CPU only; (d) LFW recall on `L43` at least 99.5 %. A pass is a
+recommendation; a new detector mode is the owner's decision.
