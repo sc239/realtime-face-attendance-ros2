@@ -1093,3 +1093,84 @@ deleting branches or tags, defaults, and anything outside the repo. The release 
 **The tag.** `v2.1.0-rc.2` stays exactly as published (no deletion, no edit of its notes) until the owner decides. The
 reviewer recommends keeping it: it is a pre-release, the only one that installs on a fresh machine today, and
 withdrawing a published tag would surprise users more.
+
+## D35. How often does the shipped model reject ordinary real faces, and why? (E25, LFW survey)
+
+**Context.** The weak real recordings (`sweep_tilt`, the weak real parts of `swap_photo_P0`, `real_cardigan_P0`) are
+still unexplained after E16 to E24, and inside one clip the conditions hardly vary. LFW (Labeled Faces in the Wild)
+has 13 233 photos of 5 749 people in every kind of light, pose and background, and every one is a real face, so any
+"not live" verdict is a false reject. Handoff 22 asked for a survey for cues: not a test of attacks (LFW has none) and
+not an absolute accuracy figure (web photos at 250 by 250, not webcam frames). Fixed on 2026-12-16 before any image
+was scored.
+
+**Data.** `lfw.tgz`, the same archive as D15 (sha256 `055f7d9c...d536c0`; the original host no longer resolves, the
+copy from the scikit-learn figshare mirror has the same hash), all 13 233 images. Attribute labels:
+`lfw_attributes.txt` v1.2 (Kumar et al., Columbia), classifier scores per image; an attribute counts as present if
+its score is above 0. Images, crops and per-image results stay in a private folder; only aggregate numbers go into
+the repo.
+
+**Frames.** The shipped pipeline (detector `small`, evaluation confidence 0.3, 40 px minimum, a face counts at 0.6 or
+more; then the liveness ensemble; no embedding) on two frame types:
+- `L43`: the central 4:3 crop of the image (250 by 188), no synthetic pixels;
+- `P640`: the image at native size in the middle of a 640 by 480 canvas with replicated edge pixels (our frame size
+  and squash geometry). Padding check on a fixed random subset of 1 000 images (seed 0): replicated, constant grey
+  128 and reflected edges; the largest difference in live share is reported.
+
+The face of an image is the detected face (0.6 or more) whose box contains the image centre, the largest if several;
+otherwise the image counts as "not found". Live: the node score (mean of the two models' real-class probability) at
+0.5 or more; per model, its own real-class probability at 0.5 or more. `small_then_full` (retry 0.6) is run as well
+for detector recall.
+
+**Per-image measurements.** Liveness per model and mean; found or not (both detector modes); box width, aspect
+(height over width) and centre; on the original pixels inside the box: `luma`, `contrast`, `highlight`, `shadow`,
+`sat`, `red`, `soft` (D28, D32 definitions); background: mean grey of the ring between the box and the box enlarged
+1.6 times around its centre (clipped to the image), and face minus ring grey; head pose (yaw, pitch, roll in degrees)
+from dlib's 68 landmarks in the box, by `solvePnP` on six points (nose tip, chin, outer eye corners, mouth corners)
+with a generic 3D face, focal length 250 px, centre at the image centre; colour or greyscale (mean absolute channel
+difference below 1).
+
+**Validity controls first.**
+- V1: from `far_upright_P0`, `tilt_nolamp_glasses_P0`, `sweep_lossless` (known good) and `sweep_tilt`,
+  `real_cardigan_P0` (known weak), every 10th frame; the face from the full-size detector (`full`, 0.6, the largest);
+  the frame scaled so that the box is 110 px wide and a 250 by 250 region cut around the box centre (replicated edges
+  where it leaves the frame); then both frame types as for LFW. If a known-good clip falls below 90 % live, the harness
+  itself shifts the scores: only comparisons within LFW count, and the report says so. If `sweep_tilt` stays weak,
+  LFW conditions are relevant to it.
+- V2: detector recall on LFW, `small` and `small_then_full`, overall and per decile of the factors.
+
+**Analyses** (on `P640` with replicated edges; analysis 1 also on `L43`; images where the face is found).
+1. Live share per frame type, overall and per model, with Wilson 95 % intervals (false-reject rate = 1 minus it).
+2. Dose-response: live share per decile of each statistic and pose angle (absolute yaw and roll, signed pitch).
+3. AUC of each statistic for live against not-live, cross-validated by person (5 folds grouped by person, the sign
+   chosen on the training folds); a logistic model on all statistics (standardised, L2 penalty 1, missing values set
+   to the training median), same folds: AUC, and permutation importance as the drop in held-out AUC (5 permutations).
+4. Live share by attribute, present against absent, with intervals.
+5. Bias audit of a public benchmark, not a claim about causes: live share per apparent gender (`Male` score above 0
+   or not), apparent age group (highest of Baby, Child, Youth, Middle Aged, Senior) and apparent race group (highest of
+   Asian, White, Black, if above 0), only groups with at least 200 images; a difference of 10 points or more with
+   non-overlapping intervals is flagged. Group labels stay in the private folder.
+6. Nearest neighbours: distance of each LFW image to the nearest LFW-ified `sweep_tilt` frame on the standardised
+   statistics and pose; the 200 closest images' live share against the global one.
+
+**Driver rule (handoff 22).** A factor is a driver if (i) the live share changes by at least 15 points between its
+extreme deciles and the ten decile shares are monotonic (Spearman correlation with the decile index of 0.9 or more in
+absolute value); (ii) its permutation importance is among the top three and the model's grouped-CV AUC is 0.70 or
+more; (iii) the median of the LFW-ified `sweep_tilt` frames lies in the riskier half of the factor (the five deciles
+on the side of the extreme decile with the lower live share). (i) and (ii) without (iii): "a driver on LFW that does
+not explain `sweep_tilt`". Nothing passing (i) and (ii): the false rejects are not predictable from what is measured,
+and the survey stops there.
+
+**What may follow.** With a driver, at most two candidate improvements, tested with the D18 protocol; no default or
+product code without the owner's own approval. Each outcome gets its own decision.
+
+**Result** ([log 7zo](benchmarks/m0_baseline.md#7zo-how-often-does-the-shipped-model-reject-ordinary-real-faces-and-why-e25-lfw-survey-2026-12-16)).
+V1 fails for two known-good clips (`tilt_nolamp_glasses_P0` 36.4 % live on `L43`, `sweep_lossless` 89.5 % on
+`P640`), so only comparisons within LFW count. Live share on LFW: 91.1 % (`L43`), 84.5 % (`P640`). The padding check
+moves it by 85 points (constant grey: 0.3 %). Drivers on LFW by rule (i) and (ii): sharpness, background ring grey and
+face width (logistic model AUC 0.723). None explains `sweep_tilt`: sharpness and ring put it at the safe end, and face
+width passes (iii) only because V1 sets every face to 110 px (in the recording `sweep_tilt` is 114 px wide, like the
+good `sweep_lossless` at 108 px). The bias audit flags no group. **Decision:** no driver explains the weak recordings,
+so no improvement is tested under this rule. The strongest cue is the context of the face: rebuilding the
+surroundings makes `sweep_tilt` and `real_cardigan_P0` mostly live, and grey surroundings make LFW faces almost never
+live. A test of that cue needs a new liveness variant (product code), so it is proposed to the owner, not started.
+
