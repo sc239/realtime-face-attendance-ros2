@@ -1174,3 +1174,35 @@ so no improvement is tested under this rule. The strongest cue is the context of
 surroundings makes `sweep_tilt` and `real_cardigan_P0` mostly live, and grey surroundings make LFW faces almost never
 live. A test of that cue needs a new liveness variant (product code), so it is proposed to the owner, not started.
 
+
+## D36. Does the surroundings of the face alone move the liveness verdict? (E26, surroundings ablation)
+
+**Context.** E25 (D35) found that rebuilding the frame around the face makes `sweep_tilt` and `real_cardigan_P0` mostly
+live, but that transform also changed face scale, JPEG look and position, and it pulled two good clips down. The two
+liveness models see context around the box: crops of 2.7 and 4.0 times the box (`2.7_80x80_MiniFASNetV2`,
+`4_0_0_80x80_MiniFASNetV1SE`), taken on the frame squashed to 3:4 and shifted to stay inside it; the scale is reduced
+when the crop would be larger than the frame (`effective_scale`). That context may carry attack cues (bezel, paper
+edge), so every surroundings change has an attack side. Handoff 23 asked for a single-factor test. Fixed on 2026-12-16
+before any run.
+
+**Material** (stored boxes, so face pixels and boxes are identical across variants; per frame the largest face at 0.6
+or more): good real `far_upright_P0`, `sweep_lossless` (`lossless.csv`); weak real `sweep_tilt` (`tilt.csv`),
+`real_cardigan_P0` (full-size detector boxes, `variants/full/full_real_cardigan_P0__base.csv`, because the shipped
+detector finds no face there), `swap_photo_P0` real part 0 to 12.0 s; all every 10th frame. Attacks, every frame:
+`spoof_screen_fullframe_P0` from 4 s, `spoof_screen_close_P0` from 8 s, `spoof_photo_P0` 8 to 50 s.
+
+**Variants.** Inner region = the box grown by `m` times the box width on each side; only pixels outside change.
+T0 original (must reproduce the stored liveness); T1 replicated edges of the inner region, `m` = 0.25, 0.5, 1.0; T2
+flat mean colour of the inner region's 2 px border, `m` = 0.5; T3 Gaussian blur with sigma 0.2 times the box width
+outside, `m` = 0.5; T4 everything outside the box times 0.5 and times 1.5; T5 the whole frame shifted by 15 % of its
+width left and right, gaps replicated (frames where the face would leave the frame are skipped and counted).
+
+**Measurements.** Live share (score 0.5 or more) per model and for the mean, per clip and variant. Attack clips:
+fake-face live share and the events of the vote (shipped settings, cooldown 0, identity from the stored run, which
+the surroundings do not change) at 3 fps, 10 fps and every frame.
+
+**Outcomes (handoff 23).** Context drives the weak clips if on at least 2 of the 3 weak recordings T1 `m` = 0.5 moves
+the live share by 30 points or more; otherwise the E25 result was mostly scale, JPEG or position, and the surroundings
+line closes. Context is protective if on any attack clip T1 or T3 raises the fake-face live share by 10 points or
+more, or adds events at any rate. A: drives, not protective: a variant (D-entry, handoff 23 section 4). B: drives and
+protective: no variant; the least harmful transform and its cost are reported. C: does not drive: stop.
