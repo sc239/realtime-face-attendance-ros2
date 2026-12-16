@@ -1660,6 +1660,72 @@ surroundings (T2) makes every real face fail, 0 %. Like the E25 grey padding, th
 has texture and noise, so the optional `real_plainwall_P0` clip is the test of it. `spoof_photo_P0` stays rejected
 under every transform.
 
+## 7zq. Which stage gives out first under each condition? (E27, recogniser under degradation, 2026-12-16)
+
+Method in [D37](../decisions.md#d37-which-stage-gives-out-first-under-each-condition-e27-recogniser-under-degradation),
+fixed before any run. Simulated degradations of two recorded clips (`far_upright_P0`, `sweep_lossless`, 0 to 20 s,
+every 10th frame). The box comes from the shipped detector on the undegraded frame, so the recogniser is measured
+alone. 103 frames have a base box (43 of 60 and 60 of 60). A frame without an encoding counts as a miss. Scripts
+`e27.py` and `e27_analysis.py`, distances and the enrolled embedding stay in my private folder. i5-4570, CPU only, 3
+cores; the two clip files were written at 20:03 and 20:13 (file times).
+
+**Genuine side** (both clips pooled, 103 frames per row; only rows where something changes are shown, all other
+levels give 100 % below 0.6).
+| level | below 0.6 | below 0.5 | median distance |
+|---|---|---|---|
+| base | 100.0 % | 100.0 % | 0.269 |
+| dim1 / dim2 / dim3 | 99.0 / 70.9 / 0.0 % | 94.2 / 28.2 / 0.0 % | 0.351 / 0.561 / 0.762 |
+| gamma2.2 / gamma3.0 | 99.0 / 76.7 % | 96.1 / 33.0 % | 0.381 / 0.552 |
+| crf35 / crf42 | 93.2 / 66.0 % | 75.7 / 13.6 % | 0.440 / 0.573 |
+| contrast0.3 | 88.3 % | 32.0 % | 0.556 |
+| ramp0.15 | 100.0 % | 96.1 % | 0.385 |
+| noise20 | 98.1 % | 80.6 % | 0.400 |
+
+Blur 1 to 3, gain up to 3.0, colour casts, contrast 0.5 and 0.7, light ramp and noise 5 and 10 all stay at 100 %
+below 0.6. In every failing case, `sweep_lossless` falls first (dim2 51.7 %, gamma3.0 60.0 %, crf42 46.7 %;
+`far_upright_P0` 97.7, 100 and 93.0 %).
+
+**Face-width sweep** (undegraded frame rescaled): 100 % below 0.6 and below 0.5 at every width from 40 to 150 px.
+Median distance 0.291 at 40 px, 0.263 to 0.272 from 55 px up. Across this range, face size limits the detector and
+the 85 px liveness gate, not the recogniser.
+
+**Impostor side.** 6 113 cached LFW embeddings of 5 716 people against the enrolled P0 embedding (one):
+| tolerance | images matching P0 | people matching P0 |
+|---|---|---|
+| 0.6 (`match_tolerance`) | 36 (0.59 %) | 36 (0.63 %) |
+| 0.5 | 1 (0.02 %) | 1 (0.02 %) |
+
+Smallest impostor distance 0.499, 1st percentile 0.617. With an attendance list of a few people, 0.6 lets a stranger
+match P0 about 6 times in 1 000. 0.5 would cut that to about 2 in 10 000 but loses genuine frames under dim2,
+gamma3.0, crf35 and contrast0.3.
+
+**Limiting stage** (a stage fails below 90 %; detector = E20 detection rate of the shipped `small` detector, liveness =
+E20 live share of faces 85 px or wider, recogniser = this test; both clips pooled).
+| level | detector | liveness | recogniser | limiting |
+|---|---|---|---|---|
+| base | 86.5 % | 98.0 % | 100.0 % | detector |
+| dim1 | 62.2 % | 96.4 % | 99.0 % | detector |
+| dim2 | 64.2 % | 5.8 % | 70.9 % | liveness |
+| dim3 | 52.2 % | 13.4 % | 0.0 % | recogniser |
+| gamma1.6 | 71.2 % | 100.0 % | 100.0 % | detector |
+| gamma3.0 | 100.0 % | 100.0 % | 76.7 % | recogniser |
+| crf42 | 100.0 % | 100.0 % | 66.0 % | recogniser |
+| contrast0.3 | 100.0 % | 100.0 % | 88.3 % | recogniser |
+| warm | 35.5 % | 100.0 % | 100.0 % | detector |
+| strongwarm | 36.2 % | 100.0 % | 100.0 % | detector |
+| the other 15 E20 levels | 91.7 % or more in every stage | | | none |
+| noise5 / noise10 / noise20 | n/a | n/a | 100 / 100 / 98.1 % | none |
+
+On `far_upright_P0` the shipped detector finds no face in warm and strong warm (detection 0, so no liveness numbers),
+and the liveness column for those two levels comes from `sweep_lossless` alone. The base row fails on the detector
+because the `far_upright_P0` face is small for `small` (known from E20).
+
+**Reading.** Besides the base clip, the detector is the limiting stage in 4 of the 24 E20 levels (mild dimming, gamma 1.6, warm
+casts), liveness in 1 (dim2), the recogniser in 4 (the harshest dimming, gamma 3.0, CRF 42, contrast 0.3). The
+recogniser fails only under the strongest degradations, and there it fails before or with the other stages. The next
+improvement should aim at the detector (already the subject of D29 and the `small_then_full` retry), not at the
+recogniser.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.

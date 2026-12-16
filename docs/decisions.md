@@ -1236,3 +1236,11 @@ enrolled P0 embedding at 0.6 and 0.5 (unchanged by the degradation of P0's frame
 rate (shipped), liveness = E20 live share of faces 85 px or wider, recogniser = genuine share below 0.6 here. Both
 clips pooled. The first stage to fail (lowest share among those below 90 %) is the limiting stage; levels without E20
 numbers (noise) report the recogniser only.
+
+**Result** ([log 7zq](benchmarks/m0_baseline.md#7zq-which-stage-gives-out-first-under-each-condition-e27-recogniser-under-degradation-2026-12-16)).
+The recogniser holds at 100 % below 0.6 in 18 of the 27 levels, and at every face width from 40 to 150 px. It falls
+below 90 % only at dim2 (70.9 %), dim3 (0.0 %), gamma 3.0 (76.7 %), CRF 42 (66.0 %) and contrast 0.3 (88.3 %).
+Impostor side: 36 of 5 716 LFW people (0.63 %) come within 0.6 of P0, 1 (0.02 %) within 0.5. Limiting stage over the
+24 E20 levels: detector 4 (and the undegraded base), liveness 1, recogniser 4, none 15. **Decision:** the recogniser is not the weak link
+under ordinary degradation. `match_tolerance` stays at 0.6 (no default changes here). The next robustness work aims
+at the detector.
