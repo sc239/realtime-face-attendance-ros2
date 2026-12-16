@@ -1313,6 +1313,78 @@ seconds from the start of each recording (cooldown 300).
   how unstable such picks are. Proposal in [D31](../decisions.md#d31-a-strict-vote-profile-as-a-documented-option-proposal);
   the friend clips are its hold-out.
 
+## 7zk. Quality gates for too dark and too soft faces (E21, 2026-12-16)
+
+Method in [D28](../decisions.md#d28-quality-gates-for-too-dark-and-too-soft-faces-e21-offline), fixed before any
+statistic. Stored results CSVs and the E20 runs, no new model runs for the gates; the `small_then_full` runs of the
+safety table and of F2 were new (54 runs). Scripts `e21_modes.py`, `e21_stats.py`, `e21_analysis.py` and the full
+report stay in my private folder (the statistics pass decodes the clips). The darkened and blurred levels are
+simulation.
+
+**Thresholds** (15 real recordings, 19 276 faces 0.6 or more and 85 px or wider):
+
+| Gate | Threshold | Faces gated | First candidate breaking rule 2 | Leave one out |
+|---|---|---|---|---|
+| `L_min` (mean grey of the face box) | 24.4 (quantile 0.02 %) | 4 (`sweep_dim` 1, `backlight_P0` 3) | 28.0 (`far_upright_3_backlight_P0` logs later) | 14 of 15 pass; without `far_upright_3_backlight_P0` the fit gives 36.2 and that recording then fails rule 2 |
+| `S_min` (Laplacian variance, 112 px face) | 262 (quantile 0.98 %) | 189 (`tilt_backlight_P0` 165, `backlight_P0` 21, `accessories_P0` 3) | none up to 2 % | 15 of 15 pass; without `tilt_backlight_P0` the fit gives 306 and gates 337 of its 1 098 faces, still no later first event |
+
+On the 27 base clips both gates change no first event and no attack count, in the shipped mode and in
+`small_then_full` (the 10 stored runs).
+
+**Acceptance (handoff 19), events at 3 / 6 / 10 / 15 fps / every frame, cooldown 0:**
+
+| Check | No gate | With the gate | Verdict |
+|---|---|---|---|
+| `L_min`: close iPad replay, gamma 2.2, shipped | 1 / 0 / 0 / 0 / 0 | 1 / 0 / 0 / 0 / 0 (0 % of faces gated, median face grey 54) | fail |
+| `L_min`: same, gamma 2.2, `small_then_full` | 1 / 0 / 0 / 0 / 0 | 1 / 0 / 0 / 0 / 0 | fail |
+| `L_min`: same, gamma 3.0, shipped | 1 / 8 / 14 / 22 / 41 | 0 / 0 / 0 / 0 / 0 (24 % gated) | pass |
+| `L_min`: same, gamma 3.0, `small_then_full` | 0 / 9 / 13 / 20 / 36 | 0 / 0 / 0 / 0 / 0 (22 % gated) | pass |
+| `S_min`: full-frame replay, CRF 28 (both modes) | 18 / 35 / 63 / 64 / 132 | unchanged (0 % gated) | fail |
+| `S_min`: same, blur sigma 1 (both modes) | 17 / 36 / 46 / 68 / 123 | unchanged (0 % gated) | fail |
+| `S_min`: same, contrast 0.3 (both modes) | 28 / 58 / 95 / 146 / 288 | 27 / 54 / 90 / 137 / 268 (6 % gated) | fail |
+
+The two modes give the same counts under CRF 28, blur 1 and contrast 0.3: there the shipped detector misses only single
+frames, which the 1 s gap of the vote bridges.
+
+**Cost on the degraded real segments (simulation, every third frame):** `L_min` gates 100 % of the real faces at gamma
+2.2 and 3.0 and at dim levels 2 and 3, so no segment logs there (fail safe: silent, not wrong), and 25 % of
+`backlight_P0` at gamma 1.6 (first event 2.4 s instead of 2.0 s). `S_min` gates 62 % of `backlight_P0` and
+`far_upright_2_P0` at blur 1, and 100 % of most segments at blur 2 and contrast 0.3.
+
+**What it would take.** The replay faces at gamma 2.2 have a median grey of 54, brighter than the darkest real faces
+that must still log (rule 2 breaks at 28). A grey gate cannot separate them. The full-frame replay under compression,
+blur or low contrast stays sharper than the soft real faces (0 to 6 % of its faces fall below 262). A sharpness gate
+high enough to bite would silence real recordings first.
+
+**Safety finding per detector mode (handoff 19, item 2):** the close and full-frame iPad replays at base and the three
+gamma levels, every frame. Faces 0.6 or more; 85 px or wider; of those judged live; of those recognised as P0; events
+at 3 / 6 / 10 / 15 fps / every frame (cooldown 0); median face grey.
+
+| Clip | Mode | Level | Faces | 85 px+ | Live | Recognised | Events | Median grey |
+|---|---|---|---|---|---|---|---|---|
+| close | shipped | base | 586 | 556 | 0 | 0 | 0 / 0 / 0 / 0 / 0 | 112 |
+| close | shipped | gamma 1.6 | 576 | 546 | 11 | 11 | 0 / 0 / 0 / 0 / 0 | 76 |
+| close | shipped | gamma 2.2 | 559 | 529 | 72 | 72 | 1 / 0 / 0 / 0 / 0 | 54 |
+| close | shipped | gamma 3.0 | 481 | 450 | 111 | 86 | 1 / 8 / 14 / 22 / 41 | 38 |
+| close | `small_then_full` | base | 600 | 570 | 3 | 3 | 0 / 0 / 0 / 0 / 0 | 112 |
+| close | `small_then_full` | gamma 1.6 | 599 | 569 | 15 | 15 | 0 / 0 / 0 / 0 / 0 | 76 |
+| close | `small_then_full` | gamma 2.2 | 591 | 561 | 75 | 75 | 1 / 0 / 0 / 0 / 0 | 54 |
+| close | `small_then_full` | gamma 3.0 | 585 | 554 | 123 | 97 | 0 / 9 / 13 / 20 / 36 | 37 |
+| full-frame | shipped | base | 462 | 462 | 295 | 295 | 4 / 10 / 23 / 29 / 20 | 125 |
+| full-frame | shipped | gamma 1.6 | 322 | 322 | 130 | 130 | 0 / 0 / 2 / 5 / 5 | 88 |
+| full-frame | shipped | gamma 2.2 | 253 | 253 | 150 | 150 | 6 / 13 / 10 / 5 / 6 | 65 |
+| full-frame | shipped | gamma 3.0 | 260 | 260 | 222 | 222 | 6 / 21 / 43 / 62 / 127 | 40 |
+| full-frame | `small_then_full` | base | 599 | 599 | 419 | 419 | 11 / 15 / 39 / 36 / 19 | 127 |
+| full-frame | `small_then_full` | gamma 1.6 | 600 | 600 | 372 | 372 | 12 / 17 / 11 / 14 / 27 | 93 |
+| full-frame | `small_then_full` | gamma 2.2 | 600 | 600 | 465 | 465 | 19 / 35 / 61 / 29 / 45 | 72 |
+| full-frame | `small_then_full` | gamma 3.0 | 599 | 599 | 556 | 549 | 43 / 88 / 143 / 187 / 378 | 53 |
+
+Real `sweep_dim` for comparison: median face grey 81 (p10 75, p90 86) with the shipped boxes, 81 with the
+`small_then_full` boxes. So the close replay breaks only at levels darker than any real recording here: at gamma 1.6
+(grey 76, near `sweep_dim`) it gives 0 events in both modes. `small_then_full` does not change the close-replay finding,
+and it makes the full-frame replay worse at every level, because it finds the screen face in the frames the shipped
+detector misses.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
