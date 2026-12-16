@@ -22,9 +22,13 @@ app. Clicking "login" ran anti-spoofing and recognition on a single frame.
 | Recognition took the first match under the threshold, so file order mattered | Nearest enrolled face |
 | Hard-coded Windows paths, no tests, no packaging | ROS2 packages, parameters, launch file, 30 tests, CI on Humble and Jazzy, Docker |
 
-**Next** (tracked in [issues](https://github.com/sc239/realtime-face-attendance-ros2/issues?q=label%3Amilestone)):
-offline evaluation and latency benchmarks on recorded clips, camera calibration, replay regression tests in CI,
-a C++17 multi-face tracker with a Kalman filter, a C++ hot path, and 6-DoF head pose.
+**v2.1** (M1, 2026): offline evaluation of recorded clips (`eval_clip`), a scripted latency benchmark, a time-based vote, no
+liveness verdict for faces under 85 px, an optional detector input and name reuse, and a record of what was tried and
+rejected (below, and [docs/decisions.md](docs/decisions.md)).
+
+**Next** ([roadmap](docs/roadmap.md), [issues](https://github.com/sc239/realtime-face-attendance-ros2/issues?q=label%3Amilestone)):
+camera calibration, replay regression tests in CI, a C++17 multi-face tracker with a Kalman filter, a C++ hot path,
+6-DoF head pose, and a head-turn challenge against screen replays.
 
 <p align="center"><img src="docs/media/demo_t1_f1_f2.gif" width="270"
 alt="Debug image: green box on an enrolled real face, then red SPOOF boxes on a printed photo and a phone screen"></p>
@@ -34,6 +38,13 @@ a printed photo (red, SPOOF, 0.07) and a face on a phone screen (red, SPOOF, 0.1
 sample images (see Credits), captured with `scripts/capture_topic.py`, steps in [docs/running-tests.md](docs/running-tests.md).
 
 Developed and tested with ROS2 **Jazzy** in Docker. CI builds and tests on **Humble**, **Jazzy** and **Lyrical**.
+
+**Status and limits.** Every accuracy number here comes from recordings of **one person** with one webcam in one room
+(see "What was measured" below); an evaluation with other people is still to come. Known limitations: a
+[screen that fills the picture](#known-limitation-a-screen-that-fills-the-picture) can pass the liveness check,
+results [depend on the scene](#known-limitation-scene-dependence), [recognition margins](#known-limitation-recognition-margins)
+are measured on still photos only, and the [detector input](#detector-input-optional) trades missed faces against
+faster logging of screen replays.
 
 ## Architecture
 
@@ -253,6 +264,23 @@ frames per second are processed. So the default stays `small`, and `full` was no
 ([D17](docs/decisions.md#d17-detector-input-an-optional-parameter-default-small-e15),
 [log 7zb](docs/benchmarks/m0_baseline.md#7zb-safety-re-check-of-small_then_full-attack-clips-light-and-accessories-e15-2026-12-15)).
 
+### What was measured, and what was not
+
+All recordings show one person (the author), with one webcam at 640x480, in one room, evaluated on an i5-4570, CPU only.
+22 recordings are labelled real or fake part by part ([liveness_labels.csv](docs/benchmarks/liveness_labels.csv)).
+
+| | Measured | Not measured |
+|---|---|---|
+| Camera | one webcam at 640x480; one clip also as an H.264 stream | other cameras, lenses and resolutions |
+| Light | ceiling light at night, a desk lamp on the face, a dimmed room, a window behind the person | daylight from the side, outdoors, coloured light, crops darker than grey 80 of 255 at 85 px or wider ([D21](docs/decisions.md#d21-no-brightening-of-dark-crops-e18-rejected)) |
+| Distance | face widths from 40 px (the smallest box kept) to more than 200 px; liveness verdicts from 85 px | |
+| Pose and look | head tilt and turn, glasses, sunglasses, cap, scarf | masks, heavy make-up |
+| Attacks | photos on a phone and an iPad, iPad videos at arm's length, close, and filling the picture | printed photos (except the Minivision sample image), masks, other phones and screens, other people's faces |
+| People | one enrolled person; 5715 public still photos (LFW) as strangers | strangers in front of the webcam, several people in view at once |
+
+So the package is not shown to work in "any lighting": it worked in the conditions on the left and is untested in the
+conditions on the right.
+
 ### Known limitation: a screen that fills the picture
 
 The anti-spoofing models do **not** reliably stop a good video of an enrolled person on a screen that fills most of the
@@ -300,6 +328,37 @@ low, so this does not fix the set-up. Place the camera so the face is near the c
 and check that a test person is logged before relying on it
 ([log 7za](docs/benchmarks/m0_baseline.md#7za-one-camera-set-up-no-face-found-low-liveness-e15-e13-2026-12-15)).
 
+## What was tried and rejected
+
+Each of these was judged by a rule fixed before the numbers; none passed, so nothing was changed.
+
+- **Other thresholds, vote means, crops and per-model weights against the full-frame screen**
+  ([D14](docs/decisions.md#d14-no-change-against-the-full-frame-screen-attack-yet-b14),
+  [log 7p](docs/benchmarks/m0_baseline.md#7p-the-full-frame-screen-can-the-existing-models-stop-it-b14-e9-e12)):
+  6 crops, 6 weightings of the two models, 15 pairs of crops, 4 thresholds and 5 vote means, 1020 settings in all.
+  0 pass; 454 stop every fake but break at least 3 checks on real recordings. Asking both models to agree does not help:
+  both say live at the same time in 371 of 941 fake faces. The closest setting, a vote mean of 0.85, is offered as an
+  optional stricter setting above.
+- **Another anti-spoofing model**, MiniFAS ONNX from suriAI/face-antispoof-onnx (D14,
+  [log 7u](docs/benchmarks/m0_baseline.md#7u-another-anti-spoofing-model-minifas-onnx-from-suriaiface-antispoof-onnx-b14-experiment)):
+  it stops the full-frame screen (0 of 941 fake faces live) but judges 1 of 3945 real faces in backlight live and lets
+  308 of 392 faces of a photo on a phone through. Of 70 settings, alone or averaged with today's score, none passes.
+- **A larger or smaller face box before the liveness crop**
+  ([D19](docs/decisions.md#d19-the-face-box-size-is-not-a-safe-lever-for-liveness-e16-closed),
+  [log 7zc](docs/benchmarks/m0_baseline.md#7zc-liveness-and-the-size-of-the-face-box-e16-e17-2026-12-15)): growing the box
+  by 1.08 or 1.15 moves the full-frame fake by +0.4 and -0.4 points. Shrinking it to 0.85 raises a weak real recording by
+  30.4 points but both screen fakes by 18.3 points, so the box size moves real and fake faces the same way.
+- **Averaging over three box sizes** (0.92, 1.0, 1.08;
+  [D20](docs/decisions.md#d20-no-averaging-over-box-jitters-e17-rejected)): at most +4.7 points on a real recording,
+  -2.0 points on the dim one, and 42.7 ms more per face (62.8 against 20.2 ms, i5-4570, CPU only).
+- **Brightening dark crops** by gamma or CLAHE ([D21](docs/decisions.md#d21-no-brightening-of-dark-crops-e18-rejected),
+  [log 7zd](docs/benchmarks/m0_baseline.md#7zd-brightening-dark-crops-before-the-liveness-models-e18-2026-12-15)): the weak
+  recordings are not dark at the crop (3 of 1447 crops below grey 80 in the dim one), no weak recording moved by more than
+  0.3 points, and CLAHE lowered real faces in backlight by up to 24.5 points.
+
+The weak recordings are therefore not explained by the box or the brightness of the crop; a cause in the scene is
+unproven. The next steps are in the [roadmap](docs/roadmap.md).
+
 ## Performance
 
 Measure on your own machine; each node logs its FPS and processing time every 5 s. Useful commands:
@@ -313,13 +372,16 @@ ros2 topic hz /face_attendance/faces_verified
 |---|---|---|
 | Detection + liveness per frame, standalone code (weights reloaded per call) | 2-core cloud CPU | 76.5 ms |
 | Detection + liveness per frame, this package | 2-core cloud CPU | 17.3 ms |
+| Camera image to verified faces, bag replayed at recorded speed (`scripts/bench_latency.sh`, 3 runs, commit `4f0da11`) | i5-4570, CPU only | p50 1365 to 1629 ms, including queue wait; 60 to 69 % of the 10.8 to 12.1 images per second processed |
 | End-to-end pipeline FPS | _your machine_ | _fill in_ |
 
 Offline evaluation of a recording, every frame and repeatable: `ros2 run face_attendance eval_clip run <video|bag> <prefix>`
 (see [docs/running-tests.md](docs/running-tests.md)).
 
 First hand measurements on an i5-4570 (CPU only), including accuracy sweeps over distance, head pose, light and
-stream compression: [docs/benchmarks/m0_baseline.md](docs/benchmarks/m0_baseline.md). Scripted latency numbers follow in M1.
+stream compression: [docs/benchmarks/m0_baseline.md](docs/benchmarks/m0_baseline.md). Scripted latency method:
+[D6](docs/decisions.md#d6-how-latency-is-measured-a6-baseline-script); numbers in
+[log 7l](docs/benchmarks/m0_baseline.md#7l-latency-baseline-in-the-quiet-xfce-session-2026-12-14-pre_a3_xfce-commit-4f0da11).
 
 ## Tests
 

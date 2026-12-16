@@ -609,7 +609,9 @@ shipped pass finds (liveness median 0.700 against 0.535, D17). Hypothesis: the f
 liveness crop differs.
 
 **Evidence** ([log 7zc](benchmarks/m0_baseline.md#7zc-liveness-and-the-size-of-the-face-box-e16-e17-2026-12-15)):
-- On real faces the full-size boxes are 1 to 5 % wider and 5 to 10 % taller than the shipped boxes (E16a).
+- On real faces the full-size boxes are 1 to 5 % wider and 5 to 10 % taller than the shipped boxes (E16a). On the
+  full-frame fake (`spoof_screen_fullframe_P0` from 4 s, 941 paired faces) the width ratio full over small has median
+  1.11, 10th percentile 1.05 and 90th percentile 1.17.
 - Growing the box by 1.08 or 1.15 moves the live share of the full-frame fake by +0.4 and -0.4 points (E16b), so the
   hypothesis is refuted: the added faces score higher because they come from other frames.
 - Shrinking the box to 0.85 raises the real face of `swap_photo_P0` by 30.4 points, but raises both screen fakes by
@@ -619,6 +621,10 @@ liveness crop differs.
 not run, against the plan in D18: the only direction with an effect above 10 points raises the fake live share by
 far more than the 2 points that acceptance rule 2 allows (already 4.3 points at 0.92 on the full-frame fake), and the
 hypothesis it was meant to fix is refuted. Spending the evening on fitting would only find a value that fails rule 2.
+The E16c condition (a box change that moves a real clip by more than 10 points) was met in the letter by 0.85
+(`swap_photo_P0` real +30.4), but the same shrink lifted the fake faces by 18.3 points on both screen attacks, so the
+effect is not separable from the attack. A canonical box rule fitted on half the clips would fail rule 2 on the
+other half. The reviewer confirmed skipping E16c on 2026-12-16.
 
 **Revisit** only with more attack recordings from another device, if a box rule is proposed for another reason.
 
@@ -653,8 +659,29 @@ alternating rounds, load 3.8 at the start), so 42.7 ms more.
 also be a poor design for a node.
 
 **What this closes.** E16 to E18 found no input change that helps the weak recordings: neither the box (D19), nor
-averaging (D20), nor brightness. The cause of the weak scores in the weak camera set-up and `sweep_tilt` lies in what
-the models see in the scene, not in these inputs. Next candidates, not built: the lens clips that separate clothing,
+averaging (D20), nor brightness. The weak scores in the weak camera set-up and `sweep_tilt` are not explained by the
+box or by the brightness of the crop. A cause in the scene (clothing, background, pose) fits E16 to E18 but is
+unproven; the lens clips would test it. Next candidates, not built: the lens clips that separate clothing,
 background and pose (handoff 13), another anti-spoofing model, an active check (D16).
 
 **Revisit** if a recording with genuinely dark faces (below grey 80 at 85 px or wider) shows real faces judged not live.
+
+## D22. Release readiness of v2.1.0-rc.1 (R1)
+
+**Context.** Before PR #14 goes to main and the pre-release is tagged, the defaults, the privacy of the tracked files
+and the README are checked (handoff 17, R1).
+
+**Checks (2026-12-16, on top of `d9d6d41`).**
+- Defaults: `git diff 1e11072 HEAD -- face_attendance/config/params.yaml` adds only `detector_input: "small"`. The 21
+  defaults declared in the three nodes match `params.yaml` and the parameter table of the project guide.
+- Privacy: the only tracked images, videos or per-face data files are Minivision's three sample images, the demo GIF
+  and `docs/benchmarks/liveness_labels.csv` (labels per clip part, no faces). No `eval_clip` command writes into the
+  repository by default: every output path comes from a required argument, and `rescore` writes CSV files only
+  (next to the run, or `--out-dir`). `.gitignore` now also ignores evaluation outputs and recordings.
+- History: `db/swarnava.pickle` (1174 bytes, one face embedding of the v1 app) was added and removed on 2024-10-02
+  and is in the history of main, `v1.0` and `v2.0`. It is not in the tree. Removing it would rewrite main's history,
+  which the project rules forbid, so it is left and reported to the owner.
+
+**Decision.** R1 passes; the README now states the scope of the tests, the limitations and the rejected options.
+
+**Revisit** if the owner decides to purge the old embedding from history.
