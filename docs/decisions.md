@@ -984,6 +984,35 @@ gives 0 full-frame events but leaves `far_upright_2_P0` silent at 3, 6 and 10 fp
 **Why a proposal only.** The cell was chosen in-sample out of 300; D26's leave one out found no cell admissible for
 most held-out parts. The friend clips are the hold-out: the profile is evaluated there before it is documented.
 
+## D32. Do the natural weak phases match a simulated factor? (E24)
+
+**Context.** E19b's sheets found the low-live phases of `sweep_dim` brighter and flatter, and E19 gave a luminance
+AUC of 0.12 there (live faces darker): washed-out exposure is a candidate. E20 found overexposure breaking real faces
+only at gain 3.0 and low contrast breaking nothing. Handoff 20 asked whether a natural shift is as big as a simulated
+one that breaks liveness. Fixed on 2026-12-16 before any statistic was computed; it uses the statistics pass of E21
+(D28): `luma`, `contrast`, `highlight`, `shadow`, `sat`, `red` (plus `soft`, reported only).
+
+**Natural phases** (faces of 0.6 or more and 85 px or wider, 5 s bins; a bin is low below 50 % live and high at 75 %
+or more):
+- `sweep_dim` (stf boxes, as E19): low bins against its high bins.
+- `sweep_tilt` (shipped boxes): it has no high bin, so its low bins against the high bins of `sweep_lossless`, recorded
+  in the same session on 2026-12-11 (shipped boxes).
+- `swap_photo_P0` real parts 0 to 12.0 s and 31.6 s to the end (D30; stf boxes): low bins against its high bins.
+- `real_cardigan_P0` (full-size boxes, the shipped detector finds none): no high bin and no strong recording in the same
+  session (`real_nocardigan_P0` is weaker still), so absolute values only, no rule.
+
+Natural shift of a statistic = median over the low-bin faces minus median over the high-bin faces.
+
+**Simulated levels.** E20 runs (shipped mode, every third frame) on the six real segments: F1, F2, F3, F5 and F8 at each
+level. Simulated shift = median over the level's faces minus median over the base faces of the same six segments; live
+share pooled over the six.
+
+**Rule.** A level explains a natural low phase if its shift matches the natural shift within 20 % (absolute difference
+at most 0.2 times the natural shift) on at least 3 of the 6 statistics, and its live share is within 15 points of the
+low phase's live share. Outcome A: some level explains `sweep_dim`; the cause gets a name and a fail-safe gate or a
+README requirement is proposed. Outcome B: none does; the cause is outside the simulated families, and the lens clips and
+today's recordings are the next evidence. Nothing is built.
+
 ## D33. Re-save the liveness weights in the zip format and load them with `weights_only=True`
 
 **Context.** On 2026-12-16 pip began to install torch 2.16.0 on Jazzy and Lyrical (2.15.0 earlier that day). torch
