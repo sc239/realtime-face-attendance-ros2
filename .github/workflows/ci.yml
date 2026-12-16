@@ -22,6 +22,12 @@ jobs:
         with:
           path: src/realtime-face-attendance-ros2
 
+      - name: No faces or private data tracked
+        working-directory: src/realtime-face-attendance-ros2
+        run: |
+          if command -v git >/dev/null; then git config --global --add safe.directory "$PWD"; fi
+          scripts/check_no_faces.sh
+
       - name: Install ROS dependencies
         run: |
           apt-get update
