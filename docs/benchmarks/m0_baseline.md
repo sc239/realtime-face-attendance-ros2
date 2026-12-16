@@ -1428,6 +1428,40 @@ on the base clips and adds no face on any attack part, and it lifts dim 1 to 81 
 warm cast, which is not dark. `small_then_full` remains the only variant that passes, held back by B14 (it adds 2 359
 faces on the attack parts, 272 of them 85 px or wider).
 
+## 7zm. Do the natural weak phases match a simulated factor? (E24, 2026-12-16)
+
+Method in [D32](../decisions.md#d32-do-the-natural-weak-phases-match-a-simulated-factor-e24), fixed before any statistic.
+Statistics from the E21 pass (faces 0.6 or more and 85 px or wider). Script `e24.py` in my private folder. The levels
+are simulation; the phases are real recordings.
+
+**Natural phases** (medians; shift = low bins minus high bins):
+
+| Phase | Low bins (faces, live) | High bins (faces, live) | Shift: grey, contrast, highlight, shadow, saturation, red |
+|---|---|---|---|
+| `sweep_dim` (stf boxes) | 10 to 25 s (392, 14 %) | the other 9 bins (1 078, 93 %) | +6.9, -0.2, +0.004, 0, -1.7, -0.003 |
+| `sweep_tilt` against `sweep_lossless` | all 12 bins (1 707, 17.5 %) | all 13 bins of `sweep_lossless` (1 787, 96 %) | +8.5, +3.3, 0, 0, +21.2, +0.046 |
+| `swap_photo_P0` real parts (stf boxes) | 5 to 15 s (210, 40 %) | 35 to 40 s (151, 89 %) | +0.8, -0.7, 0, -0.002, -1.0, +0.002 |
+| `real_cardigan_P0` (full boxes) | 5 to 20 s (451, 30 %), no high bin | none | absolute: grey 66, contrast 27, saturation 61, red 0.345 |
+
+**Simulated levels** (E20, shipped mode, six real segments, every third frame; base: 1 068 faces, 98 % live). Live share
+and the best match count over the three phases:
+
+| Level | Live | Grey shift | Best match |
+|---|---|---|---|
+| F1 dim 1 / 2 / 3 | 96 / 34 / 23 % | -33 / -46 / -54 | 1 of 6 |
+| F2 gamma 1.6 / 2.2 / 3.0 | 100 / 100 / 100 % | -35 / -50 / -58 | 2 of 6 (`sweep_tilt`, gamma 2.2) |
+| F3 blur 1 / 2 / 3 | 99 / 96 / 80 % | 0 / 0 / 0 | 2 of 6 |
+| F5 contrast 0.7 / 0.5 / 0.3 | 99 / 100 / 98 % | +19 / +31 / +43 | 2 of 6 |
+| F8 gain 1.5 / 2.0 / 3.0 | 77 / 70 / 63 % | +33 / +66 / +117 | 1 of 6 |
+
+No level matches 3 of the 6 statistics for any phase, and none comes within 15 points of a low phase's live share
+while matching even 2 (the closest live shares, dim 2 and dim 3, shift grey the other way). The matches that do occur
+are on statistics that are zero in both (highlight, shadow). **Outcome B:** the weak phases are not explained by any
+simulated family. In `sweep_dim` the low bins are slightly brighter (+7 grey, about 9 %) and otherwise the same, far
+smaller than any level that hurts liveness (gain 1.5 adds +33). E19b's "flatter" does not hold on these statistics
+(contrast -0.2). The cause lies outside exposure, blur, contrast and colour cast as simulated; the lens clips and
+today's recordings are the next evidence.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
