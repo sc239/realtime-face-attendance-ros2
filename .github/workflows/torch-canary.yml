@@ -22,7 +22,6 @@ jobs:
       matrix:
         ros_distro: [humble, jazzy, lyrical]
     runs-on: ubuntu-latest
-    container: ros:${{ matrix.ros_distro }}-ros-base
     defaults:
       run:
         shell: bash
@@ -32,27 +31,44 @@ jobs:
           path: src/realtime-face-attendance-ros2
           ref: ${{ inputs.ref }}
 
+      # The pull script comes from the workflow's own commit, since the commit under test may predate it.
+      - uses: actions/checkout@v4
+        with:
+          path: ci-scripts
+          sparse-checkout: .github/scripts
+
+      # Pulled by a step with retries and mirrors, as in ci.yml (D41).
+      - name: Pull the ROS image
+        run: ci-scripts/.github/scripts/pull_ros_image.sh "${{ matrix.ros_distro }}"
+
+      - name: Start the ROS container
+        run: docker run -d --name ros -v "$GITHUB_WORKSPACE":/ws -w /ws "$ROS_IMAGE" sleep infinity
+
       - name: Install ROS dependencies
         run: |
-          apt-get update
-          apt-get install -y python3-pip
-          rosdep update --rosdistro "$ROS_DISTRO"
-          rosdep install --from-paths src --ignore-src -y --rosdistro "$ROS_DISTRO"
+          docker exec ros bash -ec '
+            apt-get update
+            apt-get install -y python3-pip
+            rosdep update --rosdistro "$ROS_DISTRO"
+            rosdep install --from-paths src --ignore-src -y --rosdistro "$ROS_DISTRO"'
 
       - name: Build
         run: |
-          source /opt/ros/$ROS_DISTRO/setup.bash
-          colcon build --event-handlers console_direct+
+          docker exec ros bash -ec '
+            source /opt/ros/$ROS_DISTRO/setup.bash
+            colcon build --event-handlers console_direct+'
 
       - name: Install the newest PyTorch (CPU)
         run: |
-          PIP_FLAGS=""
-          if [ "$ROS_DISTRO" != "humble" ]; then PIP_FLAGS="--break-system-packages"; fi
-          python3 -m pip install $PIP_FLAGS --upgrade torch --index-url https://download.pytorch.org/whl/cpu
-          python3 -c "import torch; print('torch', torch.__version__)"
+          docker exec ros bash -ec '
+            PIP_FLAGS=""
+            if [ "$ROS_DISTRO" != "humble" ]; then PIP_FLAGS="--break-system-packages"; fi
+            python3 -m pip install $PIP_FLAGS --upgrade torch --index-url https://download.pytorch.org/whl/cpu
+            python3 -c "import torch; print(\"torch\", torch.__version__)"'
 
       - name: Test
         run: |
-          source /opt/ros/$ROS_DISTRO/setup.bash
-          colcon test --event-handlers console_direct+
-          colcon test-result --verbose
+          docker exec ros bash -ec '
+            source /opt/ros/$ROS_DISTRO/setup.bash
+            colcon test --event-handlers console_direct+
+            colcon test-result --verbose'
