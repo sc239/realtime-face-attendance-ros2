@@ -1321,3 +1321,27 @@ weak recordings rank 5, 3 and 12 (ring) and 8, 3 and 9 (face minus ring) of 18. 
 the same. **H1 is not supported.** The backlight clips, whose faces are darkest against their surroundings, are
 99.9 to 100 % live. The controlled bright and dark background clips are not proposed. Exposure guidance in the
 backlog loses the support H1 would have given it.
+
+## D40. Can a prompted head turn be verified at our frame rate? (E29, design spike, no product code)
+
+**Context.** The backlog ranks the head-turn challenge second ([roadmap](roadmap.md)): it is the only item that can
+close the full-frame replay. Before any branch, handoff 24 asks whether a turn of about 25 degrees in a random
+direction can be detected within 3 s, with a false-pass rate that can be stated, at about 4.8 Hz. Fixed on
+2026-12-16 before the run.
+
+**Material.** Stored boxes (largest face at 0.6 or more). `pose_grid_P0` has deliberate turns (left at about 30 s,
+centre about 42 s, right 45 s, further right 50 s). The clips without a prompted turn are `sweep_lossless`,
+`sweep_tilt`, `far_upright_P0` and the full-frame replay `spoof_screen_fullframe_P0` from 4 s. Yaw per frame from the
+dlib 68-landmark model and `solvePnP` on six landmarks (the E25 code), then thinned to 4.8 Hz on the fixed grid of
+`evaluation.subsample`.
+
+**Measurements.** Per clip at 4.8 Hz: yaw range (5th to 95th percentile), and noise as the standard deviation of yaw
+minus its 1 s running median. Turn rule: a challenge at time t0 with direction d; the baseline is the median yaw over
+[t0 - 1 s, t0). The turn passes if, within 3 s after t0, at least 2 consecutive samples have yaw beyond the baseline by
+25 degrees or more in direction d. Genuine side: on `pose_grid_P0`, each deliberate turn found in the yaw track
+(amplitude and the delay from the turn's start, where yaw first leaves the baseline by 5 degrees, to the pass).
+False pass: in the four clips without a prompted turn, challenges at every 0.5 s and both directions; the share that
+passes, per clip. A replay that turns at random would pass a single random challenge half of the time when it turns;
+that bound is stated, not measured.
+
+**What may follow.** A number only. Any branch with a challenge is product code and needs the owner's approval.
