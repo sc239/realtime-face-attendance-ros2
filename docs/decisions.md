@@ -886,3 +886,44 @@ every frame). Synthetic, one person, one device. The runs took about 4 h 15 min 
 **Decision.** No default or code change (measurement only). The dark-screen risk goes into the README's known limitation as
 an untested condition, and a real dark-room screen replay goes before any of the fixes above. The F1/F2 numbers are not
 claims about real low light.
+
+## D28. Quality gates for too dark and too soft faces (E21, offline)
+
+**Context.** E20 (D27) found that darkened frames can make the close iPad replay pass (simulation) and that softer
+frames make the full-frame replay pass more often. Like the 85 px gate (`too_far`: shown, no vote), a face that is too
+dark or too soft could get no vote. That needs no model change and fails safe: a slow check-in instead of a wrong one.
+Handoff 19 asked for it, offline, with the rules below. Everything here was fixed on 2026-12-16 before any statistic
+was computed.
+
+**Statistics per face** (det score 0.6 or more and 85 px or wider, the faces that vote), from the decoded frames and the
+boxes of the stored results CSVs, no models: `luma` = mean grey value (0 to 255) of the face box clipped to the image;
+`soft` = variance of the Laplacian (kernel 3, 64-bit) of the grey face box resized to 112 by 112 (area interpolation),
+so it does not depend on the face size. For E24 the same pass also stores `contrast` (standard deviation of grey),
+`highlight` (share of box pixels with grey 235 or more), `shadow` (share with grey 20 or less), `sat` (mean HSV
+saturation, 0 to 255) and `red` (R divided by R + G + B).
+
+**Gate.** A face with `luma` below `L_min` or `soft` below `S_min` counts like `too_far` in the vote simulation (no vote).
+
+**Thresholds, not tuned on attacks.** Fitted on the 15 real recordings of `liveness_labels.csv` (stored shipped runs,
+every frame). A threshold passes if (1) at most 1 % of the pooled faces of these recordings are gated and (2) on every
+recording and at 3, 6, 10, 15 fps and every frame (cooldown 300 s), a recording that logs the enrolled person without
+the gate still logs, with its first event at most 0.2 s later. Candidates: the quantiles 0 %, 0.02 %, ..., 2 % of the
+statistic over the faces of all 15 recordings (101 values); `L_min` and `S_min` are the largest passing candidates,
+each fitted alone (the other gate off). A face is gated if its value is below the threshold. Leave one out: each of the 15 recordings in turn is left out, the threshold is fitted on the other 14, and the
+left-out recording is checked with rule (2) and its gated share is reported. `sweep_tilt` is the known failure and
+never logs; it counts for rule (1) only.
+
+**Evaluation.** (a) Base: all 27 clips, shipped mode (and `small_then_full` where a stored run exists, 10 clips): real
+first events, and events on the 8 attack parts (the 7 fake parts of `liveness_labels.csv` and the photo part of
+`swap_photo_P0`), cooldown 0, at the 5 rates, with no gate, each gate and both. (b) E20: F1, F2, F3, F4, F5, real and
+attacks, shipped mode, every third frame (3, 5 and 10 fps) and the every-frame runs; `small_then_full`: F2 on all 10
+segments (every third frame), the close and full-frame screens at base and the three gamma levels on every frame, and
+the full-frame screen at CRF 28, blur 1 and contrast 0.3 on every frame. **Deviation from handoff 19, for time:** F1,
+F3, F4 and F5 are not rerun in `small_then_full` except for those three full-frame runs.
+
+**Acceptance (handoff 19).** `L_min` passes if `spoof_screen_close_P0` at gamma 2.2 and 3.0 goes back to 0 events at
+every rate in both modes, with the no-harm rule. `S_min` passes if the full-frame events on every frame under CRF 28,
+blur sigma 1 and contrast 0.3 fall to at most the base count (20) or by at least half, with the no-harm rule. If a gate
+fails, the report says what it would take. The cost on degraded real segments (faces gated, first events) is reported.
+Output: thresholds, share of faces gated per clip, the tables, and a proposal only (optional parameters
+`min_face_luma` and `min_face_sharpness`, default off). No product code.
