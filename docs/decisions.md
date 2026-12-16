@@ -973,6 +973,10 @@ autogain fails (1) on the warm cast (2 of 6) but passes (2) and (3), adds no fac
 1 ms a frame; both fails (2) like grayworld. **Decision:** stop here, as fixed above; nothing is built. Autogain alone
 is noted as the cheap partial fix for dim scenes, should a later test need one.
 
+**Follow-up (handoff 21, [log 7zn](benchmarks/m0_baseline.md#7zn-e22-follow-up-each-normalisation-per-family-and-autogain-on-the-darkened-attacks-2026-12-16)).**
+Autogain lowers detection under pure gamma darkening (median 100 to 80.5 % at gamma 3.0), and on the darkened attacks
+it adds wrong entries at 3 fps (close replay at gamma 3.0: 1 to 4). It is not a safe fix for darkness; no proposal.
+
 ## D30. The boundaries of `swap_photo_P0`, from the frames
 
 **Context.** E19b found the phone photo in view inside the "real part 0 to 13 s" of `swap_photo_P0`. Handoff 20 asked to

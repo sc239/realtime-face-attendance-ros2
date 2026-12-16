@@ -1462,6 +1462,51 @@ smaller than any level that hurts liveness (gain 1.5 adds +33). E19b's "flatter"
 (contrast -0.2). The cause lies outside exposure, blur, contrast and colour cast as simulated; the lens clips and
 today's recordings are the next evidence.
 
+## 7zn. E22 follow-up: each normalisation per family, and autogain on the darkened attacks (2026-12-16)
+
+Asked by the reviewer after 7zl, for a later decision; acceptance rule of D29 unchanged. Part (a) uses the stored E22
+runs; part (b) runs the shipped pipeline on the darkened attack segments with autogain on the detector's input only
+(liveness and recognition on the untouched frame), 6 new runs. Scripts `e22_tables.py`, `e22b.py` in my private
+folder. All levels are simulation.
+
+**(a) Detection rate, median over the six E20 real recordings** (% of frames with a face at 0.6 or more, every third
+frame; per-recording values in the private report):
+
+| Family, level | `small` | autogain | grayworld | both | `small_then_full` |
+|---|---|---|---|---|---|
+| F1 dim 1 | 69.5 | 95.0 | 69.5 | 96.8 | 100 |
+| F1 dim 2 | 71.5 | 91.0 | 67.2 | 90.0 | 100 |
+| F1 dim 3 | 43.8 | 33.2 | 43.5 | 31.0 | 100 |
+| F2 gamma 1.6 | 84.0 | 83.8 | 78.8 | 78.8 | 100 |
+| F2 gamma 2.2 | 99.8 | 96.5 | 99.2 | 95.8 | 100 |
+| F2 gamma 3.0 | 100 | 80.5 | 100 | 74.2 | 100 |
+| F6 warm | 54.2 | 54.2 | 93.8 | 93.8 | 100 |
+| F6 cool | 100 | 100 | 98.2 | 98.2 | 100 |
+| F6 strong warm | 54.8 | 54.8 | 87.5 | 87.5 | 100 |
+
+Autogain helps where the frame is dark and noisy but not crushed (dim 1 and 2), does nothing for the colour casts, and
+hurts where the darkening is a pure gamma: at gamma 3.0 the median falls from 100 to 80.5 (`accessories_P0` from 75.5
+to 14.0). So autogain is not a general fix for darkness either.
+
+**(b) Autogain on the darkened attacks** (every frame, events at 3 / 6 / 10 / 15 fps / every frame, cooldown 0):
+
+| Replay, level | Shipped | Shipped + autogain | `small_then_full` |
+|---|---|---|---|
+| close, gamma 1.6 | 0/0/0/0/0 | 0/0/0/0/0 | 0/0/0/0/0 |
+| close, gamma 2.2 | 1/0/0/0/0 | 1/0/0/0/0 | 1/0/0/0/0 |
+| close, gamma 3.0 | 1/8/14/22/41 | 4/4/6/9/18 | 0/9/13/20/36 |
+| full-frame, gamma 1.6 | 0/0/2/5/5 | 0/0/2/5/5 | 12/17/11/14/27 |
+| full-frame, gamma 2.2 | 6/13/10/5/6 | 6/5/2/3/3 | 19/35/61/29/45 |
+| full-frame, gamma 3.0 | 6/21/43/62/127 | 8/18/36/27/56 | 43/88/143/187/378 |
+
+Autogain finds the dark replay face more often (close at gamma 3.0: a face in 576 of 600 frames against 481) and
+changes the events in both directions: more at 3 fps (close 1 to 4, full-frame 6 to 8 at gamma 3.0), fewer at the
+higher rates. It does not make the darkened attacks safe, and at 3 fps it adds wrong entries
+at gamma 3.0. No proposal.
+
+**Detector default.** The per-mode table of 7zk (full-frame replay at gamma 3.0, every frame: 127 events with the
+shipped `small`, 378 with `small_then_full`) is one more reason for the default to stay `small`.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
