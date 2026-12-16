@@ -1218,7 +1218,14 @@ it lifts only one weak clip. Two simulated side findings are recorded, not acted
 raise the fullframe screen attack from 15 to 50 events at 3 fps. Flat uniform surroundings (T2) make every real face
 fail. The owner's approval of an experimental variant (handoff 23) is not used.
 
-## D37. Which stage gives out first under each condition? (E27, recogniser under degradation)
+**Count of transforms that let an attack through** (added 2026-12-16 after review, handoff 24). Rule: more events
+than T0 on any attack clip at any of the three rates (3 fps, 10 fps, every frame). 7 of the 9 transforms do: T1 at
+`m` 0.25, 0.5 and 1.0, T3, T4 x0.5, and both T5 shifts (full-frame screen 37 to 72 events at every frame only). Only
+T2 and T4 x1.5 do not. The first report counted two; the table in log 7zp has the full count. The reach of the cue
+was also measured: T1 at `m` 0.5 has almost the full effect, `m` 1.0 almost none. So the cue lies between about 0.5
+and 1 box width from the face edge, inside the 2.7 crop. This changes neither the outcome nor the decision.
+
+## D37. Which stage gives out first under degradation? Detector and recogniser tie (E27)
 
 **Context.** E20 (D27) measured detection and liveness under degradation, not the recogniser. Handoff 23 asked which
 stage is the weakest link, so the next improvement aims there. Fixed on 2026-12-16 before any run.
@@ -1241,6 +1248,13 @@ numbers (noise) report the recogniser only.
 The recogniser holds at 100 % below 0.6 in 18 of the 27 levels, and at every face width from 40 to 150 px. It falls
 below 90 % only at dim2 (70.9 %), dim3 (0.0 %), gamma 3.0 (76.7 %), CRF 42 (66.0 %) and contrast 0.3 (88.3 %).
 Impostor side: 36 of 5 716 LFW people (0.63 %) come within 0.6 of P0, 1 (0.02 %) within 0.5. Limiting stage over the
-24 E20 levels: detector 4 (and the undegraded base), liveness 1, recogniser 4, none 15. **Decision:** the recogniser is not the weak link
-under ordinary degradation. `match_tolerance` stays at 0.6 (no default changes here). The next robustness work aims
-at the detector.
+24 E20 levels by the rule above (lowest share among the failing stages): detector 4 and recogniser 4, a tie; liveness 1,
+none 15. The detector also fails on the undegraded `far_upright_P0`. By pipeline order (first failing stage) it would
+be detector 6, recogniser 3. The face-width sweep rescaled the frame and the stored box without running the detector,
+so it tests the embedder only, not the pipeline. **Decision:** no stage is singled out. The detector fails at mild
+conditions (light dimming, gamma 1.6, colour casts, a small face), and the recogniser only at the harshest. How often
+each condition occurs in a real room is not measured. `match_tolerance` is the subject of D38; no default changes here.
+
+*Corrected on 2026-12-16 after review (handoff 24).* The first version read "the recogniser is not the weak link"
+and "the next robustness work aims at the detector". Its own count was a tie, so the title and decision now say so.
+

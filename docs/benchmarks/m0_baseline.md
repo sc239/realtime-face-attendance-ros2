@@ -1572,6 +1572,11 @@ with sharpness), posed photo 81.6 % against 87.4 %, black-and-white photo 79.9 %
 **5. Bias audit** (apparent attributes of a public benchmark, groups of 200 images or more): apparent gender female
 84.4 %, male 84.5 %; apparent age groups 84.3 to 85.2 %; apparent race White 85.1 % [84.4, 85.9], Black 82.4 %
 [78.6, 85.6], Asian 81.4 % [78.7, 83.7]. No difference reaches the flag (10 points with non-overlapping intervals).
+Limits: the groups Black (459 images) and Asian (917 images) are small, so their intervals are wide (7.0 and 5.0
+points). LFW is a skewed public benchmark of mostly well-known adults, and the labels are another model's guesses
+(Kumar et al. attribute scores, a score above 0 counted as present). The audit says nothing about webcam frames or
+about causes. Only these group aggregates are in the repository. The attribute file, the per-image labels and the
+per-image results with group labels stay in the private results folder.
 
 **6. Nearest neighbours of `sweep_tilt`:** the 200 LFW images closest to the LFW-ified `sweep_tilt` frames are 81.0 %
 [75.0, 85.8] live against 84.5 % overall. `sweep_tilt` lies outside most of LFW (face grey 70 against 122, sharpness
@@ -1607,6 +1612,11 @@ frame. Shipped models and weights. i5-4570, CPU only, 3 cores; the per-clip file
 
 **Control.** T0 reproduces the stored liveness on all 8 clips, largest difference 0.000001.
 
+**Sampling.** T0 gives `sweep_tilt` 21.5 % and `real_cardigan_P0` 32.6 %, where earlier logs quote 17.5 % and 30 %
+(29.7 %). The cause is every 10th frame: the same stored runs give 17.5 % of 1 708 and 29.7 % of 451 on all frames
+(largest face at 0.6 or more, 85 px or wider), and 21.5 % of 172 and 32.6 % of 46 on every 10th frame. The face
+filter changes nothing on these two clips (checked from the stored CSVs, private script `e26_sampling.py`).
+
 **Real clips, live share of the mean** (in brackets: `2.7 V2` / `4 V1SE`).
 | variant | `far_upright_P0` (good, 153) | `sweep_lossless` (good, 181) | `sweep_tilt` (weak, 172) | `real_cardigan_P0` (weak, 46) | `swap_photo_P0` real (weak, 25) |
 |---|---|---|---|---|---|
@@ -1639,6 +1649,45 @@ every frame).
 T3 on the close screen gives 9 events at 3 fps and none at 10 fps or every frame: at 3 fps the not-live frames
 between live ones are dropped, so the streak holds.
 
+**Which transforms let an attack through.** Rule: more events than T0 on any attack clip at any of the three rates.
+By that rule 7 of the 9 transforms let an attack through; only T2 (flat colour) and T4 x1.5 (brighter) do not.
+| transform | through? | where (T0 to transform; 3 fps, 10 fps, every frame) |
+|---|---|---|
+| T1 m 0.25 | yes | fullframe 15 to 82, 31 to 282, 37 to 895; close 0 to 43, 0 to 134, 0 to 366 |
+| T1 m 0.5 | yes | fullframe 15 to 54, 31 to 195, 37 to 613; close 0 to 51, 0 to 175, 0 to 520 |
+| T1 m 1.0 | yes | fullframe 15 to 19, 31 to 67, 37 to 85 |
+| T2 m 0.5 | no | |
+| T3 m 0.5 | yes | close 0 to 9 at 3 fps only |
+| T4 x0.5 (darker) | yes | fullframe 15 to 50, 31 to 182, 37 to 594; close 0 to 3, 0 to 3, 0 to 9 |
+| T4 x1.5 (brighter) | no | |
+| T5 left | yes | fullframe 37 to 72 at every frame only |
+| T5 right | yes | fullframe 37 to 72 at every frame only |
+
+`spoof_photo_P0` gives 0 events under every transform. For T5 the fake live share falls (53.9 to 48.1 and 52.3 %),
+but the live frames come in longer runs, so with cooldown 0 at every frame the vote fires more often.
+
+**Reach of the context cue: T1 over `m`, and T5** (live share of the mean; in brackets `2.7 V2` / `4 V1SE`).
+| clip | T0 | T1 m 0.25 | T1 m 0.5 | T1 m 1.0 | T5 left | T5 right |
+|---|---|---|---|---|---|---|
+| `far_upright_P0` (good) | 100.0 (95.4 / 100.0) | 100.0 (100.0 / 100.0) | 100.0 (100.0 / 100.0) | 100.0 (95.4 / 100.0) | 100.0 (95.4 / 100.0) | 100.0 (83.0 / 100.0) |
+| `sweep_lossless` (good) | 95.6 (44.8 / 100.0) | 100.0 (100.0 / 95.6) | 100.0 (96.7 / 100.0) | 80.1 (44.8 / 90.1) | 93.4 (44.8 / 100.0) | 64.9 (38.7 / 81.5) |
+| `sweep_tilt` (weak) | 21.5 (7.6 / 45.3) | 99.4 (100.0 / 89.5) | 98.8 (78.5 / 93.6) | 40.1 (7.6 / 69.8) | 21.5 (7.6 / 45.3) | 37.2 (7.6 / 77.9) |
+| `real_cardigan_P0` (weak) | 32.6 (41.3 / 21.7) | 100.0 (100.0 / 100.0) | 100.0 (100.0 / 100.0) | 32.6 (41.3 / 21.7) | 28.3 (32.6 / 19.6) | 19.6 (41.3 / 4.3) |
+| `swap_photo_P0` real (weak) | 60.0 (80.0 / 36.0) | 100.0 (100.0 / 100.0) | 100.0 (100.0 / 100.0) | 60.0 (84.0 / 48.0) | 92.0 (88.0 / 88.0) | 96.0 (92.0 / 92.0) |
+| `spoof_screen_fullframe_P0` (attack) | 53.9 (53.0 / 55.7) | 100.0 (100.0 / 100.0) | 94.8 (90.6 / 96.5) | 63.8 (59.0 / 67.2) | 48.1 (53.1 / 49.7) | 52.3 (51.6 / 49.3) |
+| `spoof_screen_close_P0` (attack) | 0.0 (1.8 / 0.5) | 94.1 (75.7 / 97.8) | 100.0 (99.3 / 99.8) | 3.4 (8.6 / 4.5) | 0.0 (0.2 / 4.1) | 0.0 (2.9 / 0.5) |
+| `spoof_photo_P0` (attack) | 0.0 (0.0 / 0.0) | 1.8 (0.0 / 42.1) | 0.0 (0.0 / 0.3) | 0.0 (0.0 / 0.0) | 0.0 (0.0 / 0.0) | 0.0 (0.0 / 0.0) |
+
+Between `m` 0.5 and 1.0 the effect almost disappears, so the cue does not reach far. At `m` 1.0 the `2.7 V2` model
+gives exactly its T0 value on five of the eight clips (`far_upright_P0` 95.4, `sweep_lossless` 44.8, `sweep_tilt` 7.6,
+`real_cardigan_P0` 41.3, `spoof_photo_P0` 0.0) and is within 7 points on the other three. Its crop reaches about 0.85
+box widths beyond each side of the box (2.7 times the box), less where the crop is capped, so at `m` 1.0 it sees
+almost only original pixels. The `4 V1SE` crop reaches about 1.5 box widths and still moves at `m` 1.0 (`sweep_tilt`
+45.3 to 69.8 %). The cue that decides the weak clips and the close replay lies between about 0.5 and 1 box width from
+the face edge. Shifting the whole frame (T5) leaves the good and attack clips near T0, except `sweep_lossless` with
+the right shift (95.6 to 64.9 %). It changes the weak clips both ways (`swap_photo_P0` real part 60 to 92 and 96 %,
+`real_cardigan_P0` 32.6 to 28.3 and 19.6 %), so where the face sits in the frame matters for some recordings.
+
 **Outcome rules.** Context drives the weak clips: T1 m 0.5 moves the live share by 77.3, 67.4 and 40.0 points (3 of 3,
 rule 30 points on 2). Context is protective: T1 at every m and T3 raise the fake-face live share by 10 points or more,
 or add events (close screen with T1 m 0.5: 0 to 51 events at 3 fps). **Outcome B: no variant.**
@@ -1662,7 +1711,7 @@ under every transform.
 
 ## 7zq. Which stage gives out first under each condition? (E27, recogniser under degradation, 2026-12-16)
 
-Method in [D37](../decisions.md#d37-which-stage-gives-out-first-under-each-condition-e27-recogniser-under-degradation),
+Method in [D37](../decisions.md#d37-which-stage-gives-out-first-under-degradation-detector-and-recogniser-tie-e27),
 fixed before any run. Simulated degradations of two recorded clips (`far_upright_P0`, `sweep_lossless`, 0 to 20 s,
 every 10th frame). The box comes from the shipped detector on the undegraded frame, so the recogniser is measured
 alone. 103 frames have a base box (43 of 60 and 60 of 60). A frame without an encoding counts as a miss. Scripts
@@ -1685,9 +1734,11 @@ Blur 1 to 3, gain up to 3.0, colour casts, contrast 0.5 and 0.7, light ramp and 
 below 0.6. In every failing case, `sweep_lossless` falls first (dim2 51.7 %, gamma3.0 60.0 %, crf42 46.7 %;
 `far_upright_P0` 97.7, 100 and 93.0 %).
 
-**Face-width sweep** (undegraded frame rescaled): 100 % below 0.6 and below 0.5 at every width from 40 to 150 px.
-Median distance 0.291 at 40 px, 0.263 to 0.272 from 55 px up. Across this range, face size limits the detector and
-the 85 px liveness gate, not the recogniser.
+**Face-width sweep, embedder only.** The whole undegraded frame was rescaled and the stored box (shipped detector on
+the original frame) was scaled with it; the detector was not run on the rescaled frame. The result is about the
+dlib embedder, which aligns and resamples the face itself, not about the pipeline: 100 % below 0.6 and below 0.5 at
+every width from 40 to 150 px, median distance 0.291 at 40 px and 0.263 to 0.272 from 55 px up. Whether the
+detector finds a 40 px face is not tested here, and the 85 px liveness gate rejects such faces anyway.
 
 **Impostor side.** 6 113 cached LFW embeddings of 5 716 people against the enrolled P0 embedding (one):
 | tolerance | images matching P0 | people matching P0 |
@@ -1699,32 +1750,49 @@ Smallest impostor distance 0.499, 1st percentile 0.617. With an attendance list 
 match P0 about 6 times in 1 000. 0.5 would cut that to about 2 in 10 000 but loses genuine frames under dim2,
 gamma3.0, crf35 and contrast0.3.
 
-**Limiting stage** (a stage fails below 90 %; detector = E20 detection rate of the shipped `small` detector, liveness =
-E20 live share of faces 85 px or wider, recogniser = this test; both clips pooled).
-| level | detector | liveness | recogniser | limiting |
-|---|---|---|---|---|
-| base | 86.5 % | 98.0 % | 100.0 % | detector |
-| dim1 | 62.2 % | 96.4 % | 99.0 % | detector |
-| dim2 | 64.2 % | 5.8 % | 70.9 % | liveness |
-| dim3 | 52.2 % | 13.4 % | 0.0 % | recogniser |
-| gamma1.6 | 71.2 % | 100.0 % | 100.0 % | detector |
-| gamma3.0 | 100.0 % | 100.0 % | 76.7 % | recogniser |
-| crf42 | 100.0 % | 100.0 % | 66.0 % | recogniser |
-| contrast0.3 | 100.0 % | 100.0 % | 88.3 % | recogniser |
-| warm | 35.5 % | 100.0 % | 100.0 % | detector |
-| strongwarm | 36.2 % | 100.0 % | 100.0 % | detector |
-| the other 15 E20 levels | 91.7 % or more in every stage | | | none |
-| noise5 / noise10 / noise20 | n/a | n/a | 100 / 100 / 98.1 % | none |
+**Limiting stage, all 24 E20 levels and the undegraded base** (a stage fails below 90 %; detector = E20 detection
+rate of the shipped `small` detector, liveness = E20 live share of faces 85 px or wider, recogniser = this test; both
+clips pooled). Tie-break, fixed in D37 before the run: when several stages fail at a level, the limiting stage is the
+one with the lowest share. A second rule is shown for comparison: the first failing stage in pipeline order
+(detector, then liveness, then recogniser).
+| level | detector | liveness | recogniser | limiting (lowest share, D37 rule) | first failing stage in pipeline order |
+|---|---|---|---|---|---|
+| base | 86.5 % | 98.0 % | 100.0 % | detector | detector |
+| dim1 | 62.2 % | 96.4 % | 99.0 % | detector | detector |
+| dim2 | 64.2 % | 5.8 % | 70.9 % | liveness | detector |
+| dim3 | 52.2 % | 13.4 % | 0.0 % | recogniser | detector |
+| gamma1.6 | 71.2 % | 100.0 % | 100.0 % | detector | detector |
+| gamma2.2 | 95.0 % | 100.0 % | 99.0 % | none | none |
+| gamma3.0 | 100.0 % | 100.0 % | 76.7 % | recogniser | recogniser |
+| blur1 | 99.8 % | 98.0 % | 100.0 % | none | none |
+| blur2 | 100.0 % | 95.2 % | 100.0 % | none | none |
+| blur3 | 100.0 % | 91.8 % | 100.0 % | none | none |
+| crf28 | 100.0 % | 99.2 % | 100.0 % | none | none |
+| crf35 | 100.0 % | 96.0 % | 93.2 % | none | none |
+| crf42 | 100.0 % | 100.0 % | 66.0 % | recogniser | recogniser |
+| contrast0.7 | 100.0 % | 98.5 % | 100.0 % | none | none |
+| contrast0.5 | 100.0 % | 99.8 % | 100.0 % | none | none |
+| contrast0.3 | 100.0 % | 100.0 % | 88.3 % | recogniser | recogniser |
+| gain1.5 | 95.8 % | 95.8 % | 100.0 % | none | none |
+| gain2.0 | 97.2 % | 95.9 % | 100.0 % | none | none |
+| gain3.0 | 96.5 % | 91.7 % | 100.0 % | none | none |
+| ramp0.5 | 97.2 % | 100.0 % | 100.0 % | none | none |
+| ramp0.3 | 97.2 % | 100.0 % | 100.0 % | none | none |
+| ramp0.15 | 97.5 % | 100.0 % | 100.0 % | none | none |
+| warm | 35.5 % | 100.0 % | 100.0 % | detector | detector |
+| cool | 100.0 % | 95.0 % | 100.0 % | none | none |
+| strongwarm | 36.2 % | 100.0 % | 100.0 % | detector | detector |
 
-On `far_upright_P0` the shipped detector finds no face in warm and strong warm (detection 0, so no liveness numbers),
-and the liveness column for those two levels comes from `sweep_lossless` alone. The base row fails on the detector
-because the `far_upright_P0` face is small for `small` (known from E20).
+Noise 5, 10 and 20 have no E20 numbers: recogniser 100, 100 and 98.1 %. On `far_upright_P0` the shipped detector finds
+no face in warm and strong warm (detection 0), so the liveness for those two levels comes from `sweep_lossless`
+alone. The base row fails on the detector because the `far_upright_P0` face is small for `small` (known from E20).
 
-**Reading.** Besides the base clip, the detector is the limiting stage in 4 of the 24 E20 levels (mild dimming, gamma 1.6, warm
-casts), liveness in 1 (dim2), the recogniser in 4 (the harshest dimming, gamma 3.0, CRF 42, contrast 0.3). The
-recogniser fails only under the strongest degradations, and there it fails before or with the other stages. The next
-improvement should aim at the detector (already the subject of D29 and the `small_then_full` retry), not at the
-recogniser.
+**Reading.** Over the 24 E20 levels the D37 rule gives a tie: detector 4 (dim1, gamma 1.6, warm, strong warm),
+recogniser 4 (dim3, gamma 3.0, CRF 42, contrast 0.3), liveness 1 (dim2), none 15. The detector also fails at the
+undegraded base of `far_upright_P0`. In pipeline order the detector comes first at 6 levels and the recogniser at 3.
+The two stages fail at different conditions: the detector already at mild ones (light dimming, gamma 1.6, colour
+casts, a small face), the recogniser only at the harshest ones, where the detector or liveness often fails as well.
+How often each condition occurs in a real room is not measured, so the data do not rank the two stages.
 
 ## 8. Problems seen
 
