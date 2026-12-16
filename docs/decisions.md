@@ -779,3 +779,43 @@ with 95 % live or more are frontal; `pose_grid_P0` AUC 0.27).
 
 **Decision.** No change and no README hint. What makes the scores fall in these phases stays unexplained by anything
 measurable from the crop or the landmarks; the lens clips (roadmap item 1) remain the next test.
+
+## D26. Can the vote alone stop the full-frame screen replay? (vote operating-point map, B14)
+
+**Context.** Only `min_mean_liveness` 0.85 had been tried against the full-frame screen replay (D14). Idea (handoff
+18, Part B): fake faces flip between live and not live almost like a coin, real faces are live in 95 % of frames or
+more, so a longer unbroken live run might separate them. Stored runs only, no models.
+
+**Method (fixed 2026-12-16 at 05:55, before any number).**
+- Runs: the stored shipped runs (`small` detector, enrolled: swarnava). Attacks, cooldown 0: the 7 fake parts of
+  `liveness_labels.csv` and the photo part of `swap_photo_P0` (15 to 31 s), 8 parts. Real, cooldown 300: the 15 real
+  recordings of `liveness_labels.csv` and the real part of `swap_photo_P0` (0 to 12 s and 32 to 40 s as two
+  segments), 17 real segments. `sweep_tilt` is the known failure: listed, and only required not to get worse than the
+  shipped vote. The weak camera set-up (`real_cardigan_P0`, `real_nocardigan_P0`) is left out: the shipped detector
+  finds no face there, so no vote can log it.
+- Grid: `min_mean_liveness` 0.5, 0.6, 0.7, 0.8, 0.85; `min_streak_s` 1.0, 1.5, 2.0, 3.0, 4.0; `min_consecutive_frames`
+  3, 5, 8, 12; `max_gap_s` 0.5, 1.0, 1.5; 300 cells. Rates 3, 6, 10, 15 fps and every frame. Detector confidence 0.6,
+  liveness threshold 0.5, 85 px gate, match tolerance 0.6 unchanged.
+- Safe cell: 0 events on all 8 attack parts at all 5 rates. Cost on real segments (without `sweep_tilt`): segments
+  that never log at some rate, and the median and maximum first event time (seconds from the start of the segment) over all
+  segments and rates.
+- The question: is there a safe cell with no silent real segment and a maximum first event time under 5 s?
+- Leave one out: for each of the 24 parts and segments, choose on the other 23 (safe on the remaining attacks, no
+  silent real segment, smallest maximum first event time; ties: the shipped-nearest cell), then test the one left out
+  (attack: 0 events at every rate; real: logs at every rate, first event under 5 s).
+- All recordings show one person (P0): 100 % of the real set. A good cell is a candidate for the friend hold-out,
+  not a default.
+- **Amendment at 06:20, after the first run showed the shipped row:** the shipped vote never logs the two real
+  segments of `swap_photo_P0` (42 % and 28 % of their faces live), so with them no cell could ever pass. Like
+  `sweep_tilt`, the segments that the shipped vote never logs are treated as known failures that must only not get
+  worse; the cost is counted over the other 14 real recordings. The first run's verdict under the original wording (0
+  cells, by construction) is reported too.
+
+**Result** ([log 7zg](benchmarks/m0_baseline.md#7zg-can-the-vote-alone-stop-the-full-frame-screen-replay-vote-operating-point-map-b14-2026-12-16)):
+66 of 300 cells stop the full-frame replay at every rate, but every one of them leaves `far_upright_2_P0` silent at
+some rate; none has all real recordings logged, let alone within 5 s, and leave one out passes 0 of 22. A 4 s streak
+alone cuts the full-frame events by more than 90 % but not to zero.
+
+**Decision.** The vote alone cannot close B14 at an acceptable cost; no vote setting is proposed for the friend
+hold-out. `min_mean_liveness: 0.85` stays the documented optional stricter setting with its known cost. B14 needs a
+second cue (roadmap item 2).
