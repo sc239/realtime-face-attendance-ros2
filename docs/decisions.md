@@ -964,8 +964,9 @@ decide the boundary from the frames, keep the attack side safe, fix `liveness_la
 **Decision.** From frame strips of the private clip (not in the repo): the photo's edge first shows at frame 360
 (12.000 s) and last at frame 947 (31.567 s). Photo part: 12.0 to 31.6 s, counted as fake from its first frame although
 the real face is still visible until about 12.4 s (attack side safe: any event there counts as a wrong entry). Real
-parts: 0 to 12.0 s and 31.6 s to the end. Three rows in `liveness_labels.csv`; the restated numbers are one correction
-table in [log 7zi](benchmarks/m0_baseline.md#7zi-correction-the-boundaries-of-swap_photo_p0-2026-12-16). No verdict
+parts: 0 to 12.0 s and 31.6 s to the end. `liveness_labels.csv` gets the photo part as a fake row; the real parts are in
+its note, because `eval_clip sweep` keys the parts by run and takes one row per run (changing the tool is product code,
+not part of this decision). The restated numbers are one correction table in [log 7zi](benchmarks/m0_baseline.md#7zi-correction-the-boundaries-of-swap_photo_p0-2026-12-16). No verdict
 changes. From now on, the evaluations use these boundaries.
 
 ## D31. A strict vote profile, as a documented option (proposal)
