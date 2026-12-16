@@ -1794,6 +1794,174 @@ The two stages fail at different conditions: the detector already at mild ones (
 casts, a small face), the recogniser only at the harshest ones, where the detector or liveness often fails as well.
 How often each condition occurs in a real room is not measured, so the data do not rank the two stages.
 
+## 7zr. Do the weak recordings have the brightest surroundings? (E28, between-clip test of H1, 2026-12-16)
+
+Method and rule in [D39](../decisions.md#d39-do-the-weak-recordings-have-the-brightest-surroundings-e28-between-clip-test-of-h1),
+fixed before the statistics were read. Stored boxes of the 25 clips with a face. E25 definitions: face luma = mean
+grey in the box; ring = mean grey of the region 1.6 times the box around its centre, minus the box. Medians over
+every 5th frame. Live share = faces 85 px or wider at stored liveness 0.5 or more, all frames. Scripts `e28.py` and
+`e28_analysis.py` and the per-clip numbers stay in my private folder. i5-4570, CPU only, no models run (decode and
+statistics only).
+
+| real unit | faces 85 px+ | live share | face luma | ring | face minus ring | face width |
+|---|---|---|---|---|---|---|
+| `real_nocardigan_P0` | 451 | 0.4 % | 67.2 | 76.1 | -9.0 | 192 |
+| `sweep_tilt` | 1708 | 17.5 % | 72.1 | 79.5 | -4.6 | 115 |
+| `real_cardigan_P0` | 451 | 29.7 % | 66.4 | 84.7 | -17.8 | 192 |
+| `swap_photo_P0` real part | 248 | 41.9 % | 56.3 | 57.1 | -0.5 | 172 |
+| `sweep_dim` | 1347 | 68.3 % | 81.3 | 74.5 | 4.9 | 123 |
+| `sweep_lossless` | 1787 | 96.1 % | 63.6 | 52.5 | 12.9 | 108 |
+| `far_upright_2_P0` | 737 | 96.2 % | 66.4 | 55.3 | 10.5 | 79 |
+| `tilt_nolamp_glasses_P0` | 1144 | 96.9 % | 57.1 | 39.8 | 16.9 | 132 |
+| `tilt_lamp_glasses_P0` | 1116 | 97.4 % | 70.9 | 58.1 | 12.5 | 138 |
+| `sweep_stream` | 1766 | 97.9 % | 63.6 | 52.4 | 13.0 | 108 |
+| `tilt_nolamp_noglasses_P0` | 1184 | 99.2 % | 64.2 | 51.6 | 12.9 | 149 |
+| `accessories_P0` | 1452 | 99.2 % | 71.1 | 91.3 | -17.4 | 163 |
+| `tilt_lamp_noglasses_P0` | 1050 | 99.5 % | 68.7 | 41.8 | 26.2 | 132 |
+| `pose_grid_P0` | 1431 | 99.7 % | 67.7 | 86.2 | -16.4 | 168 |
+| `backlight_P0` | 723 | 99.9 % | 53.4 | 74.6 | -21.0 | 112 |
+| `tilt_backlight_P0` | 1098 | 99.9 % | 53.4 | 63.4 | -10.7 | 110 |
+| `far_upright_P0` | 1502 | 100.0 % | 70.1 | 66.4 | 4.0 | 130 |
+| `far_upright_3_backlight_P0` | 1231 | 100.0 % | 53.0 | 82.5 | -30.3 | 98 |
+
+| attack unit | faces 85 px+ | live share | face luma | ring | face minus ring | face width |
+|---|---|---|---|---|---|---|
+| `spoof_photo_brightness_P0` | 0 | n/a | 129.3 | 148.6 | -18.4 | 70 |
+| `spoof_photo_held_by_P0` | 9 | 0.0 % | 82.3 | 134.2 | -50.2 | 65 |
+| `spoof_screen_close_P0` | 556 | 0.0 % | 113.0 | 163.6 | -49.1 | 158 |
+| `spoof_photo_P0` | 392 | 0.0 % | 143.3 | 154.6 | -11.5 | 224 |
+| `spoof_photo_small_P0` | 39 | 0.0 % | 110.2 | 131.0 | -20.6 | 80 |
+| `swap_photo_P0` fake part | 505 | 0.4 % | 69.7 | 64.4 | 4.8 | 167 |
+| `spoof_screen_P0` | 46 | 37.0 % | 80.8 | 114.1 | -34.6 | 76 |
+| `spoof_screen_fullframe_P0` | 941 | 53.9 % | 125.5 | 155.4 | -28.9 | 185 |
+
+Note: the `swap_photo_P0` real part is 41.9 % here (shipped detector, all 248 faces 85 px or wider in 0 to 12 s). E26
+used every 10th frame (60.0 % of 25), and E24 used `small_then_full` (59.5 %).
+
+**Test among the 18 real units** (Spearman rho with a bootstrap 95 % interval, 2 000 resamples of units; rank 1 = the
+riskiest unit, top third = ranks 1 to 6).
+| statistic | rho with live share | interval | risky end | `sweep_tilt` | `real_cardigan_P0` | `swap_photo_P0` real | rule met |
+|---|---|---|---|---|---|---|---|
+| ring luminance | +0.03 | [-0.47, +0.45] | bright | 5 | 3 | 12 | no |
+| face minus ring | -0.19 | [-0.62, +0.41] | negative | 8 | 3 | 9 | no |
+
+Without `sweep_stream` (the same recording as `sweep_lossless`, 17 units): rho +0.03 [-0.47, +0.47] and -0.20
+[-0.64, +0.39], the same ranks, rule not met. **H1 is not supported.**
+
+**Reading.** Between clips, the brightness of the surroundings does not separate the weak recordings from the good
+ones. The three backlight clips have the darkest faces against their surroundings (face minus ring -10.7 to -30.3) and
+are 99.9 to 100 % live. `accessories_P0` and `pose_grid_P0` have bright rings (91.3 and 86.2) and are 99 % live. For
+face minus ring the correlation has the opposite sign to H1, and for the ring it is near 0. With 18 units the
+intervals are wide, so a weak effect is not excluded, but there is no sign of the strong one H1 needs. This does not
+contradict E26: there, a brightness change of the surroundings was applied to the same face pixels. Between real
+clips many things change together (scene layout, clothing, pose, distance), and brightness alone does not predict the
+verdict. D23 (nothing separates live from not-live inside a recording) stands. The controlled bright and dark
+background clips are not proposed.
+
+## 7zs. Should `match_tolerance` change? Evidence for the owner (D38 memo, 2026-12-16)
+
+Method in [D38](../decisions.md#d38-should-match_tolerance-change-a-decision-memo-no-default-change), fixed before the
+analyses. Genuine distances from E27 (P0, two clips, 103 frames per level). Roster curve from the 6 113 cached LFW
+embeddings of 5 716 people (D15): 200 random rosters per N, one random image each, probes = all images of people not
+on the roster. Script `d38_analysis.py` and the distances stay in my private folder. No default is changed here.
+
+**1. Genuine side** (share of P0 frames below each tolerance; only levels where a tolerance changes something).
+| level | below 0.6 | below 0.55 | below 0.5 | median |
+|---|---|---|---|---|
+| base | 100.0 % | 100.0 % | 100.0 % | 0.269 |
+| dim1 | 99.0 % | 98.1 % | 94.2 % | 0.351 |
+| dim2 | 70.9 % | 43.7 % | 28.2 % | 0.561 |
+| gamma2.2 | 99.0 % | 99.0 % | 96.1 % | 0.381 |
+| gamma3.0 | 76.7 % | 49.5 % | 33.0 % | 0.552 |
+| crf35 | 93.2 % | **83.5 %** | **75.7 %** | 0.440 |
+| crf42 | 66.0 % | 40.8 % | 13.6 % | 0.573 |
+| contrast0.3 | 88.3 % | 48.5 % | 32.0 % | 0.556 |
+| ramp0.15 | 100.0 % | 99.0 % | 96.1 % | 0.385 |
+| noise20 | 98.1 % | 90.3 % | **80.6 %** | 0.400 |
+
+dim3 is 0 % at every tolerance. The other 17 levels stay at 98 % or more at every tolerance. In bold: below 90 % at a
+tolerance but not at 0.6 (crf35 at 0.55 and 0.5, noise20 at 0.5). Where 0.6 already fails, a lower tolerance fails
+harder (contrast0.3: 88.3 to 48.5 % at 0.55).
+
+**2. Roster curve** (share of stranger images that match at least one of N enrolled people; mean over 200 rosters,
+2.5 to 97.5 percentile in brackets).
+| N enrolled | tolerance 0.6 | tolerance 0.55 | tolerance 0.5 |
+|---|---|---|---|
+| 1 | 0.51 % [0.03, 2.32] | 0.10 % [0.00, 0.71] | 0.02 % [0.00, 0.18] |
+| 5 | 2.63 % [0.74, 6.05] | 0.61 % [0.05, 2.59] | 0.13 % [0.00, 1.07] |
+| 10 | 4.90 % [2.29, 8.28] | 1.02 % [0.21, 2.87] | 0.20 % [0.00, 1.02] |
+| 30 | 13.70 % [9.81, 17.45] | 3.17 % [1.30, 5.23] | 0.68 % [0.07, 1.84] |
+| 100 | 33.28 % [29.73, 36.36] | 8.31 % [5.79, 9.89] | 1.92 % [0.71, 3.06] |
+
+The N = 1 figure (0.51 %) agrees with E27's 36 of 5 716 people (0.63 %) for P0. The roster rate grows almost in
+proportion to N, so in a class of 30 at 0.6 about one stranger image in seven matches somebody.
+
+**3. The vote.** Single images cannot tell how often a stranger holds a match for 5 frames over 1.5 s. A look-alike
+may hold it on every frame, and a chance match may not last. The friend clips will measure it (A and P1 against P0,
+P0 against P1, at the three tolerances). The script is ready and was tried on a stand-in run; it runs when the clips
+are copied.
+
+**4. Summary for the decision.**
+| tolerance | genuine levels below 90 % (of 27) | false match, N = 10 | false match, N = 30 |
+|---|---|---|---|
+| 0.6 (default) | 5 | 4.90 % [2.29, 8.28] | 13.70 % [9.81, 17.45] |
+| 0.55 | 6 (+ crf35) | 1.02 % [0.21, 2.87] | 3.17 % [1.30, 5.23] |
+| 0.5 | 7 (+ crf35, noise20) | 0.20 % [0.00, 1.02] | 0.68 % [0.07, 1.84] |
+
+**Recommendation.** 0.55 is the best trade-off on this evidence. It cuts the false-match rate about fourfold at every
+roster size, and its genuine cost is one more failing level (CRF 35, 93.2 to 83.5 %) plus deeper losses where 0.6
+already fails. 0.5 cuts false matches another fivefold, but it loses 10 to 25 points at three more levels. That is
+too much with one enrolled picture per person. I recommend changing to 0.55 only after the friend clips have run,
+because the genuine side here is one person in two clips and LFW is web photos, not webcam frames. They give a second
+genuine person (P1 against the P1 set) and the impostor numbers over time (part 3). Until then 0.6 stays. The owner
+decides; the change would be one line in `config/params.yaml` and the README.
+
+## 7zt. Can a prompted head turn be verified at our frame rate? (E29, design spike, 2026-12-16)
+
+Method in [D40](../decisions.md#d40-can-a-prompted-head-turn-be-verified-at-our-frame-rate-e29-design-spike-no-product-code),
+fixed before the run. No turn was prompted in any of these clips: the "deliberate" turns are the poses held in
+`pose_grid_P0`, and the replay is the full-frame iPad video. Yaw from the dlib 68-landmark model and `solvePnP` on
+stored boxes, thinned to 4.8 Hz. Scripts `e29.py` and `e29_analysis.py` and the yaw tracks stay in my private folder.
+i5-4570, CPU only; the five yaw files were written from 21:45 to 21:46 (file times).
+
+**Yaw at 4.8 Hz.**
+| clip | samples with a face | yaw 5th to 95th percentile | noise (sd of yaw minus its 1 s median) |
+|---|---|---|---|
+| `sweep_lossless` | 289 | -5.6 to 9.0 | 2.24 |
+| `sweep_tilt` | 274 | -15.2 to 5.3 | 4.31 |
+| `far_upright_P0` | 237 | -13.3 to 10.6 | 4.53 |
+| `pose_grid_P0` | 230 | -14.0 to 25.8 | 8.61 (includes the turns) |
+| `spoof_screen_fullframe_P0` from 4 s | 154 | -53.2 to 17.7 | 7.98 |
+
+**The poses in `pose_grid_P0`** (median yaw per 2 s): about +3 when facing the camera, -11 to -14 when turned left
+(30 to 36 s), +14 to +16 when turned right (44 to 49 s), +20 to +28 further right (50 to 55 s). The shipped detector
+lost the face in much of the strongest turn (9 of 60 frames with a face at 50 to 52 s, 31 at 52 to 54 s, 22 at 54 to
+56 s). It also lost it with the chin raised furthest (12 to 16 s, 0 faces).
+
+**Turn rule on `pose_grid_P0`** (2 consecutive samples 25 degrees beyond the 1 s baseline, within 3 s). The left turn
+(about 15 degrees) never passes. The right turn at 43 s passes, 1.03 s after the yaw first left the baseline
+(amplitude 28 degrees). The other three passing episodes, at 56 to 58 s, follow single-frame landmark outliers (yaw up
+to 78 degrees in a frame) and the return from the far right, so they are not clean turns.
+
+**False pass without a prompted turn** (a challenge every 0.5 s, both directions).
+| clip | challenges | passed | share [Wilson 95 %] |
+|---|---|---|---|
+| `sweep_lossless`, `sweep_tilt`, `far_upright_P0` | 622 | 0 | 0.0 % [0.0, 0.6] |
+| `spoof_screen_fullframe_P0` | 112 | 21 | 18.8 % [12.6, 27.0] |
+
+The replayed video moves: its yaw has medians of -23 to -24 degrees for whole 3 s stretches (10 to 13 s and 34 to 40
+s), with single values to -64.
+
+**Answer.** Not yet with this rule. When a real person turns 25 degrees or more and the face stays detected, the
+turn is seen about 1 s after it starts at 4.8 Hz. Real people who did not turn never passed (0 of 622). But (1) the
+replay alone passes 18.8 % of random challenges, because the replayed face moves and its landmarks jump; (2) single
+landmark outliers can fake a turn; (3) in this clip a held head turn was 15 to 28 degrees, and the detector loses
+the face at the strongest turns. A design that might work, still to be tested: a smaller turn (about 15 degrees)
+followed by a return to the centre, in a random direction, with outlier rejection (a median over 3 samples) and
+2 to 3 challenges in a row. A replay that moves at random would pass a series of k challenges with a chance near
+0.19 to the power k at most, if the challenges are independent. That bound is not measured. Prompted turns must be
+recorded before any branch.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.

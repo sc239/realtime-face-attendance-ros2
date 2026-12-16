@@ -1258,3 +1258,101 @@ each condition occurs in a real room is not measured. `match_tolerance` is the s
 *Corrected on 2026-12-16 after review (handoff 24).* The first version read "the recogniser is not the weak link"
 and "the next robustness work aims at the detector". Its own count was a tie, so the title and decision now say so.
 
+
+## D38. Should `match_tolerance` change? A decision memo (no default change)
+
+**Context.** E27 (D37) reproduced the LFW stranger number for one enrolled person: 36 of 5 716 people (0.63 %) within
+0.6 of P0, 1 within 0.5. A roster has more than one person, and the vote needs a match held for 1.5 s, so the single
+number answers neither question. `match_tolerance` is a security-relevant default: the owner decides, and this memo
+is the evidence. Fixed on 2026-12-16 before the analyses below were run.
+
+**Method.**
+1. Genuine side: the E27 distances of P0 (two clips, 27 levels): share below 0.6, 0.55 and 0.5 and the median per
+   level. Levels that fall below 90 % at a tolerance but not at 0.6 are listed.
+2. Roster curve: the cached LFW embeddings (D15). For each N in 1, 5, 10, 30, 100: 200 random rosters of N LFW people,
+   one random image each as the enrolled picture; probes are all images of people not on the roster. Per roster the
+   share of probes whose nearest enrolled distance is below the tolerance (0.6, 0.55, 0.5); reported as the mean over
+   rosters with the 2.5 and 97.5 percentiles. Fixed seed. Empirical, not an independence formula.
+3. The vote: single images cannot tell how long a stranger holds a match. The friend clips can. Each stranger clip
+   (P1, A) is checked against the set with P0 only, and each P0 clip against the set with P1 only. Measured: events
+   of the false name with cooldown 0 at 3 fps, 10 fps and every frame, frames with the false name, and the longest
+   run, at the three tolerances (private script `impostor_time.py`). It runs when the clips are copied.
+4. A table 0.6 / 0.55 / 0.5 with genuine pass levels and the false-match rates at N = 10 and N = 30, and a
+   recommendation. The default changes only by the owner's own sentence.
+
+**Result, parts 1, 2 and 4** ([log 7zs](benchmarks/m0_baseline.md#7zs-should-match_tolerance-change-evidence-for-the-owner-d38-memo-2026-12-16)).
+Genuine levels below 90 % (of 27): 5 at 0.6, 6 at 0.55 (CRF 35 drops to 83.5 %), 7 at 0.5 (also noise 20, 80.6 %).
+Stranger images matching at least one of N enrolled people, at 0.6 / 0.55 / 0.5: N = 10 4.90 / 1.02 / 0.20 %, N = 30
+13.70 / 3.17 / 0.68 %. **Recommendation to the owner:** 0.55, but only after the friend clips give a second genuine
+person and the impostor rate over time (part 3). Until then the default stays 0.6. Rejected: 0.5 now (it loses 10 to
+25 points at three more levels with one picture per person); keeping 0.6 without a review (13.7 % of stranger images
+match somebody in a roster of 30).
+
+## D39. Do the weak recordings have the brightest surroundings? (E28, between-clip test of H1)
+
+**Context.** E26 (D36) showed in simulation that brighter surroundings lower the live share of the weak clips and
+darker ones raise it. H1 (handoff 24): the weak recordings are the ones with the brightest surroundings relative to
+the face. E28 tests it on data we already have. D23 (nothing separates live from not-live inside a recording) is not
+in question, because the surroundings hardly change inside one recording: E28 compares clips. Fixed on 2026-12-16
+before the statistics were read.
+
+**Material.** The 25 clips with a face (the two empty-room clips have none): 18 real units (15 clips labelled real,
+`real_cardigan_P0` and `real_nocardigan_P0` with full-size detector boxes, the real part of `swap_photo_P0` 0 to 12 s)
+and 8 attack parts (the fake parts of `liveness_labels.csv`). Stored boxes, largest face at 0.6 or more. E25
+definitions: face luma = mean grey inside the box; ring = mean grey of the region 1.6 times the box around its centre,
+minus the box; face minus ring. Per unit the median over every 5th frame. Live share at T0 = share of faces 85 px or
+wider with stored liveness 0.5 or more, all frames of the unit. `sweep_stream` is `sweep_lossless` with stream
+compression (not an independent scene); it is kept, as all real units are, and a check without it is reported.
+
+**Analysis.** Real and attack units in separate tables. Among the 18 real units: Spearman correlation of live share
+with ring luminance and with face minus ring, with a bootstrap 95 % interval (2 000 resamples of units, fixed seed);
+the rank of `sweep_tilt`, `real_cardigan_P0` and the `swap_photo_P0` real part on each statistic. The risky end is
+the bright end of the ring and the negative end of face minus ring (face darker than its surroundings).
+
+**Rule (handoff 24, unchanged).** H1 is supported if, for at least one of the two statistics, |rho| is 0.6 or more,
+the interval excludes 0, and the three weak recordings are in the top third (6 of 18) at the risky end of that
+statistic. Otherwise it is not supported. With 18 units the interval will be wide, and the result is read as such.
+If H1 is supported, the next step is two short controlled clips (bright and dark background, same posture), asked of
+the owner through the reviewer.
+
+**Result** ([log 7zr](benchmarks/m0_baseline.md#7zr-do-the-weak-recordings-have-the-brightest-surroundings-e28-between-clip-test-of-h1-2026-12-16)).
+Among the 18 real units, ring luminance gives rho +0.03 [-0.47, +0.45] and face minus ring -0.19 [-0.62, +0.41]. The
+weak recordings rank 5, 3 and 12 (ring) and 8, 3 and 9 (face minus ring) of 18. Without `sweep_stream` the result is
+the same. **H1 is not supported.** The backlight clips, whose faces are darkest against their surroundings, are
+99.9 to 100 % live. The controlled bright and dark background clips are not proposed. Exposure guidance in the
+backlog loses the support H1 would have given it.
+
+## D40. Can a prompted head turn be verified at our frame rate? (E29, design spike, no product code)
+
+**Context.** The backlog ranks the head-turn challenge second ([roadmap](roadmap.md)): it is the only item that can
+close the full-frame replay. Before any branch, handoff 24 asks whether a turn of about 25 degrees in a random
+direction can be detected within 3 s, with a false-pass rate that can be stated, at about 4.8 Hz. Fixed on
+2026-12-16 before the run.
+
+**Material.** Stored boxes (largest face at 0.6 or more). `pose_grid_P0` has deliberate turns (left at about 30 s,
+centre about 42 s, right 45 s, further right 50 s). The clips without a prompted turn are `sweep_lossless`,
+`sweep_tilt`, `far_upright_P0` and the full-frame replay `spoof_screen_fullframe_P0` from 4 s. Yaw per frame from the
+dlib 68-landmark model and `solvePnP` on six landmarks (the E25 code), then thinned to 4.8 Hz on the fixed grid of
+`evaluation.subsample`.
+
+**Measurements.** Per clip at 4.8 Hz: yaw range (5th to 95th percentile), and noise as the standard deviation of yaw
+minus its 1 s running median. Turn rule: a challenge at time t0 with direction d; the baseline is the median yaw over
+[t0 - 1 s, t0). The turn passes if, within 3 s after t0, at least 2 consecutive samples have yaw beyond the baseline by
+25 degrees or more in direction d. Genuine side: on `pose_grid_P0`, each deliberate turn found in the yaw track
+(amplitude and the delay from the turn's start, where yaw first leaves the baseline by 5 degrees, to the pass).
+False pass: in the four clips without a prompted turn, challenges at every 0.5 s and both directions; the share that
+passes, per clip. A replay that turns at random would pass a single random challenge half of the time when it turns;
+that bound is stated, not measured.
+
+**What may follow.** A number only. Any branch with a challenge is product code and needs the owner's approval.
+
+**Result** ([log 7zt](benchmarks/m0_baseline.md#7zt-can-a-prompted-head-turn-be-verified-at-our-frame-rate-e29-design-spike-2026-12-16)).
+Yaw noise of a still head at 4.8 Hz: sd 2.2 to 4.5 degrees. The 25 degree rule passed 0 of 622 challenges on three
+real clips without a turn (Wilson upper bound 0.6 %). It passed the full-frame replay in 21 of 112 challenges
+(18.8 %, [12.6, 27.0]), because the replayed face moves and its landmarks jump. In `pose_grid_P0` the held left turn
+was about 15 degrees and never passed. The right turn passed 1.03 s after it began. At the strongest turn the
+detector found the face in 9 to 31 of 60 frames per 2 s. **Decision:** a single 25 degree challenge is not a usable
+design. The candidate for a later test is a smaller turn and return, a median over 3 samples against landmark
+outliers, and 2 to 3 random challenges, but only after prompted turns are recorded. No branch; the backlog item stays
+at rank 2 with this spike as its evidence.
+
