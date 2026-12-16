@@ -1385,6 +1385,49 @@ Real `sweep_dim` for comparison: median face grey 81 (p10 75, p90 86) with the s
 and it makes the full-frame replay worse at every level, because it finds the screen face in the frames the shipped
 detector misses.
 
+## 7zl. Normalising the frame for the detector only (E22, 2026-12-16)
+
+Method in [D29](../decisions.md#d29-normalising-the-frame-for-the-detector-only-e22-offline), fixed before any run.
+Detection only (no recognition or liveness), shipped detector (`small`, confidence 0.3, 40 px minimum) alone and after
+each normalisation, and `small_then_full` for reference. Scripts `e22.py` and `e22_analysis.py` in my private folder.
+The dim, gamma and colour levels are simulation (E20).
+
+**Detection rate** (frames with a face at 0.6 or more, %), on the six E20 real segments, every third frame:
+
+| Level | Recording | `small` | grayworld | autogain | both | `small_then_full` |
+|---|---|---|---|---|---|---|
+| dim 1 | `far_upright_P0` | 25.5 | 40.0 | 82.5 | 94.0 | 100 |
+| dim 1 | `tilt_nolamp_glasses_P0` | 40.0 | 39.0 | 81.0 | 65.5 | 100 |
+| dim 1 | `accessories_P0` | 21.5 | 25.0 | 90.5 | 92.0 | 100 |
+| warm | `far_upright_P0` | 0.0 | 88.0 | 0.0 | 88.0 | 92.5 |
+| warm | `tilt_nolamp_glasses_P0` | 37.5 | 85.0 | 37.5 | 85.0 | 100 |
+| warm | `sweep_lossless` | 71.0 | 99.5 | 71.0 | 99.5 | 82.5 |
+| warm | `accessories_P0` | 1.5 | 75.5 | 1.5 | 75.5 | 100 |
+
+(the other three recordings are at 99 % or more in every column at these two levels.)
+
+**Acceptance:**
+
+| Check | grayworld | autogain | both | `small_then_full` |
+|---|---|---|---|---|
+| (1) warm and dim 1 at 90 % or more of base, on at least 5 of 6 | warm 6, dim 1 3: fail | warm 2, dim 1 5: fail | warm 6, dim 1 5: pass | warm 5, dim 1 6: pass |
+| (2) 27 base clips, every frame, no clip more than 1 point below `small` | fail: -10.8 on `tilt_lamp_noglasses_P0` (87.6 to 76.8), also -5.9 on `tilt_nolamp_glasses_P0` and -4.3 on `tilt_lamp_glasses_P0` | pass (largest change 0) | fail: -10.8, as grayworld | pass |
+| (3) both empty rooms 0 faces at 0.3 | pass | pass | pass | pass |
+| (4) faces added on the 8 attack parts (count, of them 85 px+) | 30 (9) | 0 | 30 (9) | 2 359 (272) |
+
+**Time per frame for the normalisation only** (300 frames of `far_upright_P0`, p50 / p95, range over three runs,
+i5-4570, CPU only; a first run while the machine was still busy is left out): grayworld 13.9 to 14.7 / 18.1 to 18.5 ms;
+autogain 0.38 to 0.40 / 0.42 to 0.56 ms (no change needed) and 0.63 to 0.66 / 0.81 to 0.89 ms (frame darkened to
+40 %, gamma applied); both 12.6 to 13.2 / 16.4 to 16.9 ms. The shipped detector call on the same frames in the same
+script: 4.2 to 5.7 ms p50.
+
+**Result:** no normalisation passes checks 1 to 3, so the vote and liveness check of the added faces (the next step in
+D29) is not run. Grayworld fixes the warm cast but costs detection on the tilted-head recordings (up to 10.8
+points) and takes about three times as long as the detector itself. Autogain is cheap, harmless
+on the base clips and adds no face on any attack part, and it lifts dim 1 to 81 % or more; it does nothing against the
+warm cast, which is not dark. `small_then_full` remains the only variant that passes, held back by B14 (it adds 2 359
+faces on the attack parts, 272 of them 85 px or wider).
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
