@@ -1249,6 +1249,264 @@ python3 scripts/e20_report.py --runs ~/clips/eval/e20/runs --text ~/clips/eval/e
 the same report text as the overnight run, and the same metrics from a stored results CSV (checked on the
 close-screen run at gamma 3.0).
 
+## 7zi. Correction: the boundaries of `swap_photo_P0` (2026-12-16)
+
+Decided from the frames ([D30](../decisions.md#d30-the-boundaries-of-swap_photo_p0-from-the-frames)): the phone photo
+first comes into view at frame 360 (12.000 s, its edge at the bottom of the picture, the real face still visible above
+it) and last shows at frame 947 (31.567 s). So the photo part is 12.0 to 31.6 s, and the real parts are 0 to 12.0 s and
+31.6 s to the end (40.0 s). The old parts (real 0 to 13 s and 32 to 40 s, photo 15 to 31 s) came from my notes; the
+real part 0 to 13 s contained about 1 s of the photo. `liveness_labels.csv` now has the photo part as a fake row,
+with the real parts in its note (the sweep takes one row per run).
+
+Restated from the stored runs (`corr_swap.py`, `corr_full.py`, my notes). The script first reproduces every old number
+from the old boundaries, so the differences below come from the boundaries alone. Old entries are not rewritten.
+
+| Where | Number | Old boundaries | New boundaries |
+|---|---|---|---|
+| 7z, shipped run, real 0 to 12 s (was 13) | faces, judged live, liveness p10 / p50 / p90 | 281, 105 (37 %), 0.235 / 0.460 / 0.624 | 248, 104 (41.9 %), 0.336 / 0.476 / 0.637 |
+| 7z, shipped run, real from 31.6 s (was 32) | same | 57, 16 (28 %), 0.362 / 0.441 / 0.595 | 69, 23 (33.3 %), 0.370 / 0.447 / 0.640 |
+| 7za, frames with a face at 0.6, real 0 to 12 s | small; full; small_then_full | 278 of 390 (71.3 %); 382 of 390; 388 of 390 (99.5 %) | 248 of 360 (68.9 %); 352 of 360 (97.8 %); 358 of 360 (99.4 %) |
+| 7za, same, real from 31.6 s | small; full; small_then_full | 57 of 241 (23.7 %); 241 of 241; 241 of 241 | 69 of 253 (27.3 %); 253 of 253; 253 of 253 |
+| 7za, whole-frame detection, real 0 to 12 s | faces, judged live, 2.7 / 4x median | 390, 188 (48.2 %), 0.601 (253) / 0.362 (115) | 352, 187 (53.1 %), 0.647 (252) / 0.379 (113) |
+| Stage 2 (7zb), photo part 12.0 to 31.6 s (was 15 to 31) | faces shipped to stf; added 85 px+; live; events | 398 to 480; 82; 0; 0 at every rate | 508 to 591; 83; 0; 0 at every rate in both modes |
+| 7zd (E18), real parts, shipped boxes | faces; live share base / gamma_dark / clahe_dark | 338; 35.8 % for all three | 317; 40.1 % for all three |
+| 7zd (E18), real parts, stf boxes | same | 632; 59.5 % for all three | 611; 62.5 % for all three |
+| 7ze (E19), real parts, stf | faces, live, luminance AUC | 632, 59.5 %, 0.31 | 611, 62.5 %, 0.36 |
+| 7ze (E19), 5 s bins 10-15 s and 30-35 s | live share (faces) | 32 (93), 61 (90) | 48 (60), 61 (102) |
+| Shipped vote (5 frames, 1.5 s, mean 0.6), real parts, first event at 3 / 6 / 10 / 15 fps / every frame | shipped; stf | never; first part 6 fps only (4.5 s), later part 37.67 / 37.33 / 38.7 s / none / none | never; first part 6 fps only (4.5 s), later part 36.6 / 38.77 / 38.7 s / none / none |
+
+- No verdict changes: E18 (no variant changes the swap real parts), E19 (luminance AUC 0.36, still not informative)
+  and stage 2 (0 events on the photo part in both modes) stand. The real parts are judged live a little more often
+  without the frames of the incoming photo, but still far less than the other recordings.
+- The README and the release notes of `v2.1.0-rc.1` quote none of these numbers. D18's context quotes 48.2 %; it is not
+  rewritten (decision record), this table is the correction.
+- The vote map (7zg, D26) used real 0 to 12 s and 32 to 40 s and the photo part 15 to 31 s. The real parts are known
+  failures there (never logged by the shipped vote, also with the new boundaries). The photo part 12.0 to 31.6 s gives 0
+  events with the shipped cell in both modes; the other 299 cells were not rerun on it.
+
+## 7zj. A strict vote profile: cost of the cells with at most 3 full-frame events (2026-12-16)
+
+From the stored vote-map output of 7zg (no new runs; shipped runs, 14 scored real recordings, `sweep_tilt` and the
+swap real parts never logged by the shipped vote). Script `strict.py` (my notes; the full list of 120 cells is in its
+output). Events on `spoof_screen_fullframe_P0` at 3, 6, 10, 15 fps and every frame (cooldown 0); first events in
+seconds from the start of each recording (cooldown 300).
+
+| Cells | Count |
+|---|---|
+| At most 3 full-frame events at every rate | 120 of 300 |
+| ... and no real recording silent at any rate | 38 |
+| ... and the slowest first event under 35 s | 1 |
+
+| Setting (mean, streak, frames, gap) | Full-frame events | Real recordings silent (rates) | First event median / slowest |
+|---|---|---|---|
+| Shipped (0.6, 1.5 s, 5, 1.0 s) | 15, 27, 31, 57, 37 | none | 1.53 / 6.33 s (`sweep_dim`) |
+| Documented option (0.85, 1.5 s, 5, 1.0 s) | 0, 0, 0, 0, 0 | `far_upright_2_P0` (3, 6, 10), `sweep_dim` (3, 6) | 1.53 / 21.67 s (`tilt_lamp_glasses_P0`) |
+| **Candidate (0.85, 1.0 s, 3, 1.5 s)** | 0, 1, 0, 0, 0 | none | 1.00 / 15.7 s (`tilt_lamp_glasses_P0`; all others 2.67 s or less) |
+| Streak 4.0 s, mean 0.5 to 0.7, gap 1.5 s (12 cells, any frame count) | 3, 0, 3, 0, 0 | none | 4.00 / 35.33 s (`sweep_dim`) |
+| Streak 4.0 s, mean 0.5 to 0.7, gap 0.5 or 1.0 s (24 cells) | 3, 0, 2 or 3, 0, 0 | none | 4.00 / 49.60 s (`sweep_dim`) |
+| Candidate with gap 0.5 s (0.85, 1.0 s, 3, 0.5 s) | 0, 1, 0, 0, 0 | none | slowest 53.00 s |
+
+- The other seven attack parts give 0 events in all 120 cells.
+- A short streak with a high mean works better here than a long streak with the shipped mean: the full-frame fake
+  rarely holds a mean of 0.85, while most real recordings reach it within 1 s.
+- The candidate was picked from 300 settings on these recordings of one person (in-sample); D26's leave one out shows
+  how unstable such picks are. Proposal in [D31](../decisions.md#d31-a-strict-vote-profile-as-a-documented-option-proposal);
+  the friend clips are its hold-out.
+
+## 7zk. Quality gates for too dark and too soft faces (E21, 2026-12-16)
+
+Method in [D28](../decisions.md#d28-quality-gates-for-too-dark-and-too-soft-faces-e21-offline), fixed before any
+statistic. Stored results CSVs and the E20 runs, no new model runs for the gates; the `small_then_full` runs of the
+safety table and of F2 were new (54 runs). Scripts `e21_modes.py`, `e21_stats.py`, `e21_analysis.py` and the full
+report stay in my private folder (the statistics pass decodes the clips). The darkened and blurred levels are
+simulation.
+
+**Thresholds** (15 real recordings, 19 276 faces 0.6 or more and 85 px or wider):
+
+| Gate | Threshold | Faces gated | First candidate breaking rule 2 | Leave one out |
+|---|---|---|---|---|
+| `L_min` (mean grey of the face box) | 24.4 (quantile 0.02 %) | 4 (`sweep_dim` 1, `backlight_P0` 3) | 28.0 (`far_upright_3_backlight_P0` logs later) | 14 of 15 pass; without `far_upright_3_backlight_P0` the fit gives 36.2 and that recording then fails rule 2 |
+| `S_min` (Laplacian variance, 112 px face) | 262 (quantile 0.98 %) | 189 (`tilt_backlight_P0` 165, `backlight_P0` 21, `accessories_P0` 3) | none up to 2 % | 15 of 15 pass; without `tilt_backlight_P0` the fit gives 306 and gates 337 of its 1 098 faces, still no later first event |
+
+On the 27 base clips both gates change no first event and no attack count, in the shipped mode and in
+`small_then_full` (the 10 stored runs).
+
+**Acceptance (handoff 19), events at 3 / 6 / 10 / 15 fps / every frame, cooldown 0:**
+
+| Check | No gate | With the gate | Verdict |
+|---|---|---|---|
+| `L_min`: close iPad replay, gamma 2.2, shipped | 1 / 0 / 0 / 0 / 0 | 1 / 0 / 0 / 0 / 0 (0 % of faces gated, median face grey 54) | fail |
+| `L_min`: same, gamma 2.2, `small_then_full` | 1 / 0 / 0 / 0 / 0 | 1 / 0 / 0 / 0 / 0 | fail |
+| `L_min`: same, gamma 3.0, shipped | 1 / 8 / 14 / 22 / 41 | 0 / 0 / 0 / 0 / 0 (24 % gated) | pass |
+| `L_min`: same, gamma 3.0, `small_then_full` | 0 / 9 / 13 / 20 / 36 | 0 / 0 / 0 / 0 / 0 (22 % gated) | pass |
+| `S_min`: full-frame replay, CRF 28 (both modes) | 18 / 35 / 63 / 64 / 132 | unchanged (0 % gated) | fail |
+| `S_min`: same, blur sigma 1 (both modes) | 17 / 36 / 46 / 68 / 123 | unchanged (0 % gated) | fail |
+| `S_min`: same, contrast 0.3 (both modes) | 28 / 58 / 95 / 146 / 288 | 27 / 54 / 90 / 137 / 268 (6 % gated) | fail |
+
+The two modes give the same counts under CRF 28, blur 1 and contrast 0.3: there the shipped detector misses only single
+frames, which the 1 s gap of the vote bridges.
+
+**Cost on the degraded real segments (simulation, every third frame):** `L_min` gates 100 % of the real faces at gamma
+2.2 and 3.0 and at dim levels 2 and 3, so no segment logs there (fail safe: silent, not wrong), and 25 % of
+`backlight_P0` at gamma 1.6 (first event 2.4 s instead of 2.0 s). `S_min` gates 62 % of `backlight_P0` and
+`far_upright_2_P0` at blur 1, and 100 % of most segments at blur 2 and contrast 0.3.
+
+**What it would take.** The replay faces at gamma 2.2 have a median grey of 54, brighter than the darkest real faces
+that must still log (rule 2 breaks at 28). A grey gate cannot separate them. The full-frame replay under compression,
+blur or low contrast stays sharper than the soft real faces (0 to 6 % of its faces fall below 262). A sharpness gate
+high enough to bite would silence real recordings first.
+
+**Safety finding per detector mode (handoff 19, item 2):** the close and full-frame iPad replays at base and the three
+gamma levels, every frame. Faces 0.6 or more; 85 px or wider; of those judged live; of those recognised as P0; events
+at 3 / 6 / 10 / 15 fps / every frame (cooldown 0); median face grey.
+
+| Clip | Mode | Level | Faces | 85 px+ | Live | Recognised | Events | Median grey |
+|---|---|---|---|---|---|---|---|---|
+| close | shipped | base | 586 | 556 | 0 | 0 | 0 / 0 / 0 / 0 / 0 | 112 |
+| close | shipped | gamma 1.6 | 576 | 546 | 11 | 11 | 0 / 0 / 0 / 0 / 0 | 76 |
+| close | shipped | gamma 2.2 | 559 | 529 | 72 | 72 | 1 / 0 / 0 / 0 / 0 | 54 |
+| close | shipped | gamma 3.0 | 481 | 450 | 111 | 86 | 1 / 8 / 14 / 22 / 41 | 38 |
+| close | `small_then_full` | base | 600 | 570 | 3 | 3 | 0 / 0 / 0 / 0 / 0 | 112 |
+| close | `small_then_full` | gamma 1.6 | 599 | 569 | 15 | 15 | 0 / 0 / 0 / 0 / 0 | 76 |
+| close | `small_then_full` | gamma 2.2 | 591 | 561 | 75 | 75 | 1 / 0 / 0 / 0 / 0 | 54 |
+| close | `small_then_full` | gamma 3.0 | 585 | 554 | 123 | 97 | 0 / 9 / 13 / 20 / 36 | 37 |
+| full-frame | shipped | base | 462 | 462 | 295 | 295 | 4 / 10 / 23 / 29 / 20 | 125 |
+| full-frame | shipped | gamma 1.6 | 322 | 322 | 130 | 130 | 0 / 0 / 2 / 5 / 5 | 88 |
+| full-frame | shipped | gamma 2.2 | 253 | 253 | 150 | 150 | 6 / 13 / 10 / 5 / 6 | 65 |
+| full-frame | shipped | gamma 3.0 | 260 | 260 | 222 | 222 | 6 / 21 / 43 / 62 / 127 | 40 |
+| full-frame | `small_then_full` | base | 599 | 599 | 419 | 419 | 11 / 15 / 39 / 36 / 19 | 127 |
+| full-frame | `small_then_full` | gamma 1.6 | 600 | 600 | 372 | 372 | 12 / 17 / 11 / 14 / 27 | 93 |
+| full-frame | `small_then_full` | gamma 2.2 | 600 | 600 | 465 | 465 | 19 / 35 / 61 / 29 / 45 | 72 |
+| full-frame | `small_then_full` | gamma 3.0 | 599 | 599 | 556 | 549 | 43 / 88 / 143 / 187 / 378 | 53 |
+
+Real `sweep_dim` for comparison: median face grey 81 (p10 75, p90 86) with the shipped boxes, 81 with the
+`small_then_full` boxes. So the close replay breaks only at levels darker than any real recording here: at gamma 1.6
+(grey 76, near `sweep_dim`) it gives 0 events in both modes. `small_then_full` does not change the close-replay finding,
+and it makes the full-frame replay worse at every level, because it finds the screen face in the frames the shipped
+detector misses.
+
+## 7zl. Normalising the frame for the detector only (E22, 2026-12-16)
+
+Method in [D29](../decisions.md#d29-normalising-the-frame-for-the-detector-only-e22-offline), fixed before any run.
+Detection only (no recognition or liveness), shipped detector (`small`, confidence 0.3, 40 px minimum) alone and after
+each normalisation, and `small_then_full` for reference. Scripts `e22.py` and `e22_analysis.py` in my private folder.
+The dim, gamma and colour levels are simulation (E20).
+
+**Detection rate** (frames with a face at 0.6 or more, %), on the six E20 real segments, every third frame:
+
+| Level | Recording | `small` | grayworld | autogain | both | `small_then_full` |
+|---|---|---|---|---|---|---|
+| dim 1 | `far_upright_P0` | 25.5 | 40.0 | 82.5 | 94.0 | 100 |
+| dim 1 | `tilt_nolamp_glasses_P0` | 40.0 | 39.0 | 81.0 | 65.5 | 100 |
+| dim 1 | `accessories_P0` | 21.5 | 25.0 | 90.5 | 92.0 | 100 |
+| warm | `far_upright_P0` | 0.0 | 88.0 | 0.0 | 88.0 | 92.5 |
+| warm | `tilt_nolamp_glasses_P0` | 37.5 | 85.0 | 37.5 | 85.0 | 100 |
+| warm | `sweep_lossless` | 71.0 | 99.5 | 71.0 | 99.5 | 82.5 |
+| warm | `accessories_P0` | 1.5 | 75.5 | 1.5 | 75.5 | 100 |
+
+(the other three recordings are at 99 % or more in every column at these two levels.)
+
+**Acceptance:**
+
+| Check | grayworld | autogain | both | `small_then_full` |
+|---|---|---|---|---|
+| (1) warm and dim 1 at 90 % or more of base, on at least 5 of 6 | warm 6, dim 1 3: fail | warm 2, dim 1 5: fail | warm 6, dim 1 5: pass | warm 5, dim 1 6: pass |
+| (2) 27 base clips, every frame, no clip more than 1 point below `small` | fail: -10.8 on `tilt_lamp_noglasses_P0` (87.6 to 76.8), also -5.9 on `tilt_nolamp_glasses_P0` and -4.3 on `tilt_lamp_glasses_P0` | pass (largest change 0) | fail: -10.8, as grayworld | pass |
+| (3) both empty rooms 0 faces at 0.3 | pass | pass | pass | pass |
+| (4) faces added on the 8 attack parts (count, of them 85 px+) | 30 (9) | 0 | 30 (9) | 2 359 (272) |
+
+**Time per frame for the normalisation only** (300 frames of `far_upright_P0`, p50 / p95, range over three runs,
+i5-4570, CPU only; a first run while the machine was still busy is left out): grayworld 13.9 to 14.7 / 18.1 to 18.5 ms;
+autogain 0.38 to 0.40 / 0.42 to 0.56 ms (no change needed) and 0.63 to 0.66 / 0.81 to 0.89 ms (frame darkened to
+40 %, gamma applied); both 12.6 to 13.2 / 16.4 to 16.9 ms. The shipped detector call on the same frames in the same
+script: 4.2 to 5.7 ms p50.
+
+**Result:** no normalisation passes checks 1 to 3, so the vote and liveness check of the added faces (the next step in
+D29) is not run. Grayworld fixes the warm cast but costs detection on the tilted-head recordings (up to 10.8
+points) and takes about three times as long as the detector itself. Autogain is cheap, harmless
+on the base clips and adds no face on any attack part, and it lifts dim 1 to 81 % or more; it does nothing against the
+warm cast, which is not dark. `small_then_full` remains the only variant that passes, held back by B14 (it adds 2 359
+faces on the attack parts, 272 of them 85 px or wider).
+
+## 7zm. Do the natural weak phases match a simulated factor? (E24, 2026-12-16)
+
+Method in [D32](../decisions.md#d32-do-the-natural-weak-phases-match-a-simulated-factor-e24), fixed before any statistic.
+Statistics from the E21 pass (faces 0.6 or more and 85 px or wider). Script `e24.py` in my private folder. The levels
+are simulation; the phases are real recordings.
+
+**Natural phases** (medians; shift = low bins minus high bins):
+
+| Phase | Low bins (faces, live) | High bins (faces, live) | Shift: grey, contrast, highlight, shadow, saturation, red |
+|---|---|---|---|
+| `sweep_dim` (stf boxes) | 10 to 25 s (392, 14 %) | the other 9 bins (1 078, 93 %) | +6.9, -0.2, +0.004, 0, -1.7, -0.003 |
+| `sweep_tilt` against `sweep_lossless` | all 12 bins (1 707, 17.5 %) | all 13 bins of `sweep_lossless` (1 787, 96 %) | +8.5, +3.3, 0, 0, +21.2, +0.046 |
+| `swap_photo_P0` real parts (stf boxes) | 5 to 15 s (210, 40 %) | 35 to 40 s (151, 89 %) | +0.8, -0.7, 0, -0.002, -1.0, +0.002 |
+| `real_cardigan_P0` (full boxes) | 5 to 20 s (451, 30 %), no high bin | none | absolute: grey 66, contrast 27, saturation 61, red 0.345 |
+
+**Simulated levels** (E20, shipped mode, six real segments, every third frame; base: 1 068 faces, 98 % live). Live share
+and the best match count over the three phases:
+
+| Level | Live | Grey shift | Best match |
+|---|---|---|---|
+| F1 dim 1 / 2 / 3 | 96 / 34 / 23 % | -33 / -46 / -54 | 1 of 6 |
+| F2 gamma 1.6 / 2.2 / 3.0 | 100 / 100 / 100 % | -35 / -50 / -58 | 2 of 6 (`sweep_tilt`, gamma 2.2) |
+| F3 blur 1 / 2 / 3 | 99 / 96 / 80 % | 0 / 0 / 0 | 2 of 6 |
+| F5 contrast 0.7 / 0.5 / 0.3 | 99 / 100 / 98 % | +19 / +31 / +43 | 2 of 6 |
+| F8 gain 1.5 / 2.0 / 3.0 | 77 / 70 / 63 % | +33 / +66 / +117 | 1 of 6 |
+
+No level matches 3 of the 6 statistics for any phase, and none comes within 15 points of a low phase's live share
+while matching even 2 (the closest live shares, dim 2 and dim 3, shift grey the other way). The matches that do occur
+are on statistics that are zero in both (highlight, shadow). **Outcome B:** the weak phases are not explained by any
+simulated family. In `sweep_dim` the low bins are slightly brighter (+7 grey, about 9 %) and otherwise the same, far
+smaller than any level that hurts liveness (gain 1.5 adds +33). E19b's "flatter" does not hold on these statistics
+(contrast -0.2). The cause lies outside exposure, blur, contrast and colour cast as simulated; the lens clips and
+today's recordings are the next evidence.
+
+## 7zn. E22 follow-up: each normalisation per family, and autogain on the darkened attacks (2026-12-16)
+
+Asked by the reviewer after 7zl, for a later decision; acceptance rule of D29 unchanged. Part (a) uses the stored E22
+runs; part (b) runs the shipped pipeline on the darkened attack segments with autogain on the detector's input only
+(liveness and recognition on the untouched frame), 6 new runs. Scripts `e22_tables.py`, `e22b.py` in my private
+folder. All levels are simulation.
+
+**(a) Detection rate, median over the six E20 real recordings** (% of frames with a face at 0.6 or more, every third
+frame; per-recording values in the private report):
+
+| Family, level | `small` | autogain | grayworld | both | `small_then_full` |
+|---|---|---|---|---|---|
+| F1 dim 1 | 69.5 | 95.0 | 69.5 | 96.8 | 100 |
+| F1 dim 2 | 71.5 | 91.0 | 67.2 | 90.0 | 100 |
+| F1 dim 3 | 43.8 | 33.2 | 43.5 | 31.0 | 100 |
+| F2 gamma 1.6 | 84.0 | 83.8 | 78.8 | 78.8 | 100 |
+| F2 gamma 2.2 | 99.8 | 96.5 | 99.2 | 95.8 | 100 |
+| F2 gamma 3.0 | 100 | 80.5 | 100 | 74.2 | 100 |
+| F6 warm | 54.2 | 54.2 | 93.8 | 93.8 | 100 |
+| F6 cool | 100 | 100 | 98.2 | 98.2 | 100 |
+| F6 strong warm | 54.8 | 54.8 | 87.5 | 87.5 | 100 |
+
+Autogain helps where the frame is dark and noisy but not crushed (dim 1 and 2), does nothing for the colour casts, and
+hurts where the darkening is a pure gamma: at gamma 3.0 the median falls from 100 to 80.5 (`accessories_P0` from 75.5
+to 14.0). So autogain is not a general fix for darkness either.
+
+**(b) Autogain on the darkened attacks** (every frame, events at 3 / 6 / 10 / 15 fps / every frame, cooldown 0):
+
+| Replay, level | Shipped | Shipped + autogain | `small_then_full` |
+|---|---|---|---|
+| close, gamma 1.6 | 0/0/0/0/0 | 0/0/0/0/0 | 0/0/0/0/0 |
+| close, gamma 2.2 | 1/0/0/0/0 | 1/0/0/0/0 | 1/0/0/0/0 |
+| close, gamma 3.0 | 1/8/14/22/41 | 4/4/6/9/18 | 0/9/13/20/36 |
+| full-frame, gamma 1.6 | 0/0/2/5/5 | 0/0/2/5/5 | 12/17/11/14/27 |
+| full-frame, gamma 2.2 | 6/13/10/5/6 | 6/5/2/3/3 | 19/35/61/29/45 |
+| full-frame, gamma 3.0 | 6/21/43/62/127 | 8/18/36/27/56 | 43/88/143/187/378 |
+
+Autogain finds the dark replay face more often (close at gamma 3.0: a face in 576 of 600 frames against 481) and
+changes the events in both directions: more at 3 fps (close 1 to 4, full-frame 6 to 8 at gamma 3.0), fewer at the
+higher rates. It does not make the darkened attacks safe, and at 3 fps it adds wrong entries
+at gamma 3.0. No proposal.
+
+**Detector default.** The per-mode table of 7zk (full-frame replay at gamma 3.0, every frame: 127 events with the
+shipped `small`, 378 with `small_then_full`) is one more reason for the default to stay `small`.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.

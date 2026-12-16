@@ -887,6 +887,172 @@ every frame). Synthetic, one person, one device. The runs took about 4 h 15 min 
 an untested condition, and a real dark-room screen replay goes before any of the fixes above. The F1/F2 numbers are not
 claims about real low light.
 
+## D28. Quality gates for too dark and too soft faces (E21, offline)
+
+**Context.** E20 (D27) found that darkened frames can make the close iPad replay pass (simulation) and that softer
+frames make the full-frame replay pass more often. Like the 85 px gate (`too_far`: shown, no vote), a face that is too
+dark or too soft could get no vote. That needs no model change and fails safe: a slow check-in instead of a wrong one.
+Handoff 19 asked for it, offline, with the rules below. Everything here was fixed on 2026-12-16 before any statistic
+was computed.
+
+**Statistics per face** (det score 0.6 or more and 85 px or wider, the faces that vote), from the decoded frames and the
+boxes of the stored results CSVs, no models: `luma` = mean grey value (0 to 255) of the face box clipped to the image;
+`soft` = variance of the Laplacian (kernel 3, 64-bit) of the grey face box resized to 112 by 112 (area interpolation),
+so it does not depend on the face size. For E24 the same pass also stores `contrast` (standard deviation of grey),
+`highlight` (share of box pixels with grey 235 or more), `shadow` (share with grey 20 or less), `sat` (mean HSV
+saturation, 0 to 255) and `red` (R divided by R + G + B).
+
+**Gate.** A face with `luma` below `L_min` or `soft` below `S_min` counts like `too_far` in the vote simulation (no vote).
+
+**Thresholds, not tuned on attacks.** Fitted on the 15 real recordings of `liveness_labels.csv` (stored shipped runs,
+every frame). A threshold passes if (1) at most 1 % of the pooled faces of these recordings are gated and (2) on every
+recording and at 3, 6, 10, 15 fps and every frame (cooldown 300 s), a recording that logs the enrolled person without
+the gate still logs, with its first event at most 0.2 s later. Candidates: the quantiles 0 %, 0.02 %, ..., 2 % of the
+statistic over the faces of all 15 recordings (101 values); `L_min` and `S_min` are the largest passing candidates,
+each fitted alone (the other gate off). A face is gated if its value is below the threshold. Leave one out: each of the 15 recordings in turn is left out, the threshold is fitted on the other 14, and the
+left-out recording is checked with rule (2) and its gated share is reported. `sweep_tilt` is the known failure and
+never logs; it counts for rule (1) only.
+
+**Evaluation.** (a) Base: all 27 clips, shipped mode (and `small_then_full` where a stored run exists, 10 clips): real
+first events, and events on the 8 attack parts (the 7 fake parts of `liveness_labels.csv` and the photo part of
+`swap_photo_P0`), cooldown 0, at the 5 rates, with no gate, each gate and both. (b) E20: F1, F2, F3, F4, F5, real and
+attacks, shipped mode, every third frame (3, 5 and 10 fps) and the every-frame runs; `small_then_full`: F2 on all 10
+segments (every third frame), the close and full-frame screens at base and the three gamma levels on every frame, and
+the full-frame screen at CRF 28, blur 1 and contrast 0.3 on every frame. **Deviation from handoff 19, for time:** F1,
+F3, F4 and F5 are not rerun in `small_then_full` except for those three full-frame runs.
+
+**Acceptance (handoff 19).** `L_min` passes if `spoof_screen_close_P0` at gamma 2.2 and 3.0 goes back to 0 events at
+every rate in both modes, with the no-harm rule. `S_min` passes if the full-frame events on every frame under CRF 28,
+blur sigma 1 and contrast 0.3 fall to at most the base count (20) or by at least half, with the no-harm rule. If a gate
+fails, the report says what it would take. The cost on degraded real segments (faces gated, first events) is reported.
+Output: thresholds, share of faces gated per clip, the tables, and a proposal only (optional parameters
+`min_face_luma` and `min_face_sharpness`, default off). No product code.
+
+**Result** ([log 7zk](benchmarks/m0_baseline.md#7zk-quality-gates-for-too-dark-and-too-soft-faces-e21-2026-12-16)).
+`L_min` = 24.4 (4 of 19 276 real faces gated) and `S_min` = 262 (189 gated); on the 27 base clips neither changes a
+first event or an attack count. `L_min` fails the acceptance: the close replay at gamma 2.2 keeps its 1 event at 3 fps
+in both modes (its faces have a median grey of 54, brighter than real faces that must still log). At gamma 3.0 it
+removes all 41 (shipped) and 36 (`small_then_full`) events, but it also silences every degraded real segment from gamma
+2.2 on. `S_min` fails: under CRF 28 and blur 1 it gates no full-frame face, under contrast 0.3 it removes 20 of 288
+events. **Decision:** neither gate is proposed as a parameter. A grey or sharpness threshold cannot separate these
+replays from real faces in this data. The safety table per detector mode (handoff 19, item 2) is in the same log: the
+close replay breaks only at levels darker than any real recording here (gamma 1.6, grey 76 against 81 for
+`sweep_dim`, gives 0 events), and `small_then_full` makes the full-frame replay worse at every level.
+
+## D29. Normalising the frame for the detector only (E22, offline)
+
+**Context.** E20 found the shipped `small` detector brittle under low light with noise, gamma darkening and a warm
+colour cast (level 1 of F1, F2 and F6), while `small_then_full` kept 100 % in F1 and F2. `small_then_full` is held back by
+B14. A cheaper idea (handoff 19): normalise the frame for the detector's input only; the liveness crops stay untouched
+(E18 showed that brightening the liveness crops does not help). Fixed on 2026-12-16 before any run.
+
+**Variants.** `grayworld`: scale B, G and R so that each channel's mean equals the mean of the three; `autogain`: if
+the frame's mean grey is below 80, apply the gamma that brings it to 110 (gamma = log(110/255) / log(mean/255)),
+otherwise leave the frame; `both`: grayworld, then autogain. The boxes from the normalised frame are used as they are
+(same size and coordinates).
+
+**Runs (detection only, no recognition or liveness).** The shipped detector (`small`, confidence 0.3 for the
+evaluation, 40 px minimum) alone and with each variant, and `small_then_full` alone (retry at 0.6). Material: F1, F2
+and F6 at all levels on the six E20 real segments (every third frame, as E20); all 27 clips, every frame (the two
+empty rooms included); the 8 attack parts (the 7 fake parts of `liveness_labels.csv` and the photo part of
+`swap_photo_P0`) inside those clips.
+
+**Metric.** Detection rate = frames with a face at 0.6 or more. Faces added by a variant on the attack parts: count of
+faces at 0.6 or more in frames where `small` alone finds none, with their widths, as in stage 1 of `small_then_full`.
+Time cost of each variant per frame (the normalisation only, 300 frames of `far_upright_P0`, p50 and p95, i5-4570, CPU
+only, measured while nothing else runs).
+
+**Acceptance (handoff 19).** (1) With a variant, F6 level 1 (warm) and F1 level 1 (dim1) detection at least 90 % of
+the base value on at least 5 of the 6 recordings; (2) on the 27 base clips, detection not lower than `small` alone by
+more than 1 point on any clip; (3) both empty rooms still have 0 faces at 0.3; (4) the faces added on the attack parts
+are counted and sized. Only if (1) to (3) hold would the next step be a vote and liveness check of the added faces.
+
+**Result** ([log 7zl](benchmarks/m0_baseline.md#7zl-normalising-the-frame-for-the-detector-only-e22-2026-12-16)).
+No variant passes checks 1 to 3: grayworld fails (1) on dim 1 and (2) by 10.8 points on `tilt_lamp_noglasses_P0`;
+autogain fails (1) on the warm cast (2 of 6) but passes (2) and (3), adds no face on any attack part and costs under
+1 ms a frame; both fails (2) like grayworld. **Decision:** stop here, as fixed above; nothing is built. Autogain alone
+is noted as the cheap partial fix for dim scenes, should a later test need one.
+
+**Follow-up (handoff 21, [log 7zn](benchmarks/m0_baseline.md#7zn-e22-follow-up-each-normalisation-per-family-and-autogain-on-the-darkened-attacks-2026-12-16)).**
+Autogain lowers detection under pure gamma darkening (median 100 to 80.5 % at gamma 3.0), and on the darkened attacks
+it adds wrong entries at 3 fps (close replay at gamma 3.0: 1 to 4). It is not a safe fix for darkness; no proposal.
+
+## D30. The boundaries of `swap_photo_P0`, from the frames
+
+**Context.** E19b found the phone photo in view inside the "real part 0 to 13 s" of `swap_photo_P0`. Handoff 20 asked to
+decide the boundary from the frames, keep the attack side safe, fix `liveness_labels.csv` and restate the numbers.
+
+**Decision.** From frame strips of the private clip (not in the repo): the photo's edge first shows at frame 360
+(12.000 s) and last at frame 947 (31.567 s). Photo part: 12.0 to 31.6 s, counted as fake from its first frame although
+the real face is still visible until about 12.4 s (attack side safe: any event there counts as a wrong entry). Real
+parts: 0 to 12.0 s and 31.6 s to the end. `liveness_labels.csv` gets the photo part as a fake row; the real parts are in
+its note, because `eval_clip sweep` keys the parts by run and takes one row per run (changing the tool is product code,
+not part of this decision). The restated numbers are one correction table in [log 7zi](benchmarks/m0_baseline.md#7zi-correction-the-boundaries-of-swap_photo_p0-2026-12-16). No verdict
+changes. From now on, the evaluations use these boundaries.
+
+## D31. A strict vote profile, as a documented option (proposal)
+
+**Context.** The vote map (D26) showed that no cell stops the full-frame replay without cost. Handoff 20 asked for the
+cost of the cells with at most 3 full-frame events at every rate, from the stored vote-map output (no new runs), and a
+proposal for an optional "strict profile" next to the documented `min_mean_liveness` 0.85.
+
+**Result** ([log 7zj](benchmarks/m0_baseline.md#7zj-a-strict-vote-profile-cost-of-the-cells-with-at-most-3-full-frame-events-2026-12-16)).
+120 of 300 cells give at most 3 full-frame events at every rate; 38 of them leave no real recording silent at any
+rate. Of those 38, one has its slowest first event under 35 s: mean 0.85, streak 1.0 s, 3 frames, gap 1.5 s
+(full-frame 0, 1, 0, 0, 0 events at 3, 6, 10, 15 fps and every frame; slowest first event 15.7 s on
+`tilt_lamp_glasses_P0`, every other recording at 2.67 s or less). The documented 0.85 setting (other values shipped)
+gives 0 full-frame events but leaves `far_upright_2_P0` silent at 3, 6 and 10 fps and `sweep_dim` at 3 and 6 fps.
+
+**Proposal (the user decides whether it ships as a documented profile; no default change).** Replace the documented
+0.85 setting by the strict profile `min_mean_liveness` 0.85, `min_streak_s` 1.0, `min_consecutive_frames` 3,
+`max_gap_s` 1.5, with this README paragraph:
+
+> **Optional strict profile** (for places where a replayed video is a real risk): `min_mean_liveness: 0.85`,
+> `min_streak_s: 1.0`, `min_consecutive_frames: 3`, `max_gap_s: 1.5` in `config/params.yaml`. On the recorded attack
+> where an iPad video fills the picture it gave 1 wrong entry at 6 frames per second and none at 3, 10, 15 or 30,
+> against 15 to 57 with the default; the other recorded attacks stayed at 0. All 14 real recordings that the default
+> logs were still logged, 13 of them within 2.7 s; one (head tilted, desk lamp, glasses) took up to 15.7 s instead of
+> 4.7 s. It was chosen from 300 settings on these same recordings of one person, so it is a candidate to be checked on
+> other people and devices, not a measured guarantee.
+
+**Why a proposal only.** The cell was chosen in-sample out of 300; D26's leave one out found no cell admissible for
+most held-out parts. The friend clips are the hold-out: the profile is evaluated there before it is documented.
+
+## D32. Do the natural weak phases match a simulated factor? (E24)
+
+**Context.** E19b's sheets found the low-live phases of `sweep_dim` brighter and flatter, and E19 gave a luminance
+AUC of 0.12 there (live faces darker): washed-out exposure is a candidate. E20 found overexposure breaking real faces
+only at gain 3.0 and low contrast breaking nothing. Handoff 20 asked whether a natural shift is as big as a simulated
+one that breaks liveness. Fixed on 2026-12-16 before any statistic was computed; it uses the statistics pass of E21
+(D28): `luma`, `contrast`, `highlight`, `shadow`, `sat`, `red` (plus `soft`, reported only).
+
+**Natural phases** (faces of 0.6 or more and 85 px or wider, 5 s bins; a bin is low below 50 % live and high at 75 %
+or more):
+- `sweep_dim` (stf boxes, as E19): low bins against its high bins.
+- `sweep_tilt` (shipped boxes): it has no high bin, so its low bins against the high bins of `sweep_lossless`, recorded
+  in the same session on 2026-12-11 (shipped boxes).
+- `swap_photo_P0` real parts 0 to 12.0 s and 31.6 s to the end (D30; stf boxes): low bins against its high bins.
+- `real_cardigan_P0` (full-size boxes, the shipped detector finds none): no high bin and no strong recording in the same
+  session (`real_nocardigan_P0` is weaker still), so absolute values only, no rule.
+
+Natural shift of a statistic = median over the low-bin faces minus median over the high-bin faces.
+
+**Simulated levels.** E20 runs (shipped mode, every third frame) on the six real segments: F1, F2, F3, F5 and F8 at each
+level. Simulated shift = median over the level's faces minus median over the base faces of the same six segments; live
+share pooled over the six.
+
+**Rule.** A level explains a natural low phase if its shift matches the natural shift within 20 % (absolute difference
+at most 0.2 times the natural shift) on at least 3 of the 6 statistics, and its live share is within 15 points of the
+low phase's live share. Outcome A: some level explains `sweep_dim`; the cause gets a name and a fail-safe gate or a
+README requirement is proposed. Outcome B: none does; the cause is outside the simulated families, and the lens clips and
+today's recordings are the next evidence. Nothing is built.
+
+**Result** ([log 7zm](benchmarks/m0_baseline.md#7zm-do-the-natural-weak-phases-match-a-simulated-factor-e24-2026-12-16)).
+**Outcome B.** No level matches 3 of the 6 statistics for any phase (the best match is 2 of 6). In `sweep_dim` the low
+bins differ from the high bins only by +7 grey (about 9 %), far less than the smallest level that hurts liveness (gain
+1.5, +33), and contrast does not drop (-0.2). The cause lies outside the simulated families. Next evidence: the lens
+clips and `real_dark_P0` (E23).
+
 ## D33. Re-save the liveness weights in the zip format and load them with `weights_only=True`
 
 **Context.** On 2026-12-16 pip began to install torch 2.16.0 on Jazzy and Lyrical (2.15.0 earlier that day). torch
