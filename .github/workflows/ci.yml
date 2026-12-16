@@ -6,7 +6,38 @@ on:
   pull_request:
 
 jobs:
+  # Light job on the runner itself, no image to pull: the privacy check on every run, and whether the change touches
+  # only Markdown. A Markdown-only pull request skips the image builds (D41): no test reads a Markdown file, and the
+  # CSV and pictures under docs/ are not Markdown, so they still get the full run.
+  checks:
+    runs-on: ubuntu-latest
+    outputs:
+      markdown_only: ${{ steps.paths.outputs.markdown_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: No faces or private data tracked
+        run: scripts/check_no_faces.sh
+
+      - id: paths
+        name: Markdown-only change?
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          only=false
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            changed=$(git diff --name-only "$BASE"...HEAD)
+            echo "changed files:"; echo "$changed"
+            if [ -n "$changed" ] && ! echo "$changed" | grep -v -E '\.md$' >/dev/null; then only=true; fi
+          fi
+          echo "markdown_only=${only}"
+          echo "markdown_only=${only}" >> "$GITHUB_OUTPUT"
+
   colcon:
+    needs: checks
+    if: needs.checks.outputs.markdown_only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -14,8 +45,8 @@ jobs:
         # pinned: the torch tested when the weights were converted (D33); latest: whatever pip installs today.
         torch: [pinned, latest]
     runs-on: ubuntu-latest
-    # Official ROS image: a complete, known-good ROS install on every run.
-    container: ros:${{ matrix.ros_distro }}-ros-base
+    env:
+      TORCH_MODE: ${{ matrix.torch }}
     defaults:
       run:
         shell: bash
@@ -24,44 +55,51 @@ jobs:
         with:
           path: src/realtime-face-attendance-ros2
 
-      - name: No faces or private data tracked
-        working-directory: src/realtime-face-attendance-ros2
-        run: |
-          if command -v git >/dev/null; then git config --global --add safe.directory "$PWD"; fi
-          scripts/check_no_faces.sh
+      # Official ROS image: a complete, known-good ROS install on every run. Pulled by a step, not by the job's
+      # container key, so that a rate-limited pull is retried and falls back to a mirror (D41).
+      - name: Pull the ROS image
+        run: src/realtime-face-attendance-ros2/.github/scripts/pull_ros_image.sh "${{ matrix.ros_distro }}"
+
+      - name: Start the ROS container
+        run: docker run -d --name ros -v "$GITHUB_WORKSPACE":/ws -w /ws "$ROS_IMAGE" sleep infinity
 
       - name: Install ROS dependencies
         run: |
-          apt-get update
-          apt-get install -y python3-pip
-          rosdep update --rosdistro "$ROS_DISTRO"
-          rosdep install --from-paths src --ignore-src -y --rosdistro "$ROS_DISTRO"
+          docker exec ros bash -ec '
+            apt-get update
+            apt-get install -y python3-pip
+            rosdep update --rosdistro "$ROS_DISTRO"
+            rosdep install --from-paths src --ignore-src -y --rosdistro "$ROS_DISTRO"'
 
       - name: Build
         run: |
-          source /opt/ros/$ROS_DISTRO/setup.bash
-          colcon build --event-handlers console_direct+
+          docker exec ros bash -ec '
+            source /opt/ros/$ROS_DISTRO/setup.bash
+            colcon build --event-handlers console_direct+'
 
       # Installed after the build so pip cannot touch the Python that colcon builds with.
       # face_recognition (dlib) is not needed: the node imports it lazily.
       - name: Install PyTorch (CPU)
         run: |
-          # Jazzy and later run on Ubuntu 24.04+, where pip refuses the system Python without this flag (PEP 668).
-          PIP_FLAGS=""
-          if [ "$ROS_DISTRO" != "humble" ]; then PIP_FLAGS="--break-system-packages"; fi
-          TORCH="torch"
-          if [ "${{ matrix.torch }}" = "pinned" ]; then
-            # Humble's Python 3.10 has no wheel of torch 2.15, so it pins the last one it has.
-            if [ "$ROS_DISTRO" = "humble" ]; then TORCH="torch==2.14.1"; else TORCH="torch==2.15.0"; fi
-          fi
-          python3 -m pip install $PIP_FLAGS "$TORCH" --index-url https://download.pytorch.org/whl/cpu
+          docker exec -e TORCH_MODE ros bash -ec '
+            # Jazzy and later run on Ubuntu 24.04+, where pip refuses the system Python without this flag (PEP 668).
+            PIP_FLAGS=""
+            if [ "$ROS_DISTRO" != "humble" ]; then PIP_FLAGS="--break-system-packages"; fi
+            TORCH="torch"
+            if [ "$TORCH_MODE" = "pinned" ]; then
+              # Humble has Python 3.10, which has no wheel of torch 2.15, so it pins the last one it has.
+              if [ "$ROS_DISTRO" = "humble" ]; then TORCH="torch==2.14.1"; else TORCH="torch==2.15.0"; fi
+            fi
+            python3 -m pip install $PIP_FLAGS "$TORCH" --index-url https://download.pytorch.org/whl/cpu'
 
       - name: Tested versions
         run: |
-          python3 -c "import sys, torch, cv2, numpy; print('python', sys.version.split()[0], '| torch', torch.__version__, '| opencv', cv2.__version__, '| numpy', numpy.__version__)"
+          echo "image: $ROS_IMAGE"
+          docker exec ros python3 -c "import sys, torch, cv2, numpy; print('python', sys.version.split()[0], '| torch', torch.__version__, '| opencv', cv2.__version__, '| numpy', numpy.__version__)"
 
       - name: Test
         run: |
-          source /opt/ros/$ROS_DISTRO/setup.bash
-          colcon test --event-handlers console_direct+
-          colcon test-result --verbose
+          docker exec ros bash -ec '
+            source /opt/ros/$ROS_DISTRO/setup.bash
+            colcon test --event-handlers console_direct+
+            colcon test-result --verbose'
