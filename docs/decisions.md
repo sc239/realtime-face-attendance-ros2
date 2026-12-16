@@ -737,3 +737,45 @@ recognition comparison); it cannot be turned back into a picture. The owner may 
 bags and the folders `faces/`, `clips/`, `eval/`, `fa_data/`. `scripts/check_no_faces.sh` fails if any tracked file
 could hold faces or private data, except Minivision's three sample images, the demo GIF and
 `docs/benchmarks/liveness_labels.csv`; CI runs it on every PR and push to main, before the build.
+
+## D25. What changes in the phases where real faces are judged not live (E19b, diagnostic)
+
+**Context.** E19 (D23) found no static image or box statistic that separates live from not-live faces inside a
+recording, but the live share falls and recovers in phases (`sweep_dim` 86 % to 1 % to 75 % between 5 and 30 s).
+Handoff 18, Part A. Diagnostic only.
+
+**Method (fixed 2026-12-16 at 05:15, before any number).**
+- Same four recordings, runs and face filter as D23 (detector score 0.6 or more, 85 px or wider, live = liveness 0.5
+  or more).
+- A1: 2 s bins with live share below 20 % (low) and above 80 % (high); neighbouring bins of the same kind form one
+  phase. Per recording at most the two longest low and the two longest high phases (earliest first on ties), so that
+  a recording with many short phases does not dominate. Per phase 8 evenly spaced faces: frame with box and score,
+  and the two 80 by 80 model inputs, on one contact sheet in `~/clips/eval/e19b` (private, never in git). I look at
+  each sheet and write what differs, before reading the A2 numbers.
+- A2 statistics per face: box speed (centre movement to the previous frame's face, px per s, only if that frame is
+  at most 0.2 s earlier); head yaw, pitch and roll (dlib 68 landmarks, `solvePnP` with a generic 6-point face model,
+  degrees; signed and absolute); eye aspect ratio (mean of both eyes); mouth opening (inner lip gap over inner mouth
+  width); exposure drift (absolute change of the whole frame's mean grey from the previous decoded frame); frames since
+  the box centre last moved more than 10 px from where it settled.
+- Rule as in D23: informative if the AUC is 0.75 or higher, or 0.25 or lower, in at least 3 of the 4 recordings.
+  The absolute pose angles count as their own statistics. Live share per 5 s bin as before.
+- Caveat fixed now: the 6-point pose model is generic, so angles are rough (a few degrees); only differences inside
+  one recording are read.
+- **Post hoc check, added at 05:40 after seeing the A2 bins, before running it:** the bins suggest that faces turned
+  towards the camera are judged live less often. Test on all 17 real recordings with a stored `base` run (every second
+  face, same filter): median |yaw| and live share per recording, AUC of |yaw| inside each. Refuted if at least two
+  recordings with 95 % live or more have a median |yaw| below 10 degrees. Supported only if, in addition, the AUC of
+  |yaw| inside `pose_grid_P0` (where the head turns on purpose) is 0.65 or higher. Anything in between: open.
+- Correction found while looking: the "real part 0 to 13 s" of `swap_photo_P0` contains the phone photo from about
+  12.3 s, so swap numbers are also given for 0 to 12 s.
+- Note on order: the tail of the A2 output (the informative-count lines) was seen before the contact sheets were
+  looked at.
+
+**Result** ([log 7zf](benchmarks/m0_baseline.md#7zf-what-changes-in-the-phases-where-real-faces-are-judged-not-live-e19b-2026-12-16)):
+no motion, pose, eye, mouth, exposure or stillness statistic is informative (at most 1 of 4 recordings). The contact
+sheets show no change of hands, blur, glasses or scene light between low and high phases; the low phases of
+`sweep_dim` look brighter and flatter. The post hoc idea that frontal faces score lower is refuted (11 recordings
+with 95 % live or more are frontal; `pose_grid_P0` AUC 0.27).
+
+**Decision.** No change and no README hint. What makes the scores fall in these phases stays unexplained by anything
+measurable from the crop or the landmarks; the lens clips (roadmap item 1) remain the next test.
