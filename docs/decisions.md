@@ -1162,3 +1162,15 @@ and the survey stops there.
 
 **What may follow.** With a driver, at most two candidate improvements, tested with the D18 protocol; no default or
 product code without the owner's own approval. Each outcome gets its own decision.
+
+**Result** ([log 7zo](benchmarks/m0_baseline.md#7zo-how-often-does-the-shipped-model-reject-ordinary-real-faces-and-why-e25-lfw-survey-2026-12-16)).
+V1 fails for two known-good clips (`tilt_nolamp_glasses_P0` 36.4 % live on `L43`, `sweep_lossless` 89.5 % on
+`P640`), so only comparisons within LFW count. Live share on LFW: 91.1 % (`L43`), 84.5 % (`P640`). The padding check
+moves it by 85 points (constant grey: 0.3 %). Drivers on LFW by rule (i) and (ii): sharpness, background ring grey and
+face width (logistic model AUC 0.723). None explains `sweep_tilt`: sharpness and ring put it at the safe end, and face
+width passes (iii) only because V1 sets every face to 110 px (in the recording `sweep_tilt` is 114 px wide, like the
+good `sweep_lossless` at 108 px). The bias audit flags no group. **Decision:** no driver explains the weak recordings,
+so no improvement is tested under this rule. The strongest cue is the context of the face: rebuilding the
+surroundings makes `sweep_tilt` and `real_cardigan_P0` mostly live, and grey surroundings make LFW faces almost never
+live. A test of that cue needs a new liveness variant (product code), so it is proposed to the owner, not started.
+

@@ -1507,6 +1507,95 @@ at gamma 3.0. No proposal.
 **Detector default.** The per-mode table of 7zk (full-frame replay at gamma 3.0, every frame: 127 events with the
 shipped `small`, 378 with `small_then_full`) is one more reason for the default to stay `small`.
 
+## 7zo. How often does the shipped model reject ordinary real faces, and why? (E25, LFW survey, 2026-12-16)
+
+Method in [D35](../decisions.md#d35-how-often-does-the-shipped-model-reject-ordinary-real-faces-and-why-e25-lfw-survey),
+fixed before any image was scored. All 13 233 LFW images (5 749 people), real photos and the shipped models; the
+frames are built from web photos at 250 by 250, not webcam frames. Scripts `e25_run.py` and `e25_analysis.py`,
+images and per-image results stay in my private folder; only these aggregates are here. Live share with Wilson 95 %
+intervals.
+
+**Validity controls first.**
+
+V1, our own clips cut to LFW geometry (every 10th frame, face scaled to 110 px, 250 by 250 region):
+
+| Clip (as recorded) | Frames with a face | `L43` live | `P640` live |
+|---|---|---|---|
+| `far_upright_P0` (good) | 149 | 100 % [97.5, 100] | 100 % [97.5, 100] |
+| `tilt_nolamp_glasses_P0` (good) | 118 | **36.4 %** [28.3, 45.4] | 100 % [96.8, 100] |
+| `sweep_lossless` (good) | 181 | 98.3 % [95.2, 99.4] | **89.5 %** [84.2, 93.2] |
+| `sweep_tilt` (weak: 17.5 % live as recorded) | 76 | 71.1 % [60.0, 80.0] | 86.8 % [77.4, 92.7] |
+| `real_cardigan_P0` (weak: 30 % live as recorded) | 46 | 55.6 % [41.2, 69.1] | 100 % [92.3, 100] |
+
+Two known-good clips fall below 90 % in one frame type each, so the harness itself moves the scores: **only
+comparisons within LFW count, not LFW's absolute false-reject rate.** The two weak recordings become mostly live once
+the face is rescaled and the frame around it is rebuilt: their weakness depends on the surroundings of the face in the
+frame, not only on the face.
+
+V2, detector recall (face containing the image centre at 0.6): `small` 99.5 % on `L43` and 92.6 % on `P640`;
+`small_then_full` 99.6 % on both.
+
+**1. Live share (node score 0.5 or more), faces found:**
+
+| Frame | Images | Live (both models) | 2.7 V2 alone | 4 V1SE alone |
+|---|---|---|---|---|
+| `L43` | 13 169 | 91.1 % [90.6, 91.5] | 90.8 % | 89.5 % |
+| `P640` | 12 260 | 84.5 % [83.8, 85.1] | 78.5 % | 86.3 % |
+
+Padding check (fixed 1 000 images, `P640`): replicated edges 83.1 %, reflected 85.6 %, **constant grey 128: 0.3 %**
+(both models below 2 %). The largest difference is 85 points: what surrounds the face inside the 4x crop decides the
+verdict almost on its own.
+
+**2. Dose-response** (`P640`, live share in the lowest and highest decile, Spearman correlation of the ten shares):
+
+| Factor | Lowest decile | Highest decile | Spearman |
+|---|---|---|---|
+| sharpness (`soft`) | 92.6 % | 68.5 % | -0.99 |
+| background ring grey | 92.1 % | 75.4 % | -0.98 |
+| face width | 77.1 % (78 to 101 px) | 92.5 % (121 to 177 px) | +0.99 |
+| face minus ring grey | 78.1 % | 90.4 % | +0.98 |
+| absolute yaw | 78.1 % | 90.1 % | +0.92 |
+| face grey (`luma`) | 86.8 % | 79.7 % | -0.95 |
+
+Contrast, highlight, shadow, saturation, red share, pitch and roll change the share by under 9 points. Sharper photos,
+brighter backgrounds and smaller faces are rejected more often. Frontal faces are rejected more often than turned
+ones.
+
+**3. Prediction, 5 folds grouped by person** (12 260 images, 1 902 not live): best single AUC `soft` 0.657, face width
+0.604, ring 0.597; a logistic model on all 17 measurements reaches 0.723 (folds 0.696 to 0.735). Permutation
+importance: `soft` 0.091, face width 0.047, ring 0.021, then red share, saturation and grey at 0.012 to 0.015.
+
+**4. Attributes** (Kumar et al., 12 198 images joined): most labels change the live share by under 3 points
+(eyeglasses, sunglasses, hat, harsh light, flash, smiling, outdoor). Larger: blurry 91.7 % against 83.1 % (consistent
+with sharpness), posed photo 81.6 % against 87.4 %, black-and-white photo 79.9 % against 84.6 % for colour.
+
+**5. Bias audit** (apparent attributes of a public benchmark, groups of 200 images or more): apparent gender female
+84.4 %, male 84.5 %; apparent age groups 84.3 to 85.2 %; apparent race White 85.1 % [84.4, 85.9], Black 82.4 %
+[78.6, 85.6], Asian 81.4 % [78.7, 83.7]. No difference reaches the flag (10 points with non-overlapping intervals).
+
+**6. Nearest neighbours of `sweep_tilt`:** the 200 LFW images closest to the LFW-ified `sweep_tilt` frames are 81.0 %
+[75.0, 85.8] live against 84.5 % overall. `sweep_tilt` lies outside most of LFW (face grey 70 against 122, sharpness
+782 against 1 640, pitch -16 against -4 degrees), so its neighbours are not close.
+
+**Driver rule** (D35):
+
+| Factor | (i) 15 points, monotonic | (ii) top 3, AUC 0.70 | (iii) `sweep_tilt` in the riskier half | Verdict |
+|---|---|---|---|---|
+| sharpness | yes (-24.1) | yes | no (decile 1, the safe end) | driver on LFW that does not explain `sweep_tilt` |
+| background ring grey | yes (-16.7) | yes | no (decile 2) | driver on LFW that does not explain `sweep_tilt` |
+| face width | yes (+15.4) | yes | formally yes (decile 5) | see below: does not explain `sweep_tilt` |
+
+Face width passes (iii) only by construction: V1 scales every face to 110 px, which falls in decile 5. In the
+recording itself, `sweep_tilt` faces are 114 px wide (median, decile 8 of LFW). `sweep_lossless`, recorded the same
+day at 108 px, is 96 % live. Face width does not explain `sweep_tilt`.
+
+**Reading.** On LFW, false rejects are partly predictable (AUC 0.72). Sharpness, the brightness of the background
+around the face and face width are drivers, but none explains `sweep_tilt`. The strongest cue comes from the two
+controls. Replacing what surrounds the face changes the verdict more than any face statistic: grey padding gives 0.3 %
+live, and rebuilding the surroundings makes the weak recordings mostly live. No factor makes a rejection unavoidable
+for an ordinary real face in front of a real background. A face surrounded by a flat uniform area (grey padding here)
+was almost always rejected. That fails safe (a slow check-in), but it is untested on a real plain wall.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
