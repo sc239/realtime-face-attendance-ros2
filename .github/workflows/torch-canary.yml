@@ -6,6 +6,14 @@ on:
   schedule:
     - cron: '17 6 * * 1'
   workflow_dispatch:
+  # Also the test half of the release check (release-check.yml): the newest torch on the commit to be released.
+  workflow_call:
+    inputs:
+      ref:
+        description: commit, branch or tag to test
+        required: false
+        type: string
+        default: ''
 
 jobs:
   colcon:
@@ -22,6 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: src/realtime-face-attendance-ros2
+          ref: ${{ inputs.ref }}
 
       - name: Install ROS dependencies
         run: |

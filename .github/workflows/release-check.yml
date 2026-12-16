@@ -1,0 +1,21 @@
+name: release-check
+
+# Gate before a release (D33, handoff 22): the tests on the newest torch, on every distro, for the commit to be
+# released. It publishes nothing. Run it by hand on the commit before tagging (Actions, release-check, Run workflow,
+# ref = the commit); it also runs on every pushed v* tag as a record. Publish only when it is green: see
+# docs/releasing.md.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: commit, branch or tag to check
+        required: true
+        default: main
+  push:
+    tags: ['v*']
+
+jobs:
+  newest-torch:
+    uses: ./.github/workflows/torch-canary.yml
+    with:
+      ref: ${{ inputs.ref || github.ref }}
