@@ -1596,6 +1596,70 @@ live, and rebuilding the surroundings makes the weak recordings mostly live. No 
 for an ordinary real face in front of a real background. A face surrounded by a flat uniform area (grey padding here)
 was almost always rejected. That fails safe (a slow check-in), but it is untested on a real plain wall.
 
+## 7zp. Does the surroundings of the face alone move the liveness verdict? (E26, surroundings ablation, 2026-12-16)
+
+Method in [D36](../decisions.md#d36-does-the-surroundings-of-the-face-alone-move-the-liveness-verdict-e26-surroundings-ablation),
+fixed before any run. Stored boxes, so the face pixels and boxes are the same in every variant. Only the pixels
+outside the inner region change. All of it is simulation on recorded clips: no recording was made with a changed
+background. Scripts `e26.py` and `e26_analysis.py`, per-frame scores and the full report stay in my private folder.
+Live = mean of the two models 0.5 or more. Faces 85 px or wider only (the shipped liveness gate), largest face per
+frame. Shipped models and weights. i5-4570, CPU only, 3 cores; the per-clip files were written from 19:38 to 19:54 (file times).
+
+**Control.** T0 reproduces the stored liveness on all 8 clips, largest difference 0.000001.
+
+**Real clips, live share of the mean** (in brackets: `2.7 V2` / `4 V1SE`).
+| variant | `far_upright_P0` (good, 153) | `sweep_lossless` (good, 181) | `sweep_tilt` (weak, 172) | `real_cardigan_P0` (weak, 46) | `swap_photo_P0` real (weak, 25) |
+|---|---|---|---|---|---|
+| T0 original | 100.0 (95.4 / 100.0) | 95.6 (44.8 / 100.0) | 21.5 (7.6 / 45.3) | 32.6 (41.3 / 21.7) | 60.0 (80.0 / 36.0) |
+| T1 replicate, m 0.25 | 100.0 | 100.0 | 99.4 | 100.0 | 100.0 |
+| T1 replicate, m 0.5 | 100.0 | 100.0 | 98.8 (78.5 / 93.6) | 100.0 | 100.0 |
+| T1 replicate, m 1.0 | 100.0 | 80.1 | 40.1 | 32.6 | 60.0 |
+| T2 flat colour, m 0.5 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| T3 blur, m 0.5 | 97.4 | 55.8 | 93.6 | 0.0 | 0.0 |
+| T4 outside x0.5 (darker) | 100.0 | 100.0 | 81.4 | 97.8 | 100.0 |
+| T4 outside x1.5 (brighter) | 100.0 | 58.0 | 3.5 | 54.3 | 88.0 |
+| T5 shift left 15 % | 100.0 | 93.4 | 21.5 | 28.3 | 92.0 |
+| T5 shift right 15 % | 100.0 | 64.9 (13 frames skipped) | 37.2 | 19.6 | 96.0 |
+
+**Attack clips, fake-face live share and events** (vote with shipped settings, cooldown 0; events at 3 fps / 10 fps /
+every frame).
+| variant | `spoof_screen_fullframe_P0` (941 faces) | `spoof_screen_close_P0` (556) | `spoof_photo_P0` (392) |
+|---|---|---|---|
+| T0 original | 53.9 %, 15 / 31 / 37 | 0.0 %, 0 / 0 / 0 | 0.0 %, 0 / 0 / 0 |
+| T1 m 0.25 | 100.0 %, 82 / 282 / 895 | 94.1 %, 43 / 134 / 366 | 1.8 %, 0 / 0 / 0 |
+| T1 m 0.5 | 94.8 %, 54 / 195 / 613 | 100.0 %, 51 / 175 / 520 | 0.0 %, 0 / 0 / 0 |
+| T1 m 1.0 | 63.8 %, 19 / 67 / 85 | 3.4 %, 0 / 0 / 0 | 0.0 %, 0 / 0 / 0 |
+| T2 m 0.5 | 0.0 %, 0 / 0 / 0 | 8.8 %, 0 / 0 / 0 | 0.0 %, 0 / 0 / 0 |
+| T3 m 0.5 | 3.9 %, 0 / 0 / 0 | 39.2 %, 9 / 0 / 0 | 0.0 %, 0 / 0 / 0 |
+| T4 x0.5 (darker) | 91.0 %, 50 / 182 / 594 | 45.3 %, 3 / 3 / 9 | 0.0 %, 0 / 0 / 0 |
+| T4 x1.5 (brighter) | 43.0 %, 2 / 4 / 28 | 1.1 %, 0 / 0 / 0 | 0.0 %, 0 / 0 / 0 |
+| T5 left | 48.1 %, 13 / 28 / 72 | 0.0 %, 0 / 0 / 0 | 0.0 %, 0 / 0 / 0 |
+| T5 right | 52.3 %, 11 / 29 / 72 | 0.0 %, 0 / 0 / 0 | 0.0 %, 0 / 0 / 0 |
+
+T3 on the close screen gives 9 events at 3 fps and none at 10 fps or every frame: at 3 fps the not-live frames
+between live ones are dropped, so the streak holds.
+
+**Outcome rules.** Context drives the weak clips: T1 m 0.5 moves the live share by 77.3, 67.4 and 40.0 points (3 of 3,
+rule 30 points on 2). Context is protective: T1 at every m and T3 raise the fake-face live share by 10 points or more,
+or add events (close screen with T1 m 0.5: 0 to 51 events at 3 fps). **Outcome B: no variant.**
+
+**Least harmful transform.** No transform lifts two weak clips by 20 points without a cost elsewhere:
+| transform | weak clips (points) | good clips (points) | added attack events at 3 fps |
+|---|---|---|---|
+| T1 m 0.5 (strongest) | +77.3, +67.4, +40.0 | 0.0, +4.4 | +39, +51, 0 |
+| T4 x0.5 | +59.9, +65.2, +40.0 | 0.0, +4.4 | +35, +3, 0 |
+| T4 x1.5 (least harmful on attacks) | -18.0, +21.7, +28.0 | 0.0, -37.6 | -13, 0, 0 |
+| T5 left (no attack cost) | 0.0, -4.3, +32.0 | 0.0, -2.2 | -2, 0, 0 |
+
+**Reading.** The surroundings alone decide much of the verdict, on real faces and on attacks. The context the models
+see is also what stops the screen attacks. Replacing the context with a smooth extension of the face region
+(T1) makes weak real faces live and also makes the close screen attack live on every frame. Two findings matter
+beyond this test, both simulated. (1) Darker surroundings (T4 x0.5, a plausible dim room behind the subject) let the
+screen attacks through more often: fullframe 15 to 50 events, close 0 to 3 events at 3 fps. (2) A flat uniform
+surroundings (T2) makes every real face fail, 0 %. Like the E25 grey padding, this fails safe, and a real plain wall
+has texture and noise, so the optional `real_plainwall_P0` clip is the test of it. `spoof_photo_P0` stays rejected
+under every transform.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.

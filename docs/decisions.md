@@ -1207,6 +1207,17 @@ line closes. Context is protective if on any attack clip T1 or T3 raises the fak
 more, or adds events at any rate. A: drives, not protective: a variant (D-entry, handoff 23 section 4). B: drives and
 protective: no variant; the least harmful transform and its cost are reported. C: does not drive: stop.
 
+**Result** ([log 7zp](benchmarks/m0_baseline.md#7zp-does-the-surroundings-of-the-face-alone-move-the-liveness-verdict-e26-surroundings-ablation-2026-12-16)).
+T0 reproduces the stored liveness (largest difference 0.000001). Context drives the weak clips: T1 `m` = 0.5 moves
+`sweep_tilt` from 21.5 to 98.8 %, `real_cardigan_P0` from 32.6 to 100 % and the `swap_photo_P0` real part from 60.0
+to 100 %. Context is protective: the same transform takes `spoof_screen_close_P0` from 0.0 to 100 % fake live and
+from 0 to 51 events at 3 fps, and `spoof_screen_fullframe_P0` from 15 to 54 events. **Decision: outcome B, no
+liveness variant is built.** The least harmful transform that lifts two weak clips by 20 points, T4 x1.5 (brighter
+surroundings), adds no attack events but drops `sweep_lossless` by 37.6 points. T5 left costs nothing on attacks, but
+it lifts only one weak clip. Two simulated side findings are recorded, not acted on. Darker surroundings (T4 x0.5)
+raise the fullframe screen attack from 15 to 50 events at 3 fps. Flat uniform surroundings (T2) make every real face
+fail. The owner's approval of an experimental variant (handoff 23) is not used.
+
 ## D37. Which stage gives out first under each condition? (E27, recogniser under degradation)
 
 **Context.** E20 (D27) measured detection and liveness under degradation, not the recogniser. Handoff 23 asked which
