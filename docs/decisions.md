@@ -1225,6 +1225,16 @@ T2 and T4 x1.5 do not. The first report counted two; the table in log 7zp has th
 was also measured: T1 at `m` 0.5 has almost the full effect, `m` 1.0 almost none. So the cue lies between about 0.5
 and 1 box width from the face edge, inside the 2.7 crop. This changes neither the outcome nor the decision.
 
+**New hole or worse hole** (added 2026-12-17 after review, handoff 25). The count above mixes two things. The
+full-frame replay already passes at T0 (15 / 31 / 37 events at 3 fps / 10 fps / every frame), so more events there
+make an existing hole worse; the close replay and the photo give 0 events at T0, so events there are new holes. Split
+this way: 4 of the 9 transforms open a new hole, all on the close replay (T1 at `m` 0.25 and 0.5, T3, T4 x0.5).
+3 only make the full-frame hole worse (T1 at `m` 1.0 and the two T5 shifts, which do so at every frame only). T2 and
+T4 x1.5 do neither, and the photo never gives an event. The headline is now "4 of 9 open a new hole on the close
+replay; 3 more worsen the existing full-frame hole". The effective crop was also stated per clip (log 7zp): on the
+large faces (170 px and more) both crops are capped and end 0.65 to 0.85 box widths beyond the box, so there the
+decisive region is from 0.5 box widths to the crop edge. The outcome (B, no variant) does not change.
+
 ## D37. Which stage gives out first under degradation? Detector and recogniser tie (E27)
 
 **Context.** E20 (D27) measured detection and liveness under degradation, not the recogniser. Handoff 23 asked which
@@ -1288,6 +1298,17 @@ person and the impostor rate over time (part 3). Until then the default stays 0.
 25 points at three more levels with one picture per person); keeping 0.6 without a review (13.7 % of stranger images
 match somebody in a roster of 30).
 
+**Additions after review** (2026-12-17, handoff 25; log 7zs). (a) Per photo or per person: weighting every stranger
+equally changes the roster numbers by at most 0.11 points, because the cache has at most 3 photos per person.
+(b) The bracketed range is the spread over the 200 rosters (2.5 and 97.5 percentiles), not a confidence interval; the
+standard error of the mean is 0.04 to 0.14 points. (c) Genuine side in ordinary conditions, 18 real units: median
+0.360, 95th percentile 0.534, maximum 0.762; 7.8 % of frames at 0.5 or more and 4.0 % at 0.55 or more, nearly all in
+backlight, pose and accessories clips (`backlight_P0` 36.1 % and 22.1 %). With the vote, the first log-in time of P0
+is the same at 0.6, 0.55 and 0.5 on all 14 units that log at 0.6 (one exception: 0.1 s later in `backlight_P0` at
+10 fps and 0.5); streaks become fewer in backlight. (d) The roster
+numbers are frame-level facts about the shipped default (single LFW photos, random LFW rosters, no vote); the README
+now says so, and "63 per 10,000" is labelled as one enrolled person. The recommendation does not change.
+
 ## D39. Do the weak recordings have the brightest surroundings? (E28, between-clip test of H1)
 
 **Context.** E26 (D36) showed in simulation that brighter surroundings lower the live share of the weak clips and
@@ -1322,6 +1343,10 @@ the same. **H1 is not supported.** The backlight clips, whose faces are darkest 
 99.9 to 100 % live. The controlled bright and dark background clips are not proposed. Exposure guidance in the
 backlog loses the support H1 would have given it.
 
+**Where the ring lay** (added 2026-12-17 after review, handoff 25). The E25 ring covers the first 0.3 box widths beyond
+the box edge, closer to the face than the band that E26 found decisive (0.5 to 1.0 box widths, to the crop edge on
+large faces). So H1 is not supported for the ring; the band is tested in E30.
+
 ## D40. Can a prompted head turn be verified at our frame rate? (E29, design spike, no product code)
 
 **Context.** The backlog ranks the head-turn challenge second ([roadmap](roadmap.md)): it is the only item that can
@@ -1355,4 +1380,37 @@ detector found the face in 9 to 31 of 60 frames per 2 s. **Decision:** a single 
 design. The candidate for a later test is a smaller turn and return, a median over 3 samples against landmark
 outliers, and 2 to 3 random challenges, but only after prompted turns are recorded. No branch; the backlog item stays
 at rank 2 with this spike as its evidence.
+
+**Additions after review** (2026-12-17, handoff 25; log 7zt). The challenges started every 0.5 s, once in each
+direction, with a 3 s window and the median of the 1 s before as the baseline; pass = 2 consecutive samples at 4.8 Hz
+at least 25 degrees beyond it in the prompted direction. The windows overlap, so the Wilson interval is too narrow.
+k in a row (non-overlapping windows, random directions): the replay passes 2.7 % of pairs (5 of 184) and 0 of 296
+triples, close to 0.188 to the power k; the triples come from about three independent stretches, so 0 is weak
+evidence. Real clips without a turn: 0 at every k. 18.8 % is a negative result for a mitigation that is not built,
+not a flaw of the shipped system. The decision stands: a single challenge does not work; a sequence may, if real
+people pass it, which needs recorded prompted turns.
+
+## D41. CI pulls the ROS image with retries and mirrors; Markdown-only pull requests skip the builds
+
+**Context.** On 2026-12-16 every job of PR #30 failed four times at "Initialize containers" with HTTP 429 from Docker
+Hub (the anonymous pull limit of the shared runners), so no build ran. A job's `container:` key pulls before any step
+and cannot retry. Handoff 25 asked to fix the cause in a CI-only pull request, without secrets.
+
+**Decision** (PR #32). (1) A step pulls `ros:<distro>-ros-base` with `.github/scripts/pull_ros_image.sh`: Docker Hub,
+then `public.ecr.aws/docker/library/ros`, then `mirror.gcr.io/library/ros`, three tries each with waits of 0, 20 and
+60 s. All three carried humble, jazzy and lyrical on 2026-12-16 (checked with `docker manifest inspect`). The
+container is started once and every step runs in it with `docker exec`; commands and matrix are unchanged. The torch
+canary does the same, with the script from the workflow's own commit, because the release check may test an older
+commit. (2) A light job `checks` on the runner runs the privacy check on every run and skips the six image builds
+when a pull request changes only `.md` files. Pushes to main always build. Only `.md` counts as documentation
+because a test reads `docs/benchmarks/liveness_labels.csv`.
+
+**Rejected.** Docker Hub login (needs a secret, which is the owner's to add; it can be added later and lifts the limit
+further). Re-running by hand (what failed four times). Caching the images in the Actions cache (2 to 3 GB per distro,
+slow to restore, 10 GB cache limit). `paths-ignore` on the workflow (a skipped workflow leaves no result on the pull
+request at all).
+
+**Result.** PR #32: all six builds green, 191 tests each, images from Docker Hub on that run. The fallback was tested
+locally with a stub `docker` that refuses Docker Hub: the script took the ECR mirror. PR #30 merged on a green run;
+PR #31 went through the Markdown-only path (privacy check green, builds skipped).
 

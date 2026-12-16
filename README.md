@@ -310,7 +310,10 @@ edge of the device in view) gave 0 events, also when every frame was processed. 
 devices, so it is not a general accuracy claim. Other thresholds, model weights and crops did not solve it
 ([numbers](docs/benchmarks/m0_baseline.md#7p-the-full-frame-screen-can-the-existing-models-stop-it-b14-e9-e12),
 [decision](docs/decisions.md#d14-no-change-against-the-full-frame-screen-attack-yet-b14)). Do not use this package as the
-only protection where somebody has a reason to cheat without being watched.
+only protection where somebody has a reason to cheat without being watched. A head-turn challenge is not built; an
+offline test of one found that the moving face in this replay passes a single 25 degree challenge in 18.8 % of tries
+([log 7zt](docs/benchmarks/m0_baseline.md#7zt-can-a-prompted-head-turn-be-verified-at-our-frame-rate-e29-design-spike-2026-12-16)).
+That is a negative result for a defence that does not exist yet, not a measurement of the package.
 
 **Optional stricter setting:** `min_mean_liveness: 0.85` instead of 0.6 (in `config/params.yaml`, or while running:
 `ros2 param set /face_attendance/attendance_manager min_mean_liveness 0.85`). It gave 0 wrong entries on that recording
@@ -321,10 +324,16 @@ same recording it is judged on and is not checked on a second device, so it is n
 ### Known limitation: recognition margins
 
 - **Strangers:** of 5715 public face photos (LFW), 36 were within the match tolerance 0.6 of my one enrolled picture
-  (63 per 10,000), and on average 50 per 10,000 for 197 other people enrolled the same way. These are single still photos,
-  not webcam frames, and the vote needs 5 frames over 1.5 s, so this is not the rate at which a stranger would be logged
-  as somebody else; that is not measured yet. Every extra enrolled picture adds about as many look-alikes, so the
-  package enrolls one picture per person.
+  (63 per 10,000 for one enrolled person), and on average 50 per 10,000 for 197 other people enrolled the same way.
+  These are single still photos, not webcam frames, and the vote needs 5 frames over 1.5 s, so this is not the rate at
+  which a stranger would be logged as somebody else; that is not measured yet. Every extra enrolled picture adds about
+  as many look-alikes, so the package enrolls one picture per person.
+- **More people enrolled, more look-alikes:** the chance that a stranger photo is within 0.6 of at least one enrolled
+  person grows with the roster: 4.9 % with 10 people and 13.7 % with 30 (9.8 to 17.5 % from one random roster to
+  another), against 1.0 % and 3.2 % at tolerance 0.55. This describes the shipped default, measured on single LFW
+  photos with random LFW people as the roster, frame by frame, without the vote; how often a stranger at the camera
+  would be logged is not measured yet. The default stays 0.6 until that is measured
+  ([log 7zs](docs/benchmarks/m0_baseline.md#7zs-should-match_tolerance-change-evidence-for-the-owner-d38-memo-2026-12-16)).
 - **Slow check-in at a distance in backlight:** with a window behind the person, 89 of 414 faces at 65 to 95 px wide
   were not recognised (21 %; 4 to 16 % in two other clips). The person is still logged when they come closer.
 - Numbers and method: [log 7t and 7z](docs/benchmarks/m0_baseline.md#7t-strangers-from-lfw-against-1-2-and-3-enrolled-pictures-a9-e10-offline),
