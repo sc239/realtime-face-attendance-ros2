@@ -1249,6 +1249,41 @@ python3 scripts/e20_report.py --runs ~/clips/eval/e20/runs --text ~/clips/eval/e
 the same report text as the overnight run, and the same metrics from a stored results CSV (checked on the
 close-screen run at gamma 3.0).
 
+## 7zi. Correction: the boundaries of `swap_photo_P0` (2026-12-16)
+
+Decided from the frames ([D30](../decisions.md#d30-the-boundaries-of-swap_photo_p0-from-the-frames)): the phone photo
+first comes into view at frame 360 (12.000 s, its edge at the bottom of the picture, the real face still visible above
+it) and last shows at frame 947 (31.567 s). So the photo part is 12.0 to 31.6 s, and the real parts are 0 to 12.0 s and
+31.6 s to the end (40.0 s). The old parts (real 0 to 13 s and 32 to 40 s, photo 15 to 31 s) came from my notes; the
+real part 0 to 13 s contained about 1 s of the photo. `liveness_labels.csv` now has the photo part as a fake row,
+with the real parts in its note (the sweep takes one row per run).
+
+Restated from the stored runs (`corr_swap.py`, `corr_full.py`, my notes). The script first reproduces every old number
+from the old boundaries, so the differences below come from the boundaries alone. Old entries are not rewritten.
+
+| Where | Number | Old boundaries | New boundaries |
+|---|---|---|---|
+| 7z, shipped run, real 0 to 12 s (was 13) | faces, judged live, liveness p10 / p50 / p90 | 281, 105 (37 %), 0.235 / 0.460 / 0.624 | 248, 104 (41.9 %), 0.336 / 0.476 / 0.637 |
+| 7z, shipped run, real from 31.6 s (was 32) | same | 57, 16 (28 %), 0.362 / 0.441 / 0.595 | 69, 23 (33.3 %), 0.370 / 0.447 / 0.640 |
+| 7za, frames with a face at 0.6, real 0 to 12 s | small; full; small_then_full | 278 of 390 (71.3 %); 382 of 390; 388 of 390 (99.5 %) | 248 of 360 (68.9 %); 352 of 360 (97.8 %); 358 of 360 (99.4 %) |
+| 7za, same, real from 31.6 s | small; full; small_then_full | 57 of 241 (23.7 %); 241 of 241; 241 of 241 | 69 of 253 (27.3 %); 253 of 253; 253 of 253 |
+| 7za, whole-frame detection, real 0 to 12 s | faces, judged live, 2.7 / 4x median | 390, 188 (48.2 %), 0.601 (253) / 0.362 (115) | 352, 187 (53.1 %), 0.647 (252) / 0.379 (113) |
+| Stage 2 (7zb), photo part 12.0 to 31.6 s (was 15 to 31) | faces shipped to stf; added 85 px+; live; events | 398 to 480; 82; 0; 0 at every rate | 508 to 591; 83; 0; 0 at every rate in both modes |
+| 7zd (E18), real parts, shipped boxes | faces; live share base / gamma_dark / clahe_dark | 338; 35.8 % for all three | 317; 40.1 % for all three |
+| 7zd (E18), real parts, stf boxes | same | 632; 59.5 % for all three | 611; 62.5 % for all three |
+| 7ze (E19), real parts, stf | faces, live, luminance AUC | 632, 59.5 %, 0.31 | 611, 62.5 %, 0.36 |
+| 7ze (E19), 5 s bins 10-15 s and 30-35 s | live share (faces) | 32 (93), 61 (90) | 48 (60), 61 (102) |
+| Shipped vote (5 frames, 1.5 s, mean 0.6), real parts, first event at 3 / 6 / 10 / 15 fps / every frame | shipped; stf | never; first part 6 fps only (4.5 s), later part 37.67 / 37.33 / 38.7 s / none / none | never; first part 6 fps only (4.5 s), later part 36.6 / 38.77 / 38.7 s / none / none |
+
+- No verdict changes: E18 (no variant changes the swap real parts), E19 (luminance AUC 0.36, still not informative)
+  and stage 2 (0 events on the photo part in both modes) stand. The real parts are judged live a little more often
+  without the frames of the incoming photo, but still far less than the other recordings.
+- The README and the release notes of `v2.1.0-rc.1` quote none of these numbers. D18's context quotes 48.2 %; it is not
+  rewritten (decision record), this table is the correction.
+- The vote map (7zg, D26) used real 0 to 12 s and 32 to 40 s and the photo part 15 to 31 s. The real parts are known
+  failures there (never logged by the shipped vote, also with the new boundaries). The photo part 12.0 to 31.6 s gives 0
+  events with the shipped cell in both modes; the other 299 cells were not rerun on it.
+
 ## 7zj. A strict vote profile: cost of the cells with at most 3 full-frame events (2026-12-16)
 
 From the stored vote-map output of 7zg (no new runs; shipped runs, 14 scored real recordings, `sweep_tilt` and the
