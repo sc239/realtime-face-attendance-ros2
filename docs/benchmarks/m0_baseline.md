@@ -1113,6 +1113,120 @@ Live share per 5 s bin (faces in brackets):
 - Caveat: neighbouring frames are not independent, so an AUC over 1620 faces carries much less evidence than the
   count suggests; a phase of a few seconds can dominate it.
 
+## 7zf. What changes in the phases where real faces are judged not live (E19b, 2026-12-16)
+
+Diagnostic for [D25](../decisions.md#d25-what-changes-in-the-phases-where-real-faces-are-judged-not-live-e19b-diagnostic).
+Same four recordings and face filter as 7ze; one face per frame (the largest). Scripts `e19b.py`, `e19c.py` and the
+contact sheets stay in my private folder (they show faces).
+
+**A1, contact sheets** (2 s bins below 20 % or above 80 % live, 8 faces each, frame and both model inputs):
+
+| Phase | What I saw |
+|---|---|
+| `sweep_dim` 12 to 20 s and 22 to 24 s (1 % and 0 % live) against 0 to 8 s and 44 to 62 s (97 % and 99 %) | Same T-shirt, chair, glasses and room; no hands, no motion blur, no lighting change in the scene. The low frames look brighter and flatter (paler face, whiter wall), the head upright and facing the camera more. |
+| `sweep_tilt` 8 to 16 s and 48 to 56 s (3 %) | Look like the low frames of `sweep_dim`; no high phase in this recording to compare with. |
+| `swap_photo_P0` 12 to 14 s (3 %) | Not a real phase: the phone photo comes into view at about 12.3 s and is the largest face from 12.4 s. |
+| `swap_photo_P0` 36 to 42 s (92 %) | Looks like the real frames at 12.0 to 12.3 s, which scored 0.36 to 0.44. |
+| `real_cardigan_P0` 10 to 16 s (6 %) | Face upright, scores 0.20 to 0.55, a light reflection in the glasses; no high phase to compare with. |
+
+**A2, AUC of live against not live** (0.5 = no information; swap real part 0 to 12 s and 32 to 40 s):
+
+| Statistic | `sweep_dim` | `sweep_tilt` | `swap_photo_P0` real | `real_cardigan_P0` | Recordings at 0.75+ or 0.25- |
+|---|---|---|---|---|---|
+| box speed | 0.56 | 0.50 | 0.42 | 0.47 | 0 |
+| yaw | 0.33 | 0.52 | 0.23 | 0.52 | 1 |
+| pitch | 0.59 | 0.55 | 0.71 | 0.41 | 0 |
+| roll | 0.68 | 0.47 | 0.75 | 0.50 | 1 |
+| abs yaw | 0.67 | 0.52 | 0.75 | 0.46 | 1 |
+| abs pitch | 0.51 | 0.45 | 0.29 | 0.59 | 0 |
+| abs roll | 0.33 | 0.54 | 0.33 | 0.50 | 0 |
+| eye aspect ratio | 0.48 | 0.55 | 0.42 | 0.56 | 0 |
+| mouth opening | 0.51 | 0.48 | 0.71 | 0.39 | 0 |
+| exposure drift | 0.57 | 0.50 | 0.47 | 0.48 | 0 |
+| frames still | 0.22 | 0.42 | 0.59 | 0.31 | 1 |
+
+- **No statistic is informative.** In `sweep_dim` the median |yaw| per 5 s bin falls from 25 to 30 degrees in the
+  live phases to 13 to 18 degrees in the 1 % phase, but `sweep_tilt` and `real_cardigan_P0` are frontal (5 to 15
+  degrees) all the way through, which is why their AUC stays at 0.5.
+- **Post hoc check of "faces turned towards the camera score lower" (rule fixed before running it): refuted.**
+  Over 16 real recordings with faces, 11 recordings with 95 % or more live faces have a median |yaw| below 10 degrees
+  (for example `far_upright_3_backlight_P0` 100 % live at 4.5 degrees), and inside `pose_grid_P0`, where the head
+  turns on purpose, the AUC of |yaw| is 0.27: there frontal faces are the live ones. Spearman correlation of median
+  |yaw| and live share over recordings: 0.07.
+- **Correction to 7ze:** the "real part 0 to 13 s" of `swap_photo_P0` contains the photo from about 12.3 s. With 0 to
+  12 s the E19 verdict is the same (no statistic informative; swap AUCs move by at most 0.07).
+- **Fragility:** on the shipped run instead of the `small_then_full` run, the swap |yaw| AUC is 0.49 instead of 0.75.
+
+## 7zg. Can the vote alone stop the full-frame screen replay? Vote operating-point map (B14, 2026-12-16)
+
+Method in [D26](../decisions.md#d26-can-the-vote-alone-stop-the-full-frame-screen-replay-vote-operating-point-map-b14).
+Stored shipped runs, no models; 300 cells (`min_mean_liveness` 0.5 to 0.85, `min_streak_s` 1 to 4 s,
+`min_consecutive_frames` 3 to 12, `max_gap_s` 0.5 to 1.5) at 3, 6, 10, 15 fps and every frame. Script `votemap.py`
+(my notes).
+
+| | Result |
+|---|---|
+| Cells with 0 full-frame events at every rate | 66 of 300 (all with mean 0.8 or 0.85); the other 7 attack parts give 0 events in every cell |
+| Safe cells with no silent real recording and a maximum first event under 5 s | **0** |
+| Real recordings silent at some rate in the 66 safe cells | `far_upright_2_P0` in 66, `sweep_dim` in 61, `tilt_lamp_noglasses_P0` in 42 |
+| Best safe cell (mean 0.85, streak 1.5 s, 3 frames, gap 1.5 s) | `far_upright_2_P0` silent at 3, 6 and 10 fps; `tilt_lamp_glasses_P0` first event 14.3 to 15.7 s at 6 fps and faster |
+| Shipped cell | full-frame 15, 27, 31, 57, 37 events; real first events 1.5 to 6.33 s |
+| Longer streak alone (mean 0.6, 4 s, gap 0.5 s) | full-frame 3, 0, 2, 0, 0 events: fewer, not zero |
+| Leave one out (choose on 23, test the one left out) | 0 of 22 pass; for 20 of them no cell is admissible on the other 23 |
+
+- **The coin-flip idea is partly right**: a 4 s streak cuts the full-frame events by more than 90 %, but the fake still
+  has unbroken live runs of 4 s at 3 and 10 fps, while the weaker real recordings need a lower bar.
+- `sweep_tilt` and both real parts of `swap_photo_P0` are never logged by the shipped vote and were treated as known
+  failures (amendment in D26).
+- All recordings show one person, so even a passing cell would only have been a candidate for the friend hold-out.
+
+## 7zh. Synthetic degradation sweep: where detection, liveness and recognition break (E20, 2026-12-16)
+
+Method in [D27](../decisions.md#d27-synthetic-degradation-sweep-where-detection-liveness-and-recognition-break-e20).
+**Simulation:** good recordings of one person, degraded in software, not new recordings. 6 real and 4 attack
+segments of 20 s (16 s for `swap_photo_P0`), 8 families with 3 levels each, every third frame (10 fps), shipped `small`
+detector, both liveness models, i5-4570, CPU only, about 4 h 15 min of runs. Real runs: 6 base + 144 degraded; attack runs:
+4 base + 60 degraded, plus 4 base and 17 degraded attack runs again on every frame. Scripts `e20.py` and `e20_report.py` (my notes, not in
+the repo: no tested tool).
+
+**C0 calibration.** No F1 level matches the real dim recording `sweep_dim` (detection 79.9 %, live 69.1 %, face crop
+grey 81.4): the camera's auto exposure keeps the real face brighter than any F1 level does (dim1 grey 34.7, live
+100 %; dim2 grey 20.7, live 14.5 %). **F1 and F2 are indicative only.**
+
+**Breaking point** (first level where detection or live share falls below 90 % of the base value on at least 3 of the
+6 real segments):
+
+| Family | Levels | Breaks at | What fails first (real segments) | Attacks (events at 3/5/10 fps; base full-frame 6/12/23, others 0) |
+|---|---|---|---|---|
+| F1 low light and noise | scale 0.5/0.3/0.15, noise 3/6/10 | level 1 | `small` detection 22 to 40 % on 3 segments (`small_then_full` 100); live share falls to 3 to 42 % at level 2 | full-frame falls; photos reach 67 % live at level 3 but 0 events, recognition fails first |
+| F2 gamma | 1.6/2.2/3.0 | level 1 | `small` detection 15 to 68 % on 3 segments (`small_then_full` 100); live share unchanged | **close screen logs the person (below)**; full-frame 6/19/43 at 3.0 |
+| F6 colour cast | warm/cool/strong warm | level 1 (warm) | `small` detection 0 to 71 % on 4 segments; live share unchanged | not run (F1 to F5 only) |
+| F3 blur | sigma 1/2/3 px | level 3 | live share 36 to 84 % on 3 segments | full-frame up: every frame 123 at sigma 1 (base 20) |
+| F8 overexposure | gain 1.5/2/3 | level 3 | live share 2 to 67 % on 3 segments (`far_upright_2_P0` 18 % already at 1.5) | not run |
+| F4 H.264 | CRF 28/35/42 | does not break | at CRF 42 recognition fails first: unknown 16 to 96 %, 2 segments never logged | full-frame up: every frame 132 at CRF 28 (base 20) |
+| F5 low contrast | 0.7/0.5/0.3 | does not break | unknown 15 to 34 % on 3 segments at 0.3 | full-frame up at every level: every frame 101/164/288 (base 20) |
+| F7 side light | ramp to 0.5/0.3/0.15 | does not break | `small` detection 78 to 94 % | not run |
+
+**Safety finding (F2).** `spoof_screen_close_P0` (iPad video from close, device edge in view) gives 0 events in its
+base run at every rate. Darkened with gamma it logs the enrolled person:
+
+| Level | Events, every 3rd frame, 3/5/10 fps | Events, every frame, 3/10/15 fps and every frame | Live faces recognised as P0 |
+|---|---|---|---|
+| base | 0/0/0 | 0/0/0/0 | 0 |
+| gamma 2.2 | 0/0/0 | 1/0/0/0 | 72 |
+| gamma 3.0 | 1/8/14 | 1/14/22/41 | 86 |
+
+Checked by looking at the frames: they show the iPad edge, so these are fake faces. Gamma also darkens a screen that
+lights itself, which a dark room does not do in the same way, and C0 found that F1/F2 do not match a real dim
+recording; so this is a synthetic warning, not a measured attack. No attack part rose from 0 events in any other family.
+
+Other observations:
+- At base the `small` detector misses 27 % of `far_upright_P0` and 30 % of `accessories_P0`, but finds 98 to 100 % after
+  blur sigma 1, H.264 CRF 28 or contrast 0.7: slight smoothing helps it.
+- Softening the picture (blur, H.264, low contrast) raises the full-frame replay's events, by up to 14 times at
+  contrast 0.3. This fits the idea that the models use fine screen texture.
+- F9 (motion blur) was optional and not run.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
