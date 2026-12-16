@@ -757,7 +757,7 @@ Match distance of the same faces, median (max):
 | the same with 3 pictures | 344 = 3.1 | 2199 = 19.5 | **11793 = 104.8** | 0.386 |
 
 - **Every extra picture adds about as many close strangers as the first one has**: at 0.6, 63 per 10,000 with one picture of P0, 81 to 95 with two, 107 with three. The 197 LFW people show the same (50, 82, 105), so this is not a property of P0's pictures.
-- **Already with one picture, 36 of 5715 strangers are within 0.6 of P0** (0.63 %). That is a single comparison of a still photo; whether a stranger in front of the camera would also hold that for the 5 frames and 1.5 s of the vote is not measured.
+- **Already with one picture, 36 of 5715 strangers are within 0.6 of P0** (0.63 %). The denominator is 5715, not 5716: of the 5716 embedded people, the person of the enrolled picture is left out, so 36 of 5715 other people. That is a single comparison of a still photo; whether a stranger in front of the camera would also hold that for the 5 frames and 1.5 s of the vote is not measured.
 - **LFW photos are not webcam frames.** They are press photos of public figures, mostly in good light, sharp and well framed, and some of these people may be among the pictures the dlib model was trained on. Strangers in front of this webcam, in this room's light (especially backlight) can be closer or further. The check with a real stranger (P1) is still open.
 - Not changed: the node still enrolls one picture per person.
 

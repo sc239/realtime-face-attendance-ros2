@@ -18,3 +18,8 @@ __pycache__/
 *.avi
 *.db3
 *.mcap
+# folders that hold enrolled faces, clips or evaluation runs
+faces/
+clips/
+eval/
+fa_data/
