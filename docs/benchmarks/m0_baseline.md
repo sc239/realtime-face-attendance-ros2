@@ -1069,6 +1069,50 @@ no crop below 80 and identical rows):
   pass, against 24.6 to 28.1 ms for `base` alone; brightening runs only on dark crops, so its cost is within the noise.
 - Decision: D21.
 
+## 7ze. What differs between live and not-live faces of one recording (E19, 2026-12-16)
+
+Diagnostic for [D23](../decisions.md#d23-what-differs-between-live-and-not-live-faces-of-one-recording-e19-diagnostic):
+inside one recording person, clothes and room stay the same. Stored `base` rescore rows, no model run again; faces with
+detector score 0.6 or more and 85 px or wider; live = liveness 0.5 or more. Statistics on the face box. AUC of live
+against not live (0.5 = no information, above 0.5 = higher in live faces). Script `e19.py`, output `e19_out.txt`
+(my notes; they read the private clips).
+
+| Statistic | `sweep_dim` (stf, 1620 faces, 72.2 % live) | `sweep_tilt` (shipped, 1708, 17.5 %) | `swap_photo_P0` real parts (stf, 632, 59.5 %) | `real_cardigan_P0` (full boxes, 451, 29.7 %) | Recordings at 0.75+ or 0.25- |
+|---|---|---|---|---|---|
+| luminance | **0.12** | 0.50 | 0.31 | 0.73 | 1 |
+| contrast | 0.49 | 0.52 | 0.64 | **0.78** | 1 |
+| sharpness (Laplacian variance) | 0.45 | 0.55 | 0.67 | 0.52 | 0 |
+| R share | **0.83** | 0.52 | 0.35 | 0.26 | 1 |
+| G share | 0.28 | 0.50 | 0.70 | 0.57 | 0 |
+| B share | **0.20** | 0.49 | 0.54 | 0.72 | 1 |
+| saturation | 0.71 | 0.55 | 0.62 | 0.47 | 0 |
+| box centre x | 0.35 | 0.45 | 0.32 | 0.65 | 0 |
+| box centre y | **0.79** | 0.52 | 0.62 | **0.25** | 2 |
+| box width | 0.51 | 0.56 | 0.44 | 0.38 | 0 |
+| 2.7x model "real" (not ranked) | 0.91 | 0.88 | 0.93 | 0.96 | |
+| 4x model "real" (not ranked) | 0.97 | 0.88 | 0.88 | 0.72 | |
+
+Live share per 5 s bin (faces in brackets):
+
+| Recording | 0-5 s | 5-10 | 10-15 | 15-20 | 20-25 | 25-30 | 30-35 | 35-40 | 40-45 | 45-50 | 50-55 | 55-60 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `sweep_dim` | 97 (150) | 86 (136) | 20 (92) | **1** (150) | 23 (150) | 75 (150) | 89 (150) | 86 (137) | 79 (63) | 99 (150) | 100 (145) | 100 (146) |
+| `sweep_tilt` | 21 | 19 | 0 | 31 | 13 | 15 | 13 | 33 | 0 (63) | 17 | 5 | 33 |
+| `swap_photo_P0` real | 68 (148) | 37 (150) | 32 (93) | | | | 61 (90) | 89 (150) | | | | |
+| `real_cardigan_P0` | 55 (150) | 29 (150) | 6 (150) | | | | | | | | | |
+
+- **No statistic is informative by the rule** (0.75+ or 0.25- in at least 3 of 4 recordings); the best reach 2 of 4.
+  Where a statistic is strong, its direction flips between recordings: luminance 0.12 in `sweep_dim` (the brighter,
+  partly blown-out faces are the not-live ones, as 7m found) but 0.73 in `real_cardigan_P0`; box centre y 0.79 against
+  0.25. So there is no placement or lighting rule to give in the README.
+- **`sweep_tilt` has no signal at all** (every AUC 0.45 to 0.56) and a flat live share over time: the low score there
+  does not follow any of these image or box statistics. It fits a cause that stays constant through the recording.
+- **The time pattern is the strongest observation.** `sweep_dim` drops from 86 % to 1 % at 15 to 20 s and recovers by
+  25 to 30 s; `real_cardigan_P0` falls from 55 % to 6 % within 15 s. What the person did at those moments (pose,
+  lean) is not measured here; looking at those seconds is a lead for v1.1, not a finding.
+- Caveat: neighbouring frames are not independent, so an AUC over 1620 faces carries much less evidence than the
+  count suggests; a phase of a few seconds can dominate it.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
