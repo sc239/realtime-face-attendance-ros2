@@ -685,3 +685,38 @@ and the README are checked (handoff 17, R1).
 **Decision.** R1 passes; the README now states the scope of the tests, the limitations and the rejected options.
 
 **Revisit** if the owner decides to purge the old embedding from history.
+
+## D23. What differs between live and not-live faces of one recording (E19, diagnostic)
+
+**Context.** The clip comparisons of 7za and E16 to E18 could not separate clothing, background and pose, because they
+change together between recordings. Inside one recording the person, clothes and room are the same, so a statistic
+that separates the faces judged live from those judged not live points at what the models react to (handoff 17, R2).
+Diagnostic only: no variant, no model change, no product code.
+
+**Method (fixed 2026-12-16 at 04:16, before any number).**
+- Recordings and runs (stored rows, no model is run again):
+  - `sweep_dim`: `small_then_full` run at `7f70bd2`, liveness from its `base` rescore.
+  - `sweep_tilt`: shipped run, `base` rescore.
+  - `swap_photo_P0`, real parts 0 to 13 s and 32 to 40 s: `small_then_full` run at `7f70bd2`, `base` rescore.
+  - `real_cardigan_P0`: full-size detector run (offline patch of 7za), `base` rescore.
+- Faces: detector score at least 0.6 and width at least 85 px (the faces that get a verdict in the node).
+  Judged live: liveness at least 0.5.
+- Statistics per face, on the face box clipped to the frame (as `eval_clip image-stats` measures it): mean grey
+  (luminance), grey standard deviation (contrast), variance of the Laplacian of the grey image (sharpness), mean R,
+  G and B each as a share of R+G+B (colour cast), mean HSV saturation, box centre x and y as a share of the frame
+  width and height, box width. Per-model "real" scores (2.7x V2, 4x V1SE) are reported but not ranked: liveness is
+  their mean, so they separate by construction.
+- Per recording and statistic: AUC of "judged live" against "judged not live" (0.5 = no information; above 0.5 =
+  higher in live faces). Live share per 5 s bin next to it.
+- A statistic is informative if its AUC is 0.75 or higher, or 0.25 or lower, in at least 3 of the 4 recordings.
+  Top three per recording by distance from 0.5.
+- Time box: one hour of work.
+
+**Result** ([log 7ze](benchmarks/m0_baseline.md#7ze-what-differs-between-live-and-not-live-faces-of-one-recording-e19-2026-12-16)):
+no statistic is informative; the best (box centre y) reaches the threshold in 2 of 4 recordings, with opposite
+directions. Luminance separates strongly only in `sweep_dim` (AUC 0.12: brighter faces are the not-live ones) and the
+other way round in `real_cardigan_P0` (0.73). `sweep_tilt` shows no signal in any statistic. The live share falls
+and recovers in phases (`sweep_dim` 86 % to 1 % to 75 % between 5 and 30 s).
+
+**Decision.** No README hint and no change. The phases are a lead for v1.1 (what the person does at those seconds),
+next to the lens clips of the roadmap.
