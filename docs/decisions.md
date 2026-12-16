@@ -819,3 +819,70 @@ alone cuts the full-frame events by more than 90 % but not to zero.
 **Decision.** The vote alone cannot close B14 at an acceptable cost; no vote setting is proposed for the friend
 hold-out. `min_mean_liveness: 0.85` stays the documented optional stricter setting with its known cost. B14 needs a
 second cue (roadmap item 2).
+
+## D27. Synthetic degradation sweep: where detection, liveness and recognition break (E20)
+
+**Context.** The README's envelope lists what was measured and what was not. We cannot record every condition, but
+we can degrade good recordings in controlled steps (handoff 18, Part C). Offline only; no node, default or product
+code changes. Everything below was fixed on 2026-12-16, before the first run.
+
+**Material (20 s segments, the same segment for every level).** Real: `far_upright_P0`, `tilt_nolamp_glasses_P0`,
+`sweep_lossless`, `far_upright_2_P0`, `backlight_P0`, `accessories_P0`, each 0 to 20 s. Attacks (fake in view):
+`spoof_screen_fullframe_P0` 4 to 24 s, `spoof_screen_close_P0` 8 to 28 s, `spoof_photo_P0` 8 to 28 s,
+`swap_photo_P0` 15 to 31 s (the whole photo part, 16 s).
+
+**Families and levels** as in handoff 18: F1 low light with noise (scale 0.5, 0.3, 0.15 with Gaussian noise sigma 3,
+6, 10 per channel, seeded per frame), F2 gamma 1.6, 2.2, 3.0, F3 Gaussian blur sigma 1, 2, 3 px, F4 H.264 re-encode
+of the segment at CRF 28, 35, 42 (libx264, `-preset veryfast`, host ffmpeg), F5 contrast towards the frame's mean
+grey at 0.7, 0.5, 0.3, F6 colour cast warm (R 1.3, B 0.7), cool (R 0.7, B 1.3), strong warm (R 1.5, B 0.5), F7
+horizontal ramp from 1.0 at the left edge to 0.5, 0.3, 0.15 at the right, F8 gain 1.5, 2.0, 3.0 with clipping. F9
+only if time is left. Order: C0, F1, F4, F3, F2, F5, F8, F7, F6. Attacks for F1 to F5, real for all.
+
+**Path.** Decoded frames are degraded in memory and fed into `evaluation.run` with the shipped `small` detector at
+evaluation confidence 0.3, the node's encoder and enrolled face (`~/fa_data/faces`, read-only) and both liveness
+models, exactly as `eval_clip run` does; the degraded frames are not written to disk (no ffmpeg in the image), except
+the F4 files. The undegraded segment goes through the same path as the base row.
+
+**Deviation from the handoff, decided for the time budget.** With recognition on every frame the 214 runs take about
+10 hours. Every third frame is evaluated (10 fps, recognition on every face of those frames, which is the handoff's
+"every third face"). So real first events are given at 3 and 10 fps as asked, and attack events at 3, 5 and 10 fps
+instead of 3, 6, 10, 15 and every frame. An attack level whose events rise above its base run, or whose live share
+rises more than 5 points above its base run, is run again on every frame at once, and its events at 15 fps and every
+frame are reported.
+
+**Metrics per run** (detector score 0.6 or more): detection rate (frames with a face, of the frames processed), also
+with `small_then_full` for F1, F2 and F7 and the base rows (detection only); live share (faces 85 px or wider); unknown
+share (faces not matched within 0.6); first event of the enrolled person at 3 and 10 fps (cooldown 300, seconds from
+the segment start); attack events with cooldown 0; median "real" score of each model.
+
+**Rules (handoff 18).** Breaking point of a family: the first level where detection rate or live share falls below
+90 % of the base value on at least half of the real segments. Safety finding: any attack part with an event at a
+level where its base run has none. Ranking by breaking level. One sentence per family on what a fix would look like;
+nothing is built.
+
+**C0 calibration.** Real `sweep_dim` (stored shipped run and the frames) against F1 on `far_upright_P0`: face crop
+mean grey (median and interquartile range), a noise estimate on the face crop (Immerkaer), detection rate and live
+share. If one F1 level matches the real clip within 10 points on both detection rate and live share, F1 and F2 count
+as proxies; if none does, all F1 and F2 conclusions are marked "indicative only".
+
+**Result** ([log 7zh](benchmarks/m0_baseline.md#7zh-synthetic-degradation-sweep-where-detection-liveness-and-recognition-break-e20-2026-12-16)).
+C0 found no F1 level that matches the real dim recording, so F1 and F2 are indicative only. Ranking by breaking level:
+F1 low light, F2 gamma and F6 colour cast break at level 1 (F2 and F6 through the `small` detector alone; `small_then_full`
+kept 100 % in F1 and F2); F3 blur and F8 overexposure break at level 3 (liveness); F4 H.264, F5 low contrast and F7 side
+light do not break within the levels tested. **Safety finding:** gamma 2.2 and 3.0 make the close iPad replay
+`spoof_screen_close_P0`, 0 events at base, log the enrolled person (gamma 3.0: 1/14/22/41 events at 3, 10, 15 fps and
+every frame). Synthetic, one person, one device. The runs took about 4 h 15 min of the 7 h budget; F9 was not run.
+
+**What a fix would look like (proposals, nothing built):**
+- F1: a denoise step before the liveness models, tested against the real `sweep_dim`; `small_then_full` already keeps detection.
+- F2: withhold liveness verdicts on crops darker than a measured floor, and record a real close-screen replay in a dark room first.
+- F3: a sharpness measure (variance of the Laplacian) per crop, and a frequency cue against screens (roadmap item 3).
+- F4: a README line on stream quality: CRF 35 or better for recognition, and spoofing on compressed streams is untested.
+- F5: the same texture cue as F3, since lower contrast makes the full-frame screen more convincing.
+- F6: grey-world white balance before the detector, measured on the warm-cast segments.
+- F7: nothing needed within these levels.
+- F8: withhold liveness verdicts when many crop pixels are clipped, or advise locking camera exposure.
+
+**Decision.** No default or code change (measurement only). The dark-screen risk goes into the README's known limitation as
+an untested condition, and a real dark-room screen replay goes before any of the fixes above. The F1/F2 numbers are not
+claims about real low light.
