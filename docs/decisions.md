@@ -928,6 +928,17 @@ fails, the report says what it would take. The cost on degraded real segments (f
 Output: thresholds, share of faces gated per clip, the tables, and a proposal only (optional parameters
 `min_face_luma` and `min_face_sharpness`, default off). No product code.
 
+**Result** ([log 7zk](benchmarks/m0_baseline.md#7zk-quality-gates-for-too-dark-and-too-soft-faces-e21-2026-12-16)).
+`L_min` = 24.4 (4 of 19 276 real faces gated) and `S_min` = 262 (189 gated); on the 27 base clips neither changes a
+first event or an attack count. `L_min` fails the acceptance: the close replay at gamma 2.2 keeps its 1 event at 3 fps
+in both modes (its faces have a median grey of 54, brighter than real faces that must still log). At gamma 3.0 it
+removes all 41 (shipped) and 36 (`small_then_full`) events, but it also silences every degraded real segment from gamma
+2.2 on. `S_min` fails: under CRF 28 and blur 1 it gates no full-frame face, under contrast 0.3 it removes 20 of 288
+events. **Decision:** neither gate is proposed as a parameter. A grey or sharpness threshold cannot separate these
+replays from real faces in this data. The safety table per detector mode (handoff 19, item 2) is in the same log: the
+close replay breaks only at levels darker than any real recording here (gamma 1.6, grey 76 against 81 for
+`sweep_dim`, gives 0 events), and `small_then_full` makes the full-frame replay worse at every level.
+
 ## D29. Normalising the frame for the detector only (E22, offline)
 
 **Context.** E20 found the shipped `small` detector brittle under low light with noise, gamma darkening and a warm
@@ -955,6 +966,12 @@ only, measured while nothing else runs).
 the base value on at least 5 of the 6 recordings; (2) on the 27 base clips, detection not lower than `small` alone by
 more than 1 point on any clip; (3) both empty rooms still have 0 faces at 0.3; (4) the faces added on the attack parts
 are counted and sized. Only if (1) to (3) hold would the next step be a vote and liveness check of the added faces.
+
+**Result** ([log 7zl](benchmarks/m0_baseline.md#7zl-normalising-the-frame-for-the-detector-only-e22-2026-12-16)).
+No variant passes checks 1 to 3: grayworld fails (1) on dim 1 and (2) by 10.8 points on `tilt_lamp_noglasses_P0`;
+autogain fails (1) on the warm cast (2 of 6) but passes (2) and (3), adds no face on any attack part and costs under
+1 ms a frame; both fails (2) like grayworld. **Decision:** stop here, as fixed above; nothing is built. Autogain alone
+is noted as the cheap partial fix for dim scenes, should a later test need one.
 
 ## D30. The boundaries of `swap_photo_P0`, from the frames
 
@@ -1025,6 +1042,12 @@ at most 0.2 times the natural shift) on at least 3 of the 6 statistics, and its 
 low phase's live share. Outcome A: some level explains `sweep_dim`; the cause gets a name and a fail-safe gate or a
 README requirement is proposed. Outcome B: none does; the cause is outside the simulated families, and the lens clips and
 today's recordings are the next evidence. Nothing is built.
+
+**Result** ([log 7zm](benchmarks/m0_baseline.md#7zm-do-the-natural-weak-phases-match-a-simulated-factor-e24-2026-12-16)).
+**Outcome B.** No level matches 3 of the 6 statistics for any phase (the best match is 2 of 6). In `sweep_dim` the low
+bins differ from the high bins only by +7 grey (about 9 %), far less than the smallest level that hurts liveness (gain
+1.5, +33), and contrast does not drop (-0.2). The cause lies outside the simulated families. Next evidence: the lens
+clips and `real_dark_P0` (E23).
 
 ## D33. Re-save the liveness weights in the zip format and load them with `weights_only=True`
 
