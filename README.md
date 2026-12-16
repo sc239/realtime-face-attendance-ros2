@@ -347,6 +347,12 @@ low, so this does not fix the set-up. Place the camera so the face is near the c
 and check that a test person is logged before relying on it
 ([log 7za](docs/benchmarks/m0_baseline.md#7za-one-camera-set-up-no-face-found-low-liveness-e15-e13-2026-12-15)).
 
+Liveness also depends on what surrounds the face. In a simulation on recorded clips, replacing the surroundings with
+replicated edges made the close screen replay live in 100 % of the frames (51 events at 3 frames per second instead of
+0), and flat uniform surroundings rejected every real face; a real plain wall is untested. A full-frame screen replay
+already passes about half of the time (507 of 941 fake faces live, see above)
+([log 7zp](docs/benchmarks/m0_baseline.md#7zp-does-the-surroundings-of-the-face-alone-move-the-liveness-verdict-e26-surroundings-ablation-2026-12-16)).
+
 ## What was tried and rejected
 
 Each of these was judged by a rule fixed before the numbers; none passed, so nothing was changed.
