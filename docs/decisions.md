@@ -927,3 +927,31 @@ blur sigma 1 and contrast 0.3 fall to at most the base count (20) or by at least
 fails, the report says what it would take. The cost on degraded real segments (faces gated, first events) is reported.
 Output: thresholds, share of faces gated per clip, the tables, and a proposal only (optional parameters
 `min_face_luma` and `min_face_sharpness`, default off). No product code.
+
+## D29. Normalising the frame for the detector only (E22, offline)
+
+**Context.** E20 found the shipped `small` detector brittle under low light with noise, gamma darkening and a warm
+colour cast (level 1 of F1, F2 and F6), while `small_then_full` kept 100 % in F1 and F2. `small_then_full` is held back by
+B14. A cheaper idea (handoff 19): normalise the frame for the detector's input only; the liveness crops stay untouched
+(E18 showed that brightening the liveness crops does not help). Fixed on 2026-12-16 before any run.
+
+**Variants.** `grayworld`: scale B, G and R so that each channel's mean equals the mean of the three; `autogain`: if
+the frame's mean grey is below 80, apply the gamma that brings it to 110 (gamma = log(110/255) / log(mean/255)),
+otherwise leave the frame; `both`: grayworld, then autogain. The boxes from the normalised frame are used as they are
+(same size and coordinates).
+
+**Runs (detection only, no recognition or liveness).** The shipped detector (`small`, confidence 0.3 for the
+evaluation, 40 px minimum) alone and with each variant, and `small_then_full` alone (retry at 0.6). Material: F1, F2
+and F6 at all levels on the six E20 real segments (every third frame, as E20); all 27 clips, every frame (the two
+empty rooms included); the 8 attack parts (the 7 fake parts of `liveness_labels.csv` and the photo part of
+`swap_photo_P0`) inside those clips.
+
+**Metric.** Detection rate = frames with a face at 0.6 or more. Faces added by a variant on the attack parts: count of
+faces at 0.6 or more in frames where `small` alone finds none, with their widths, as in stage 1 of `small_then_full`.
+Time cost of each variant per frame (the normalisation only, 300 frames of `far_upright_P0`, p50 and p95, i5-4570, CPU
+only, measured while nothing else runs).
+
+**Acceptance (handoff 19).** (1) With a variant, F6 level 1 (warm) and F1 level 1 (dim1) detection at least 90 % of
+the base value on at least 5 of the 6 recordings; (2) on the 27 base clips, detection not lower than `small` alone by
+more than 1 point on any clip; (3) both empty rooms still have 0 faces at 0.3; (4) the faces added on the attack parts
+are counted and sized. Only if (1) to (3) hold would the next step be a vote and liveness check of the added faces.
