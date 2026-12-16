@@ -1922,7 +1922,7 @@ Method in [D40](../decisions.md#d40-can-a-prompted-head-turn-be-verified-at-our-
 fixed before the run. No turn was prompted in any of these clips: the "deliberate" turns are the poses held in
 `pose_grid_P0`, and the replay is the full-frame iPad video. Yaw from the dlib 68-landmark model and `solvePnP` on
 stored boxes, thinned to 4.8 Hz. Scripts `e29.py` and `e29_analysis.py` and the yaw tracks stay in my private folder.
-i5-4570, CPU only, about 2 minutes for five clips (file times 21:44 to 21:46).
+i5-4570, CPU only; the five yaw files were written from 21:45 to 21:46 (file times).
 
 **Yaw at 4.8 Hz.**
 | clip | samples with a face | yaw 5th to 95th percentile | noise (sd of yaw minus its 1 s median) |
