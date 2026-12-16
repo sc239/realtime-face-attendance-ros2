@@ -1174,3 +1174,73 @@ so no improvement is tested under this rule. The strongest cue is the context of
 surroundings makes `sweep_tilt` and `real_cardigan_P0` mostly live, and grey surroundings make LFW faces almost never
 live. A test of that cue needs a new liveness variant (product code), so it is proposed to the owner, not started.
 
+
+## D36. Does the surroundings of the face alone move the liveness verdict? (E26, surroundings ablation)
+
+**Context.** E25 (D35) found that rebuilding the frame around the face makes `sweep_tilt` and `real_cardigan_P0` mostly
+live, but that transform also changed face scale, JPEG look and position, and it pulled two good clips down. The two
+liveness models see context around the box: crops of 2.7 and 4.0 times the box (`2.7_80x80_MiniFASNetV2`,
+`4_0_0_80x80_MiniFASNetV1SE`), taken on the frame squashed to 3:4 and shifted to stay inside it; the scale is reduced
+when the crop would be larger than the frame (`effective_scale`). That context may carry attack cues (bezel, paper
+edge), so every surroundings change has an attack side. Handoff 23 asked for a single-factor test. Fixed on 2026-12-16
+before any run.
+
+**Material** (stored boxes, so face pixels and boxes are identical across variants; per frame the largest face at 0.6
+or more): good real `far_upright_P0`, `sweep_lossless` (`lossless.csv`); weak real `sweep_tilt` (`tilt.csv`),
+`real_cardigan_P0` (full-size detector boxes, `variants/full/full_real_cardigan_P0__base.csv`, because the shipped
+detector finds no face there), `swap_photo_P0` real part 0 to 12.0 s; all every 10th frame. Attacks, every frame:
+`spoof_screen_fullframe_P0` from 4 s, `spoof_screen_close_P0` from 8 s, `spoof_photo_P0` 8 to 50 s.
+
+**Variants.** Inner region = the box grown by `m` times the box width on each side; only pixels outside change.
+T0 original (must reproduce the stored liveness); T1 replicated edges of the inner region, `m` = 0.25, 0.5, 1.0; T2
+flat mean colour of the inner region's 2 px border, `m` = 0.5; T3 Gaussian blur with sigma 0.2 times the box width
+outside, `m` = 0.5; T4 everything outside the box times 0.5 and times 1.5; T5 the whole frame shifted by 15 % of its
+width left and right, gaps replicated (frames where the face would leave the frame are skipped and counted).
+
+**Measurements.** Live share (score 0.5 or more) per model and for the mean, per clip and variant. Attack clips:
+fake-face live share and the events of the vote (shipped settings, cooldown 0, identity from the stored run, which
+the surroundings do not change) at 3 fps, 10 fps and every frame.
+
+**Outcomes (handoff 23).** Context drives the weak clips if on at least 2 of the 3 weak recordings T1 `m` = 0.5 moves
+the live share by 30 points or more; otherwise the E25 result was mostly scale, JPEG or position, and the surroundings
+line closes. Context is protective if on any attack clip T1 or T3 raises the fake-face live share by 10 points or
+more, or adds events at any rate. A: drives, not protective: a variant (D-entry, handoff 23 section 4). B: drives and
+protective: no variant; the least harmful transform and its cost are reported. C: does not drive: stop.
+
+**Result** ([log 7zp](benchmarks/m0_baseline.md#7zp-does-the-surroundings-of-the-face-alone-move-the-liveness-verdict-e26-surroundings-ablation-2026-12-16)).
+T0 reproduces the stored liveness (largest difference 0.000001). Context drives the weak clips: T1 `m` = 0.5 moves
+`sweep_tilt` from 21.5 to 98.8 %, `real_cardigan_P0` from 32.6 to 100 % and the `swap_photo_P0` real part from 60.0
+to 100 %. Context is protective: the same transform takes `spoof_screen_close_P0` from 0.0 to 100 % fake live and
+from 0 to 51 events at 3 fps, and `spoof_screen_fullframe_P0` from 15 to 54 events. **Decision: outcome B, no
+liveness variant is built.** The least harmful transform that lifts two weak clips by 20 points, T4 x1.5 (brighter
+surroundings), adds no attack events but drops `sweep_lossless` by 37.6 points. T5 left costs nothing on attacks, but
+it lifts only one weak clip. Two simulated side findings are recorded, not acted on. Darker surroundings (T4 x0.5)
+raise the fullframe screen attack from 15 to 50 events at 3 fps. Flat uniform surroundings (T2) make every real face
+fail. The owner's approval of an experimental variant (handoff 23) is not used.
+
+## D37. Which stage gives out first under each condition? (E27, recogniser under degradation)
+
+**Context.** E20 (D27) measured detection and liveness under degradation, not the recogniser. Handoff 23 asked which
+stage is the weakest link, so the next improvement aims there. Fixed on 2026-12-16 before any run.
+
+**Method.** `far_upright_P0` and `sweep_lossless`, the E20 segments (0 to 20 s), every 10th frame. The box comes from
+the shipped detector on the undegraded frame (frames where it finds a face at 0.6), so the recogniser is measured on
+its own; the dlib embedding of the degraded frame in that box is compared with the enrolled P0 embedding (private).
+Levels: the 24 E20 levels (F1 dim, F2 gamma, F3 blur, F4 CRF, F5 contrast, F6 colour cast, F7 light ramp, F8 gain)
+plus pure Gaussian noise with sigma 5, 10 and 20 (E27 only). Face-width sweep: the undegraded frame scaled so that the
+box is 40, 55, 70, 85, 110 and 150 px wide. Genuine side: share of frames with distance below 0.6 (`match_tolerance`)
+and below 0.5, and the median distance. Impostor side: the cached LFW embeddings (5 716 people, D15) against the
+enrolled P0 embedding at 0.6 and 0.5 (unchanged by the degradation of P0's frames).
+
+**Limiting stage.** Per family and level, a stage fails when fewer than 90 % of frames pass: detector = E20 detection
+rate (shipped), liveness = E20 live share of faces 85 px or wider, recogniser = genuine share below 0.6 here. Both
+clips pooled. The first stage to fail (lowest share among those below 90 %) is the limiting stage; levels without E20
+numbers (noise) report the recogniser only.
+
+**Result** ([log 7zq](benchmarks/m0_baseline.md#7zq-which-stage-gives-out-first-under-each-condition-e27-recogniser-under-degradation-2026-12-16)).
+The recogniser holds at 100 % below 0.6 in 18 of the 27 levels, and at every face width from 40 to 150 px. It falls
+below 90 % only at dim2 (70.9 %), dim3 (0.0 %), gamma 3.0 (76.7 %), CRF 42 (66.0 %) and contrast 0.3 (88.3 %).
+Impostor side: 36 of 5 716 LFW people (0.63 %) come within 0.6 of P0, 1 (0.02 %) within 0.5. Limiting stage over the
+24 E20 levels: detector 4 (and the undegraded base), liveness 1, recogniser 4, none 15. **Decision:** the recogniser is not the weak link
+under ordinary degradation. `match_tolerance` stays at 0.6 (no default changes here). The next robustness work aims
+at the detector.
