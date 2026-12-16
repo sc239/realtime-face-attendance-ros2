@@ -1258,3 +1258,51 @@ each condition occurs in a real room is not measured. `match_tolerance` is the s
 *Corrected on 2026-12-16 after review (handoff 24).* The first version read "the recogniser is not the weak link"
 and "the next robustness work aims at the detector". Its own count was a tie, so the title and decision now say so.
 
+
+## D38. Should `match_tolerance` change? A decision memo (no default change)
+
+**Context.** E27 (D37) reproduced the LFW stranger number for one enrolled person: 36 of 5 716 people (0.63 %) within
+0.6 of P0, 1 within 0.5. A roster has more than one person, and the vote needs a match held for 1.5 s, so the single
+number answers neither question. `match_tolerance` is a security-relevant default: the owner decides, and this memo
+is the evidence. Fixed on 2026-12-16 before the analyses below were run.
+
+**Method.**
+1. Genuine side: the E27 distances of P0 (two clips, 27 levels): share below 0.6, 0.55 and 0.5 and the median per
+   level. Levels that fall below 90 % at a tolerance but not at 0.6 are listed.
+2. Roster curve: the cached LFW embeddings (D15). For each N in 1, 5, 10, 30, 100: 200 random rosters of N LFW people,
+   one random image each as the enrolled picture; probes are all images of people not on the roster. Per roster the
+   share of probes whose nearest enrolled distance is below the tolerance (0.6, 0.55, 0.5); reported as the mean over
+   rosters with the 2.5 and 97.5 percentiles. Fixed seed. Empirical, not an independence formula.
+3. The vote: single images cannot tell how long a stranger holds a match. The friend clips can. Each stranger clip
+   (P1, A) is checked against the set with P0 only, and each P0 clip against the set with P1 only. Measured: events
+   of the false name with cooldown 0 at 3 fps, 10 fps and every frame, frames with the false name, and the longest
+   run, at the three tolerances (private script `impostor_time.py`). It runs when the clips are copied.
+4. A table 0.6 / 0.55 / 0.5 with genuine pass levels and the false-match rates at N = 10 and N = 30, and a
+   recommendation. The default changes only by the owner's own sentence.
+
+## D39. Do the weak recordings have the brightest surroundings? (E28, between-clip test of H1)
+
+**Context.** E26 (D36) showed in simulation that brighter surroundings lower the live share of the weak clips and
+darker ones raise it. H1 (handoff 24): the weak recordings are the ones with the brightest surroundings relative to
+the face. E28 tests it on data we already have. D23 (nothing separates live from not-live inside a recording) is not
+in question, because the surroundings hardly change inside one recording: E28 compares clips. Fixed on 2026-12-16
+before the statistics were read.
+
+**Material.** The 25 clips with a face (the two empty-room clips have none): 18 real units (15 clips labelled real,
+`real_cardigan_P0` and `real_nocardigan_P0` with full-size detector boxes, the real part of `swap_photo_P0` 0 to 12 s)
+and 8 attack parts (the fake parts of `liveness_labels.csv`). Stored boxes, largest face at 0.6 or more. E25
+definitions: face luma = mean grey inside the box; ring = mean grey of the region 1.6 times the box around its centre,
+minus the box; face minus ring. Per unit the median over every 5th frame. Live share at T0 = share of faces 85 px or
+wider with stored liveness 0.5 or more, all frames of the unit. `sweep_stream` is `sweep_lossless` with stream
+compression (not an independent scene); it is kept, as all real units are, and a check without it is reported.
+
+**Analysis.** Real and attack units in separate tables. Among the 18 real units: Spearman correlation of live share
+with ring luminance and with face minus ring, with a bootstrap 95 % interval (2 000 resamples of units, fixed seed);
+the rank of `sweep_tilt`, `real_cardigan_P0` and the `swap_photo_P0` real part on each statistic. The risky end is
+the bright end of the ring and the negative end of face minus ring (face darker than its surroundings).
+
+**Rule (handoff 24, unchanged).** H1 is supported if, for at least one of the two statistics, |rho| is 0.6 or more,
+the interval excludes 0, and the three weak recordings are in the top third (6 of 18) at the risky end of that
+statistic. Otherwise it is not supported. With 18 units the interval will be wide, and the result is read as such.
+If H1 is supported, the next step is two short controlled clips (bright and dark background, same posture), asked of
+the owner through the reviewer.
