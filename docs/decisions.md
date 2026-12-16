@@ -956,6 +956,18 @@ the base value on at least 5 of the 6 recordings; (2) on the 27 base clips, dete
 more than 1 point on any clip; (3) both empty rooms still have 0 faces at 0.3; (4) the faces added on the attack parts
 are counted and sized. Only if (1) to (3) hold would the next step be a vote and liveness check of the added faces.
 
+## D30. The boundaries of `swap_photo_P0`, from the frames
+
+**Context.** E19b found the phone photo in view inside the "real part 0 to 13 s" of `swap_photo_P0`. Handoff 20 asked to
+decide the boundary from the frames, keep the attack side safe, fix `liveness_labels.csv` and restate the numbers.
+
+**Decision.** From frame strips of the private clip (not in the repo): the photo's edge first shows at frame 360
+(12.000 s) and last at frame 947 (31.567 s). Photo part: 12.0 to 31.6 s, counted as fake from its first frame although
+the real face is still visible until about 12.4 s (attack side safe: any event there counts as a wrong entry). Real
+parts: 0 to 12.0 s and 31.6 s to the end. Three rows in `liveness_labels.csv`; the restated numbers are one correction
+table in [log 7zi](benchmarks/m0_baseline.md#7zi-correction-the-boundaries-of-swap_photo_p0-2026-12-16). No verdict
+changes. From now on, the evaluations use these boundaries.
+
 ## D31. A strict vote profile, as a documented option (proposal)
 
 **Context.** The vote map (D26) showed that no cell stops the full-frame replay without cost. Handoff 20 asked for the
