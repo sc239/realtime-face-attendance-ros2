@@ -665,3 +665,23 @@ unproven; the lens clips would test it. Next candidates, not built: the lens cli
 background and pose (handoff 13), another anti-spoofing model, an active check (D16).
 
 **Revisit** if a recording with genuinely dark faces (below grey 80 at 85 px or wider) shows real faces judged not live.
+
+## D22. Release readiness of v2.1.0-rc.1 (R1)
+
+**Context.** Before PR #14 goes to main and the pre-release is tagged, the defaults, the privacy of the tracked files
+and the README are checked (handoff 17, R1).
+
+**Checks (2026-12-16, on top of `d9d6d41`).**
+- Defaults: `git diff 1e11072 HEAD -- face_attendance/config/params.yaml` adds only `detector_input: "small"`. The 21
+  defaults declared in the three nodes match `params.yaml` and the parameter table of the project guide.
+- Privacy: the only tracked images, videos or per-face data files are Minivision's three sample images, the demo GIF
+  and `docs/benchmarks/liveness_labels.csv` (labels per clip part, no faces). No `eval_clip` command writes into the
+  repository by default: every output path comes from a required argument, and `rescore` writes CSV files only
+  (next to the run, or `--out-dir`). `.gitignore` now also ignores evaluation outputs and recordings.
+- History: `db/swarnava.pickle` (1174 bytes, one face embedding of the v1 app) was added and removed on 2024-10-02
+  and is in the history of main, `v1.0` and `v2.0`. It is not in the tree. Removing it would rewrite main's history,
+  which the project rules forbid, so it is left and reported to the owner.
+
+**Decision.** R1 passes; the README now states the scope of the tests, the limitations and the rejected options.
+
+**Revisit** if the owner decides to purge the old embedding from history.
