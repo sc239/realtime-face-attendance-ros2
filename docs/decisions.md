@@ -1280,6 +1280,14 @@ is the evidence. Fixed on 2026-12-16 before the analyses below were run.
 4. A table 0.6 / 0.55 / 0.5 with genuine pass levels and the false-match rates at N = 10 and N = 30, and a
    recommendation. The default changes only by the owner's own sentence.
 
+**Result, parts 1, 2 and 4** ([log 7zs](benchmarks/m0_baseline.md#7zs-should-match_tolerance-change-evidence-for-the-owner-d38-memo-2026-12-16)).
+Genuine levels below 90 % (of 27): 5 at 0.6, 6 at 0.55 (CRF 35 drops to 83.5 %), 7 at 0.5 (also noise 20, 80.6 %).
+Stranger images matching at least one of N enrolled people, at 0.6 / 0.55 / 0.5: N = 10 4.90 / 1.02 / 0.20 %, N = 30
+13.70 / 3.17 / 0.68 %. **Recommendation to the owner:** 0.55, but only after the friend clips give a second genuine
+person and the impostor rate over time (part 3). Until then the default stays 0.6. Rejected: 0.5 now (it loses 10 to
+25 points at three more levels with one picture per person); keeping 0.6 without a review (13.7 % of stranger images
+match somebody in a roster of 30).
+
 ## D39. Do the weak recordings have the brightest surroundings? (E28, between-clip test of H1)
 
 **Context.** E26 (D36) showed in simulation that brighter surroundings lower the live share of the weak clips and
@@ -1306,3 +1314,10 @@ the interval excludes 0, and the three weak recordings are in the top third (6 o
 statistic. Otherwise it is not supported. With 18 units the interval will be wide, and the result is read as such.
 If H1 is supported, the next step is two short controlled clips (bright and dark background, same posture), asked of
 the owner through the reviewer.
+
+**Result** ([log 7zr](benchmarks/m0_baseline.md#7zr-do-the-weak-recordings-have-the-brightest-surroundings-e28-between-clip-test-of-h1-2026-12-16)).
+Among the 18 real units, ring luminance gives rho +0.03 [-0.47, +0.45] and face minus ring -0.19 [-0.62, +0.41]. The
+weak recordings rank 5, 3 and 12 (ring) and 8, 3 and 9 (face minus ring) of 18. Without `sweep_stream` the result is
+the same. **H1 is not supported.** The backlight clips, whose faces are darkest against their surroundings, are
+99.9 to 100 % live. The controlled bright and dark background clips are not proposed. Exposure guidance in the
+backlog loses the support H1 would have given it.
