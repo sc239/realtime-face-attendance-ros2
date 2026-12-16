@@ -12,6 +12,11 @@ In order of value for cost. None of them changes v2.1; each one is judged with r
 | 3 | Moire or frequency cues on the face crop | Screens show patterns a camera picks up; offline and cheap to test | Needs a hold-out set, since the attack clips are few |
 | 4 | Another anti-spoofing model | The two models used are from 2020; one other model was tried and rejected ([D14](decisions.md#d14-no-change-against-the-full-frame-screen-attack-yet-b14)) | Needs attack recordings from a second device to be judged |
 
+A cheap lead next to item 1: within one recording the live share falls and recovers in phases (`sweep_dim` 86 % to
+1 % to 75 % between 5 and 30 s), while no image or box statistic separates live from not-live faces
+([D23](decisions.md#d23-what-differs-between-live-and-not-live-faces-of-one-recording-e19-diagnostic)). Looking at
+what the person does in those seconds costs nothing new to record.
+
 ## Later milestones
 
 Camera calibration, replay regression tests in CI, a C++17 multi-face tracker with a Kalman filter, a C++ hot path and
