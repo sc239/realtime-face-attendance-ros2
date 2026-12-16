@@ -1649,19 +1649,26 @@ every frame).
 T3 on the close screen gives 9 events at 3 fps and none at 10 fps or every frame: at 3 fps the not-live frames
 between live ones are dropped, so the streak holds.
 
-**Which transforms let an attack through.** Rule: more events than T0 on any attack clip at any of the three rates.
-By that rule 7 of the 9 transforms let an attack through; only T2 (flat colour) and T4 x1.5 (brighter) do not.
-| transform | through? | where (T0 to transform; 3 fps, 10 fps, every frame) |
-|---|---|---|
-| T1 m 0.25 | yes | fullframe 15 to 82, 31 to 282, 37 to 895; close 0 to 43, 0 to 134, 0 to 366 |
-| T1 m 0.5 | yes | fullframe 15 to 54, 31 to 195, 37 to 613; close 0 to 51, 0 to 175, 0 to 520 |
-| T1 m 1.0 | yes | fullframe 15 to 19, 31 to 67, 37 to 85 |
-| T2 m 0.5 | no | |
-| T3 m 0.5 | yes | close 0 to 9 at 3 fps only |
-| T4 x0.5 (darker) | yes | fullframe 15 to 50, 31 to 182, 37 to 594; close 0 to 3, 0 to 3, 0 to 9 |
-| T4 x1.5 (brighter) | no | |
-| T5 left | yes | fullframe 37 to 72 at every frame only |
-| T5 right | yes | fullframe 37 to 72 at every frame only |
+**Which transforms let an attack through: new hole or worse hole** (restated after review, handoff 25). Rule as
+before: more events than T0 at any of the three rates. The full-frame replay already passes at T0 (15 / 31 / 37
+events), so more events there make an existing hole worse. The close replay and the photo give 0 events at T0, so any
+event there is a new hole. Events at 3 fps / 10 fps / every frame, T0 value in the column head.
+| transform | `spoof_screen_fullframe_P0` (T0 15 / 31 / 37) | `spoof_screen_close_P0` (T0 0 / 0 / 0) | `spoof_photo_P0` (T0 0 / 0 / 0) | kind |
+|---|---|---|---|---|
+| T1 m 0.25 | 82 / 282 / 895 | 43 / 134 / 366 | 0 / 0 / 0 | new hole |
+| T1 m 0.5 | 54 / 195 / 613 | 51 / 175 / 520 | 0 / 0 / 0 | new hole |
+| T1 m 1.0 | 19 / 67 / 85 | 0 / 0 / 0 | 0 / 0 / 0 | worse hole |
+| T2 m 0.5 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 | neither |
+| T3 m 0.5 | 0 / 0 / 0 | 9 / 0 / 0 | 0 / 0 / 0 | new hole (3 fps only) |
+| T4 x0.5 (darker) | 50 / 182 / 594 | 3 / 3 / 9 | 0 / 0 / 0 | new hole |
+| T4 x1.5 (brighter) | 2 / 4 / 28 | 0 / 0 / 0 | 0 / 0 / 0 | neither |
+| T5 left | 13 / 28 / 72 | 0 / 0 / 0 | 0 / 0 / 0 | worse hole (every frame only) |
+| T5 right | 11 / 29 / 72 | 0 / 0 / 0 | 0 / 0 / 0 | worse hole (every frame only) |
+
+**Count.** 4 of the 9 transforms open a new hole, all on the close replay: T1 at `m` 0.25 and 0.5, T3 and T4 x0.5.
+3 more only make the full-frame hole worse: T1 at `m` 1.0, and the two T5 shifts, which do so at every frame only and
+give fewer events than T0 at 3 and 10 fps. T2 and T4 x1.5 do neither. The photo gives no event under any transform.
+The earlier "7 of 9" (handoff 24) is the sum of the two kinds.
 
 `spoof_photo_P0` gives 0 events under every transform. For T5 the fake live share falls (53.9 to 48.1 and 52.3 %),
 but the live frames come in longer runs, so with cooldown 0 at every frame the vote fires more often.
@@ -1687,6 +1694,29 @@ almost only original pixels. The `4 V1SE` crop reaches about 1.5 box widths and 
 the face edge. Shifting the whole frame (T5) leaves the good and attack clips near T0, except `sweep_lossless` with
 the right shift (95.6 to 64.9 %). It changes the weak clips both ways (`swap_photo_P0` real part 60 to 92 and 96 %,
 `real_cardigan_P0` 32.6 to 28.3 and 19.6 %), so where the face sits in the frame matters for some recordings.
+
+**What each model sees: the effective crop on these clips** (added after review, handoff 25; private script
+`crop_scale.py`). Each model's crop is its scale times the box, around the box centre, on the frame squashed to 3:4
+(360 by 480 for these 640 by 480 clips), shrunk when it would not fit (`effective_scale`). Reach = (scale - 1) / 2,
+the distance the crop extends beyond each side of the box in box widths (ignoring the shift that keeps the crop
+inside the image). Faces 85 px or wider in the frames E26 scored; median (min to max).
+| clip | box width px | `2.7 V2` scale | reach | `4 V1SE` scale | reach |
+|---|---|---|---|---|---|
+| `far_upright_P0` | 130 (91 to 197) | 2.70 (2.40 to 2.70) | 0.85 | 3.68 (2.40 to 4.00) | 1.34 |
+| `sweep_lossless` | 108 (85 to 169) | 2.70 (2.70 to 2.70) | 0.85 | 4.00 (2.77 to 4.00) | 1.50 |
+| `sweep_tilt` | 115 (89 to 162) | 2.70 (2.70 to 2.70) | 0.85 | 4.00 (2.85 to 4.00) | 1.50 |
+| `real_cardigan_P0` | 192 (189 to 204) | 2.29 (2.20 to 2.36) | 0.65 | 2.29 (2.20 to 2.36) | 0.65 |
+| `swap_photo_P0` real | 173 (153 to 193) | 2.70 (2.52 to 2.70) | 0.85 | 2.77 (2.52 to 3.13) | 0.88 |
+| `spoof_screen_fullframe_P0` | 185 (140 to 237) | 2.53 (2.02 to 2.70) | 0.77 | 2.53 (2.02 to 3.40) | 0.77 |
+| `spoof_screen_close_P0` | 160 (85 to 206) | 2.70 (2.31 to 2.70) | 0.85 | 3.07 (2.31 to 4.00) | 1.04 |
+| `spoof_photo_P0` | 224 (110 to 258) | 2.58 (2.09 to 2.70) | 0.79 | 2.58 (2.09 to 4.00) | 0.79 |
+
+For faces about 110 px wide the `4 V1SE` crop is not capped and reaches 1.5 box widths; the `2.7 V2` crop reaches
+0.85. For faces of 170 px and more both crops are capped by the frame height (480 px), so both models see the same
+region. On `real_cardigan_P0` that region ends 0.65 box widths beyond the box: replacing pixels from 1.0 box widths
+outward cannot change anything either model sees, and the unchanged T1 `m` 1.0 value there (32.6 %) is geometry, not
+evidence about what lies beyond 1.0. So on the large faces the decisive region is "from 0.5 box widths to the edge of
+the crop" (0.65 to 0.85), and only on the ~110 px faces does the `4 V1SE` crop see the whole band to 1.0 and beyond.
 
 **Outcome rules.** Context drives the weak clips: T1 m 0.5 moves the live share by 77.3, 67.4 and 40.0 points (3 of 3,
 rule 30 points on 2). Context is protective: T1 at every m and T3 raise the fake-face live share by 10 points or more,
@@ -1803,6 +1833,11 @@ every 5th frame. Live share = faces 85 px or wider at stored liveness 0.5 or mor
 `e28_analysis.py` and the per-clip numbers stay in my private folder. i5-4570, CPU only, no models run (decode and
 statistics only).
 
+**Where the ring lies** (added after review, handoff 25). The ring is the square of 1.6 box widths around the box
+centre minus the box, so it covers the first 0.3 box widths beyond the box edge. E26 places the decisive pixels
+between 0.5 and 1.0 box widths (to the crop edge on large faces), so E28 measured brightness closer to the face than
+that band. The null result holds for the ring; E30 measures in the band.
+
 | real unit | faces 85 px+ | live share | face luma | ring | face minus ring | face width |
 |---|---|---|---|---|---|---|
 | `real_nocardigan_P0` | 451 | 0.4 % | 67.2 | 76.1 | -9.0 | 192 |
@@ -1865,6 +1900,11 @@ analyses. Genuine distances from E27 (P0, two clips, 103 frames per level). Rost
 embeddings of 5 716 people (D15): 200 random rosters per N, one random image each, probes = all images of people not
 on the roster. Script `d38_analysis.py` and the distances stay in my private folder. No default is changed here.
 
+**What the roster numbers are** (added after review, handoff 25). A finding about the shipped system at its default
+tolerance, at the frame level: single LFW photos as probes, random LFW people as the roster, one photo each, no vote.
+It is not the rate at which a stranger standing at the camera is logged as somebody else; part 3 measures that with
+the friend clips. The "63 per 10,000" in the README is the N = 1 case for P0: one enrolled person.
+
 **1. Genuine side** (share of P0 frames below each tolerance; only levels where a tolerance changes something).
 | level | below 0.6 | below 0.55 | below 0.5 | median |
 |---|---|---|---|---|
@@ -1883,8 +1923,9 @@ dim3 is 0 % at every tolerance. The other 17 levels stay at 98 % or more at ever
 tolerance but not at 0.6 (crf35 at 0.55 and 0.5, noise20 at 0.5). Where 0.6 already fails, a lower tolerance fails
 harder (contrast0.3: 88.3 to 48.5 % at 0.55).
 
-**2. Roster curve** (share of stranger images that match at least one of N enrolled people; mean over 200 rosters,
-2.5 to 97.5 percentile in brackets).
+**2. Roster curve** (share of stranger images that match at least one of N enrolled people; mean over 200 rosters.
+In brackets the 2.5 and 97.5 percentiles over the 200 rosters: how much one roster can differ from another, not a
+confidence interval of the mean. The standard error of the mean over rosters is 0.04 to 0.14 points.)
 | N enrolled | tolerance 0.6 | tolerance 0.55 | tolerance 0.5 |
 |---|---|---|---|
 | 1 | 0.51 % [0.03, 2.32] | 0.10 % [0.00, 0.71] | 0.02 % [0.00, 0.18] |
@@ -1895,6 +1936,48 @@ harder (contrast0.3: 88.3 to 48.5 % at 0.55).
 
 The N = 1 figure (0.51 %) agrees with E27's 36 of 5 716 people (0.63 %) for P0. The roster rate grows almost in
 proportion to N, so in a class of 30 at 0.6 about one stranger image in seven matches somebody.
+
+**Per photo or per person** (added after review, handoff 25; private script `d38b.py`, same rosters). The table
+counts every probe photo once. Weighting every stranger equally (the mean over people of the share of their photos)
+changes the numbers by at most 0.11 points (N = 100 at 0.6: 33.39 against 33.28 %; N = 30 at 0.55: 3.22 against
+3.17 %). The cache holds at most 3 photos per person and only 200 of the 5 716 people have more than one. LFW itself
+has people with hundreds of photos; the cache (D15) does not, so the two weightings cannot differ much here.
+
+**Genuine side in ordinary conditions** (added after review, handoff 25). P0's match distance on the 18 real units of
+E28 (stored results, every frame, largest face with an encoding; the set holds only P0, so every distance is P0's).
+| unit | frames | median | 95th pct | max | at 0.5 or more | at 0.55 or more | at 0.6 or more |
+|---|---|---|---|---|---|---|---|
+| `sweep_lossless` | 1801 | 0.293 | 0.359 | 0.476 | 0.0 % | 0.0 % | 0.0 % |
+| `sweep_stream` | 1801 | 0.297 | 0.370 | 0.450 | 0.0 % | 0.0 % | 0.0 % |
+| `sweep_dim` | 1447 | 0.338 | 0.459 | 0.762 | 1.8 % | 0.6 % | 0.1 % |
+| `sweep_tilt` | 1708 | 0.296 | 0.382 | 0.547 | 0.2 % | 0.0 % | 0.0 % |
+| `far_upright_P0` | 1502 | 0.302 | 0.394 | 0.571 | 0.9 % | 0.2 % | 0.0 % |
+| `far_upright_2_P0` | 1801 | 0.364 | 0.451 | 0.524 | 0.2 % | 0.0 % | 0.0 % |
+| `far_upright_3_backlight_P0` | 1694 | 0.451 | 0.569 | 0.683 | 27.6 % | 9.4 % | 1.5 % |
+| `backlight_P0` | 1085 | 0.448 | 0.612 | 0.732 | 36.1 % | 22.1 % | 8.5 % |
+| `tilt_backlight_P0` | 1166 | 0.459 | 0.573 | 0.664 | 24.5 % | 8.7 % | 2.2 % |
+| `pose_grid_P0` | 1431 | 0.398 | 0.656 | 0.742 | 25.3 % | 17.1 % | 12.1 % |
+| `accessories_P0` | 1452 | 0.392 | 0.626 | 0.747 | 11.4 % | 8.1 % | 6.4 % |
+| `tilt_lamp_glasses_P0` | 1116 | 0.403 | 0.454 | 0.665 | 0.9 % | 0.9 % | 0.4 % |
+| `tilt_lamp_noglasses_P0` | 1050 | 0.415 | 0.439 | 0.454 | 0.0 % | 0.0 % | 0.0 % |
+| `tilt_nolamp_glasses_P0` | 1144 | 0.445 | 0.486 | 0.518 | 1.1 % | 0.0 % | 0.0 % |
+| `tilt_nolamp_noglasses_P0` | 1184 | 0.416 | 0.444 | 0.478 | 0.0 % | 0.0 % | 0.0 % |
+| `real_cardigan_P0` | 451 | 0.346 | 0.387 | 0.423 | 0.0 % | 0.0 % | 0.0 % |
+| `real_nocardigan_P0` | 451 | 0.317 | 0.357 | 0.380 | 0.0 % | 0.0 % | 0.0 % |
+| `swap_photo_P0` real part | 248 | 0.318 | 0.632 | 0.685 | 9.3 % | 8.1 % | 6.9 % |
+| all 18 | 22532 | 0.360 | 0.534 | 0.762 | 7.8 % | 4.0 % | 1.9 % |
+
+In front of a plain, evenly lit background the margin is wide (95th percentile 0.36 to 0.49, below 0.5 everywhere).
+In backlight and in the pose and accessories clips it is narrow: a quarter to a third of the frames are at 0.5 or
+more, and up to 22.1 % at 0.55 or more (`backlight_P0`).
+
+**Does the vote still log P0?** Same stored results, only `match_tolerance` changed, cooldown 0 (private script
+`d38c.py`). On each of the 14 units that log P0 at 0.6, the first log-in comes at the same time at 0.55 and at 0.5,
+at 3 fps, 10 fps and every frame, with one exception: `backlight_P0` at 10 fps and 0.5 (1.7 s instead of 1.6 s). The number of streaks falls where the margin is narrow (at 3 fps, 0.6 / 0.55 /
+0.5: `far_upright_3_backlight_P0` 118 / 111 / 87, `tilt_backlight_P0` 99 / 97 / 85, `pose_grid_P0` 105 / 98 / 82,
+`backlight_P0` 64 / 64 / 62), so a person who stands only briefly in backlight is the case at risk. The 4 units with
+no event at 0.6 (`sweep_tilt`, `real_cardigan_P0`, `real_nocardigan_P0`, the `swap_photo_P0` real part) have none
+at any tolerance: liveness, not recognition, keeps them out. One person, one camera.
 
 **3. The vote.** Single images cannot tell how often a stranger holds a match for 5 frames over 1.5 s. A look-alike
 may hold it on every frame, and a chance match may not last. The friend clips will measure it (A and P1 against P0,
@@ -1911,7 +1994,10 @@ are copied.
 **Recommendation.** 0.55 is the best trade-off on this evidence. It cuts the false-match rate about fourfold at every
 roster size, and its genuine cost is one more failing level (CRF 35, 93.2 to 83.5 %) plus deeper losses where 0.6
 already fails. 0.5 cuts false matches another fivefold, but it loses 10 to 25 points at three more levels. That is
-too much with one enrolled picture per person. I recommend changing to 0.55 only after the friend clips have run,
+too much with one enrolled picture per person. The vote-level check above (added after review) softens this: on P0's
+ordinary recordings the first log-in time hardly changes even at 0.5 (0.1 s in one case). But the backlight frames already sit close to
+0.5, so there is little room left for a second person or a worse camera. I recommend changing to 0.55 only after the
+friend clips have run,
 because the genuine side here is one person in two clips and LFW is web photos, not webcam frames. They give a second
 genuine person (P1 against the P1 set) and the impostor numbers over time (part 3). Until then 0.6 stays. The owner
 decides; the change would be one line in `config/params.yaml` and the README.
@@ -1943,11 +2029,37 @@ lost the face in much of the strongest turn (9 of 60 frames with a face at 50 to
 (amplitude 28 degrees). The other three passing episodes, at 56 to 58 s, follow single-frame landmark outliers (yaw up
 to 78 degrees in a frame) and the return from the far right, so they are not clean turns.
 
-**False pass without a prompted turn** (a challenge every 0.5 s, both directions).
+**False pass without a prompted turn.** How the challenges were built (stated after review, handoff 25): a challenge
+starts every 0.5 s, from 1 s after the first sample (for the replay from 5 s, since its replay part starts at 4 s)
+until 3 s before the last sample, once in each direction, so two challenges per start time. Baseline = median yaw of
+the samples in the 1 s before the start; a challenge with fewer than 3 such samples is skipped. Pass = 2 consecutive
+samples at 4.8 Hz within the 3 s after the start, each 25 degrees or more beyond the baseline in the prompted
+direction. Neighbouring windows overlap (3 s windows every 0.5 s), so the challenges are not independent and the
+Wilson interval below, which treats them as independent, is too narrow.
 | clip | challenges | passed | share [Wilson 95 %] |
 |---|---|---|---|
 | `sweep_lossless`, `sweep_tilt`, `far_upright_P0` | 622 | 0 | 0.0 % [0.0, 0.6] |
 | `spoof_screen_fullframe_P0` | 112 | 21 | 18.8 % [12.6, 27.0] |
+
+**What 18.8 % is.** A negative result for a mitigation that does not exist yet: the head-turn challenge is not built.
+It is not a flaw of the shipped system. The shipped system's exposure to this replay is the 15 / 31 / 37 events of
+log 7p and 7zp.
+
+**k challenges in a row** (added after review, handoff 25; private script `e29b_analysis.py`). Challenges back to
+back in non-overlapping 3 s windows: challenge j + 1 starts when window j ends, and its baseline is the last second
+of window j. Each has a random direction. Every start time on the 0.5 s grid and all 2^k direction sequences count
+equally; the sequence passes only if all k challenges pass.
+| clips | k = 1 | k = 2 | k = 3 |
+|---|---|---|---|
+| `sweep_lossless`, `sweep_tilt`, `far_upright_P0` (no turn) | 0 of 622 | 0 of 1 092 | 0 of 1 896 |
+| `spoof_screen_fullframe_P0` | 21 of 112 (18.8 %) | 5 of 184 (2.7 %) | 0 of 296 (0.0 %) |
+
+The replay's rate falls about as the single rate to the power k: 2.7 % measured at k = 2 against 3.5 % from
+0.188 squared. 0 of 296 at k = 3 does not show that three challenges stop the replay. The replay part is about 32 s
+long, so the 296 sequences come from overlapping start times inside about three independent 9 s stretches; the
+product estimate is 0.7 %. The genuine side of a sequence was not measured: `pose_grid_P0` holds one clean turn and no
+prompted sequence. So a sequence may work against this replay; whether real people pass it is unknown until
+prompted turns are recorded.
 
 The replayed video moves: its yaw has medians of -23 to -24 degrees for whole 3 s stretches (10 to 13 s and 34 to 40
 s), with single values to -64.
@@ -1958,9 +2070,8 @@ replay alone passes 18.8 % of random challenges, because the replayed face moves
 landmark outliers can fake a turn; (3) in this clip a held head turn was 15 to 28 degrees, and the detector loses
 the face at the strongest turns. A design that might work, still to be tested: a smaller turn (about 15 degrees)
 followed by a return to the centre, in a random direction, with outlier rejection (a median over 3 samples) and
-2 to 3 challenges in a row. A replay that moves at random would pass a series of k challenges with a chance near
-0.19 to the power k at most, if the challenges are independent. That bound is not measured. Prompted turns must be
-recorded before any branch.
+2 to 3 challenges in a row. For the replay, 2 and 3 challenges in a row were then measured (table above: 2.7 % and
+0 of 296, the latter from few independent stretches). Prompted turns must be recorded before any branch.
 
 ## 8. Problems seen
 
