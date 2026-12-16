@@ -886,3 +886,26 @@ every frame). Synthetic, one person, one device. The runs took about 4 h 15 min 
 **Decision.** No default or code change (measurement only). The dark-screen risk goes into the README's known limitation as
 an untested condition, and a real dark-room screen replay goes before any of the fixes above. The F1/F2 numbers are not
 claims about real low light.
+
+## D33. Re-save the liveness weights in the zip format and load them with `weights_only=True`
+
+**Context.** On 2026-12-16 pip began to install torch 2.16.0 on Jazzy and Lyrical (2.15.0 earlier that day). torch
+2.16 refuses the bundled MiniFASNet files, which are in torch's legacy (non-zip) format, when loaded with
+`weights_only=True`, the default since torch 2.6. The node could not start: any fresh install with torch 2.16 or later
+is broken, `v2.0` and `v2.1.0-rc.1` included. CI on Jazzy and Lyrical went red with it.
+
+**Options.** (1) `weights_only=False` at the one `torch.load`: one line, but `torch.load` would then run pickled code
+from the file; the files ship with the package, so the practical risk is small, but a project about security should not
+carry that line. (2) Re-save the files in the zip format and keep `weights_only=True`. (3) Pin `torch<2.16`: it hides
+the break from users; acceptable only as a labelled, temporary CI stopgap.
+
+**Decision (the reviewer's, handoff 21; the user approved the PR).** Option 2. There are two weight files, not four as
+the handoff assumed (one per crop scale). Their provenance, hashes before and after, and the checks are in
+[docs/models.md](models.md): every tensor identical, the liveness of 750 faces from 3 recordings identical (largest
+absolute difference 0), and `eval_clip rescore --variant base` reproduces the stored runs. `scripts/convert_weights.py`
+documents the conversion; it unpickles an original only after its SHA256 matches. The loader uses `weights_only=True`
+and refuses a legacy-format file with a message that names the script. Tests load both files with `weights_only=True`
+and fail if `weights_only=False` appears anywhere in the package. CI runs every distro with the torch pinned at the
+conversion (2.15.0, 2.14.1 on Humble, whose Python 3.10 has no 2.15 wheel) and with the latest; a weekly canary
+workflow runs the newest torch and does not block merges. Fixed in `v2.1.0-rc.2`; the README and the `v2.1.0-rc.1`
+release notes carry a known-issue line with the workaround `pip install "torch<2.16"` for older versions.

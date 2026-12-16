@@ -11,6 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         ros_distro: [humble, jazzy, lyrical]
+        # pinned: the torch tested when the weights were converted (D33); latest: whatever pip installs today.
+        torch: [pinned, latest]
     runs-on: ubuntu-latest
     # Official ROS image: a complete, known-good ROS install on every run.
     container: ros:${{ matrix.ros_distro }}-ros-base
@@ -47,7 +49,16 @@ jobs:
           # Jazzy and later run on Ubuntu 24.04+, where pip refuses the system Python without this flag (PEP 668).
           PIP_FLAGS=""
           if [ "$ROS_DISTRO" != "humble" ]; then PIP_FLAGS="--break-system-packages"; fi
-          python3 -m pip install $PIP_FLAGS torch --index-url https://download.pytorch.org/whl/cpu
+          TORCH="torch"
+          if [ "${{ matrix.torch }}" = "pinned" ]; then
+            # Humble's Python 3.10 has no wheel of torch 2.15, so it pins the last one it has.
+            if [ "$ROS_DISTRO" = "humble" ]; then TORCH="torch==2.14.1"; else TORCH="torch==2.15.0"; fi
+          fi
+          python3 -m pip install $PIP_FLAGS "$TORCH" --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Tested versions
+        run: |
+          python3 -c "import sys, torch, cv2, numpy; print('python', sys.version.split()[0], '| torch', torch.__version__, '| opencv', cv2.__version__, '| numpy', numpy.__version__)"
 
       - name: Test
         run: |

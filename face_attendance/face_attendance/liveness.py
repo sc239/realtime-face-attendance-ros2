@@ -2,7 +2,7 @@
 
 Adapted from Silent-Face-Anti-Spoofing by Minivision (Apache License 2.0),
 https://github.com/minivision-ai/Silent-Face-Anti-Spoofing (commit b6d5f04).
-Changes: models loaded once; scores any number of faces in one batch.
+Changes: models loaded once; scores any number of faces in one batch; weights re-saved in torch's zip format (D33).
 
 Same models, crops and scoring as the standalone app's test(), with two changes:
   * The models are loaded once at start-up. The original reloaded the weights
@@ -10,12 +10,24 @@ Same models, crops and scoring as the standalone app's test(), with two changes:
   * It scores any number of given face boxes instead of re-running detection.
 """
 import os
+import zipfile
 from typing import List, Sequence, Tuple
 
 import cv2
 import numpy as np
 
 from .detector import Box
+
+LEGACY_FORMAT_HELP = ('{path} is in torch\'s legacy (non-zip) format, which cannot be loaded with weights_only=True. '
+                      'Convert it once with scripts/convert_weights.py (it checks the file\'s SHA256 first).')
+
+
+def load_state_dict(path: str, torch_module, map_location):
+    """Load a weight file with weights_only=True; refuse legacy-format files with a clear message."""
+    if not zipfile.is_zipfile(path):
+        raise ValueError(LEGACY_FORMAT_HELP.format(path=path))
+    return torch_module.load(path, map_location=map_location, weights_only=True)
+
 
 REAL_CLASS = 1  # MiniFASNet classes: 0 = print attack, 1 = real, 2 = replay attack
 
@@ -94,7 +106,7 @@ class LivenessClassifier:
             h, w, model_type, scale = parse_model_name(fname)
             kernel = ((h + 15) // 16, (w + 15) // 16)
             model = MODEL_MAPPING[model_type](conv6_kernel=kernel).to(self.device)
-            state = torch.load(os.path.join(model_dir, fname), map_location=self.device)
+            state = load_state_dict(os.path.join(model_dir, fname), torch, self.device)
             if next(iter(state)).startswith('module.'):
                 state = {k[len('module.'):]: v for k, v in state.items()}
             model.load_state_dict(state)

@@ -80,6 +80,25 @@ colcon build --symlink-install
 source install/setup.bash
 ```
 
+**Known issue (fixed in `v2.1.0-rc.2`):** `v2.1.0-rc.1` and earlier fail at start-up with torch 2.16 or later, because
+the bundled liveness weights were in torch's legacy format. Workaround for those versions:
+`pip install --break-system-packages "torch<2.16" --index-url https://download.pytorch.org/whl/cpu`. From
+`v2.1.0-rc.2` the weights are in the zip format and load with `weights_only=True` ([D33](docs/decisions.md#d33-re-save-the-liveness-weights-in-the-zip-format-and-load-them-with-weights_onlytrue), [models](docs/models.md)).
+
+### Requirements and tested versions
+
+CI builds and tests every push on three ROS 2 distros, each with a pinned torch and with the latest; a weekly run tries
+the newest torch. Versions as printed by CI on 2026-12-16 (OpenCV and NumPy come from the distro):
+
+| ROS 2 | Python | torch (pinned / latest) | OpenCV | NumPy |
+|---|---|---|---|---|
+| Humble | 3.10.12 | 2.14.1 / 2.14.1 (newest wheel for Python 3.10) | 4.5.4 | 1.21.5 |
+| Jazzy | 3.12.3 | 2.15.0 / 2.16.0 | 4.6.0 | 1.26.4 |
+| Lyrical | 3.14.4 | 2.15.0 / 2.16.0 | 4.10.0 | 2.3.5 |
+
+dlib (through `face_recognition`) is not installed in CI, because the tests do not need it; the dev image (Jazzy) uses
+dlib 20.0.1. OpenCV stays 4.x from the distro packages: do not `pip install opencv-python` into the ROS Python.
+
 Or with Docker: `docker build -f docker/Dockerfile -t face_attendance .` then
 `docker run --rm -it --device /dev/video0 -v ~/.ros:/root/.ros face_attendance`.
 

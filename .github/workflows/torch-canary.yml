@@ -1,0 +1,49 @@
+name: torch-canary
+
+# Weekly run on the newest torch (D33). It may fail without blocking merges: it warns early when a new torch
+# release breaks loading or scoring, as torch 2.16 did with the legacy weight format.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  colcon:
+    strategy:
+      fail-fast: false
+      matrix:
+        ros_distro: [humble, jazzy, lyrical]
+    runs-on: ubuntu-latest
+    container: ros:${{ matrix.ros_distro }}-ros-base
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src/realtime-face-attendance-ros2
+
+      - name: Install ROS dependencies
+        run: |
+          apt-get update
+          apt-get install -y python3-pip
+          rosdep update --rosdistro "$ROS_DISTRO"
+          rosdep install --from-paths src --ignore-src -y --rosdistro "$ROS_DISTRO"
+
+      - name: Build
+        run: |
+          source /opt/ros/$ROS_DISTRO/setup.bash
+          colcon build --event-handlers console_direct+
+
+      - name: Install the newest PyTorch (CPU)
+        run: |
+          PIP_FLAGS=""
+          if [ "$ROS_DISTRO" != "humble" ]; then PIP_FLAGS="--break-system-packages"; fi
+          python3 -m pip install $PIP_FLAGS --upgrade torch --index-url https://download.pytorch.org/whl/cpu
+          python3 -c "import torch; print('torch', torch.__version__)"
+
+      - name: Test
+        run: |
+          source /opt/ros/$ROS_DISTRO/setup.bash
+          colcon test --event-handlers console_direct+
+          colcon test-result --verbose
