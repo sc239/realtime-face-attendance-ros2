@@ -1206,3 +1206,22 @@ the live share by 30 points or more; otherwise the E25 result was mostly scale, 
 line closes. Context is protective if on any attack clip T1 or T3 raises the fake-face live share by 10 points or
 more, or adds events at any rate. A: drives, not protective: a variant (D-entry, handoff 23 section 4). B: drives and
 protective: no variant; the least harmful transform and its cost are reported. C: does not drive: stop.
+
+## D37. Which stage gives out first under each condition? (E27, recogniser under degradation)
+
+**Context.** E20 (D27) measured detection and liveness under degradation, not the recogniser. Handoff 23 asked which
+stage is the weakest link, so the next improvement aims there. Fixed on 2026-12-16 before any run.
+
+**Method.** `far_upright_P0` and `sweep_lossless`, the E20 segments (0 to 20 s), every 10th frame. The box comes from
+the shipped detector on the undegraded frame (frames where it finds a face at 0.6), so the recogniser is measured on
+its own; the dlib embedding of the degraded frame in that box is compared with the enrolled P0 embedding (private).
+Levels: the 24 E20 levels (F1 dim, F2 gamma, F3 blur, F4 CRF, F5 contrast, F6 colour cast, F7 light ramp, F8 gain)
+plus pure Gaussian noise with sigma 5, 10 and 20 (E27 only). Face-width sweep: the undegraded frame scaled so that the
+box is 40, 55, 70, 85, 110 and 150 px wide. Genuine side: share of frames with distance below 0.6 (`match_tolerance`)
+and below 0.5, and the median distance. Impostor side: the cached LFW embeddings (5 716 people, D15) against the
+enrolled P0 embedding at 0.6 and 0.5 (unchanged by the degradation of P0's frames).
+
+**Limiting stage.** Per family and level, a stage fails when fewer than 90 % of frames pass: detector = E20 detection
+rate (shipped), liveness = E20 live share of faces 85 px or wider, recogniser = genuine share below 0.6 here. Both
+clips pooled. The first stage to fail (lowest share among those below 90 %) is the limiting stage; levels without E20
+numbers (noise) report the recogniser only.
