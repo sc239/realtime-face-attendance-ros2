@@ -1526,6 +1526,9 @@ For facenox the AUC is above 0.8; a threshold fitted on P0 clips would have to b
 hold-out before anything is claimed, and it would still have to stop phone photos, which it separates poorly (0.661).
 What was learned: neither model, at any threshold, is a drop-in second cue; facenox is the only one worth a retest.
 
+**In-sample veto** (added 2026-12-17, E37, D53): used as a veto on top of the shipped liveness, facenox is feasible
+in-sample, so D44 stays open for that one use, pending hold-out clips. Not adopted, nothing built.
+
 ## D45. Can YuNet replace the detector modes? (E33, optional)
 
 **Method** (handoff 25, D17 protocol; only after E30 to E32). YuNet (`cv2.FaceDetectorYN`, OpenCV Zoo, MIT). The
@@ -1554,6 +1557,9 @@ because YuNet fires more often there (27 events at 3 fps against 15 shipped). I 
 the rejection rests on (a), which is a weak reason. The substantive engineering reason is the extra events on the
 full-frame replay, which rule (b) as written does not count. Not recommended stands. If YuNet comes back, the rule
 for it should count events as well as the first event; that change of rule goes to the reviewer first.
+
+**Rule (b) amended after the result** (2026-12-17): see D50. Under the amended rule (b) fails clearly; under the rule
+as written (a) fails within noise. Not recommended under both readings.
 
 ## D46. Does the lead below the face replicate on LFW? (E34, measurement only)
 
@@ -1599,7 +1605,9 @@ are the pixels the liveness model sees in that frame type, but they are not a re
 **Result D46** ([log 7zy](benchmarks/m0_baseline.md#7zy-does-the-lead-below-the-face-replicate-on-lfw-e34-2026-12-17)).
 `L43`: not testable (0 images with the band inside the frame). `P640`: 12 241 images of 5 411 people, but the lower
 sector is replicated edge pixels in all but 5. (i) +4.2 points between the extreme deciles, not monotonic; (ii) AUC
-0.542; (iii) rank 14 of 18, +0.001. **Not replicated; the E30 lead is treated as a product of many comparisons.** The
+0.542; (iii) rank 14 of 18, +0.001. **Corrected after review (handoff 27): the lead could not be tested on LFW; the lead stays a hypothesis; the lens clips are the test (D49).** LFW has no real pixels below the face, so the P640
+numbers are what a copied edge gives and say nothing about a torso; the first wording ("not replicated; a product of
+many comparisons") overstated what was learned. The
 secondary statistics that pass p < 0.0025 have |rho| <= 0.07. The lens clips (D49) remain the only test of a real torso.
 
 ## D47. Several enrolment pictures against the tolerance (E35, offline, no product code)
@@ -1716,6 +1724,13 @@ Rejected: rewriting D45's rule text in place (the record must show what was fixe
   stranger share at 10 and 30 enrolled, per photo and per person, for both picture sets.
 - The D47 recommendation rule is re-applied with each picture set; the recommendation stands only if it holds for both.
 
+**Result D51** ([log 7zz](benchmarks/m0_baseline.md#7zz-several-enrolment-pictures-against-the-tolerance-e35-2026-12-17),
+E35b). 152 of the 415 pool people have 10 or more images; 1 121 extra images embedded (5 without a face). For k = 1 the
+"same-session" picture is the one with the smallest mean distance to the person's others (mine; a pairwise mean needs
+two pictures). The proxy lowers the stranger share only a little: at 0.6 and 30 enrolled, per person, 25.3 to 22.5 %
+(k = 3) and 32.2 to 29.3 % (k = 5); at 0.55, 8.1 to 7.5 % (k = 5). The D47 rule gives k = 5 at 0.55 with both sets, so
+the recommendation stands. The stranger side of E35 was pessimistic, but only slightly.
+
 ## D52. How to combine k enrolment pictures (E36, offline, no product code)
 
 Rules are the handoff's; fixed on 2026-12-17 before any run.
@@ -1733,6 +1748,16 @@ Rules are the handoff's; fixed on 2026-12-17 before any run.
   the proposal is dropped. If several pass, the one with the highest clean pass, then the smallest k.
 - Second person: repeated with P1 and the stranger A when the friend clips exist.
 
+**Result D52** ([log 7zza](benchmarks/m0_baseline.md#7zza-how-to-combine-k-enrolment-pictures-e36-2026-12-17)). At a
+stranger share of at most 4 % per photo (30 enrolled, both picture sets), three rules pass the selection rule, all with
+k = 5: minimum at 0.525 (clean 99.5 %, lowest unit 96.8 %, 3 levels below 90 %), mean of the two smallest at 0.540
+(99.5 %, 95.9 %, 2) and centroid at 0.510 (99.7 %, 97.1 %, 1). No rule with k = 3 or k = 1 passes; the mean of all k
+does worst. **By the fixed tie-break (highest clean pass), the centroid of 5 pictures at tolerance 0.51 is selected.**
+Engineering note: its lead over the minimum of 5 is within the spread over draws (clean 97.9 to 99.7 % against 96.9 to
+99.6 % at 3 %), and the minimum needs no change to the matcher (the database already takes the minimum over a person's
+rows), only to the enrol service. Both are carried into the draft proposal; the choice waits for the second person
+(friend clips). Rejected: proposing on stranger share alone; k = 3 (no rule passes).
+
 ## D53. Is a screen-replay veto from facenox feasible in-sample? (E37, no hold-out, nothing built)
 
 Rules are the handoff's; fixed on 2026-12-17 before any run. Stored E32 facenox scores (largest face, det >= 0.6) and
@@ -1748,3 +1773,14 @@ stored shipped results; in-sample, so optimistic by construction.
 - Feasible if some tau gives: every real unit at 90 % live or more at base loses at most 2 points; full-frame events at
   most half of shipped at all five rates; every other attack stays at 0 events. If feasible: list the hold-out clips
   that would test it and tell the reviewer. If not: D44 closes for good. Nothing is adopted or built.
+
+**Result D53** ([log 7zzb](benchmarks/m0_baseline.md#7zzb-is-a-screen-replay-veto-from-facenox-feasible-in-sample-e37-2026-12-17)).
+**Feasible in-sample**, for tau from -9.5 to -8.25. At tau -8.5 the full-frame replay gives 5 / 3 / 0 / 0 / 0 events
+(shipped 15 / 27 / 31 / 57 / 37), the 13 real units at 90 % live or more lose at most 1.0 point, and the other five
+attack parts stay at 0. The window is narrow and lies in the extreme low tail of real webcam faces (99 % of real frames
+score above -7.63), and tau was chosen on the one full-frame clip it is judged on, so this is optimistic by
+construction. Hold-out clips that would test it honestly: a full-frame screen replay of P1 on the iPad; a full-frame
+replay of P0 on a second device (a phone or a laptop screen); a full-frame replay of P0 on the iPad recorded on another
+day; the friend clips and new real P0 recordings in another room as the real side. tau would be frozen at -8.5 before
+those clips are scored. The reviewer is told; recording is the owner's decision. Nothing is adopted or built; the cost
+would be one more model (+4.1 to 4.4 ms per face, i5-4570, CPU only, log 7zx).
