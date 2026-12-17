@@ -1982,7 +1982,11 @@ at any tolerance: liveness, not recognition, keeps them out. One person, one cam
 **3. The vote.** Single images cannot tell how often a stranger holds a match for 5 frames over 1.5 s. A look-alike
 may hold it on every frame, and a chance match may not last. The friend clips will measure it (A and P1 against P0,
 P0 against P1, at the three tolerances). The script is ready and was tried on a stand-in run; it runs when the clips
-are copied.
+are copied. Added after review (handoff 25 section 7): the script also reports, for every streak that logs a name,
+the mean match distance over the streak, for genuine streaks (P1 against the P1 set, P0 against the P0 set, plus the
+14 stored P0 recordings that log) and stranger streaks, and how many stranger events lie at or above the lowest
+genuine streak mean. That shows whether a rule on the streak's mean distance would separate them better than the
+per-frame tolerance; it is evidence only, no new parameter. Tried on a stand-in run.
 
 **4. Summary for the decision.**
 | tolerance | genuine levels below 90 % (of 27) | false match, N = 10 | false match, N = 30 |
@@ -2072,6 +2076,236 @@ the face at the strongest turns. A design that might work, still to be tested: a
 followed by a return to the centre, in a random direction, with outlier rejection (a median over 3 samples) and
 2 to 3 challenges in a row. For the replay, 2 and 3 challenges in a row were then measured (table above: 2.7 % and
 0 of 296, the latter from few independent stretches). Prompted turns must be recorded before any branch.
+
+## 7zu. Which part of the near-head band carries the surroundings effect? (E30, band ablation, 2026-12-17)
+
+Method and rules in [D42](../decisions.md#d42-which-part-of-the-near-head-band-carries-the-surroundings-effect-and-which-property-e30),
+fixed before the run (commit `badb103`). Band = between the box grown by 0.5 and by 1.0 box widths; the band pixels
+(or one part of it) are replaced by the T1 `m` 0.5 picture, everything else stays original. Real clips every 10th
+frame, attack clips every frame. Faces 85 px or wider; live = mean of the two models at 0.5 or more. Scripts `e30.py`,
+`e30_analysis.py`, `e30_stats.py` and the per-frame scores stay in my private folder. i5-4570, CPU only; the run took
+11 minutes (log times 00:05:03 to 00:16:03). T0 reproduces the stored liveness (largest difference 0.000001).
+
+**Part 1: live share by part of the band** (in brackets `2.7 V2` / `4 V1SE`; attacks: events at 3 fps / 10 fps /
+every frame, cooldown 0).
+| variant | `sweep_tilt` (weak) | `real_cardigan_P0` (weak) | `swap_photo_P0` real (weak) | `spoof_screen_close_P0` | `spoof_screen_fullframe_P0` |
+|---|---|---|---|---|---|
+| T0 | 21.5 (7.6 / 45.3) | 32.6 (41.3 / 21.7) | 60.0 (80.0 / 36.0) | 0.0, 0 / 0 / 0 | 53.9, 15 / 31 / 37 |
+| B-all | 70.3 (78.5 / 57.6) | 100.0 (100.0 / 100.0) | 100.0 (100.0 / 72.0) | 54.7, 11 / 30 / 89 | 83.4, 43 / 157 / 397 |
+| B-top | 30.8 (20.9 / 47.1) | 30.4 (41.3 / 26.1) | 76.0 (88.0 / 36.0) | 16.0, 3 / 3 / 5 | 66.8, 21 / 60 / 151 |
+| B-bottom | 76.2 (76.7 / 68.6) | 100.0 (100.0 / 100.0) | 92.0 (96.0 / 96.0) | 0.0, 0 / 0 / 0 | 65.4, 18 / 53 / 163 |
+| B-left | 21.5 (16.3 / 37.8) | 71.7 (65.2 / 67.4) | 20.0 (72.0 / 16.0) | 0.5, 0 / 0 / 0 | 71.5, 27 / 50 / 137 |
+| B-right | 54.7 (37.2 / 65.7) | 34.8 (39.1 / 28.3) | 88.0 (92.0 / 80.0) | 0.7, 0 / 0 / 0 | 72.3, 24 / 80 / 234 |
+| B-inner (0.5 to 0.75) | 9.3 (1.2 / 57.6) | 100.0 (91.3 / 100.0) | 80.0 (88.0 / 36.0) | 2.9, 0 / 0 / 0 | 43.5, 5 / 23 / 106 |
+| B-outer (0.75 to 1.0) | 31.4 (26.7 / 35.5) | 32.6 (45.7 / 19.6) | 12.0 (32.0 / 4.0) | 1.8, 0 / 0 / 0 | 35.1, 2 / 14 / 17 |
+
+Good and control clips: `far_upright_P0` stays at 97.4 to 100 % in every variant, `sweep_lossless` at 95.6 to 100 %
+except B-inner (55.8 %); the three backlight clips stay at 99.1 to 100 % in every variant. `spoof_photo_P0` stays at
+0 events in every variant.
+
+**Share of the B-all change carried by each part** (rule: 60 % or more carries it).
+| clip | B-all change | top | bottom | left | right | inner | outer |
+|---|---|---|---|---|---|---|---|
+| `sweep_tilt` | +48.8 | 0.19 | **1.12** | 0.00 | **0.68** | -0.25 | 0.20 |
+| `real_cardigan_P0` | +67.4 | -0.03 | **1.00** | 0.58 | 0.03 | **1.00** | 0.00 |
+| `swap_photo_P0` real | +40.0 | 0.40 | **0.80** | -1.00 | **0.70** | 0.50 | -1.20 |
+| `spoof_screen_close_P0` | +54.7 | 0.29 | 0.00 | 0.01 | 0.01 | 0.05 | 0.03 |
+
+**Outcome by the rule: distributed.** The bottom sector carries the effect on all three weak real clips (and the right
+sector on two), but no single sector carries it on the close replay: there only the whole band moves it (0 to 54.7 %
+live, 11 events at 3 fps); the top sector gives a third of that. So the weak real clips are decided below the face
+(neck, shoulders, clothing), while the close replay is decided by the band as a whole, where the edge of the device
+lies on every side. On `real_cardigan_P0` the inner half alone carries everything, as expected from its crop, which
+ends 0.65 box widths beyond the box (log 7zp). On the `swap_photo_P0` real part the outer half and the left sector
+push the other way (60 to 12 and 20 %).
+
+B-all is weaker than T1 at `m` 0.5 where a crop reaches beyond 1.0 box widths (`sweep_tilt` 70.3 against 98.8 %,
+the close replay 54.7 against 100 %): for the `4 V1SE` crop on faces about 110 px wide, pixels beyond the band also
+count.
+
+**Part 2: properties of the band against the live share** (18 real units of E28, every 5th frame, medians per unit;
+Spearman with a bootstrap 95 % interval; risky end = high).
+| statistic | whole band (the rule): rho [95 %] | weak ranks (of 18) | bottom sector (exploratory): rho [95 %] | weak ranks |
+|---|---|---|---|---|
+| mean luminance | +0.20 [-0.30, +0.63] | 16, 4, 15 | -0.42 [-0.79, +0.17] | 7, 8, 15 |
+| luminance standard deviation | +0.20 [-0.40, +0.66] | 9, 7, 6 | **-0.66 [-0.91, -0.16]** | **1, 3**, 16 |
+| mean Sobel gradient | -0.14 [-0.59, +0.40] | 5, 8, 16 | -0.16 [-0.63, +0.39] | 13, 3, 12 |
+| dark pixels (luma below 60) | -0.17 [-0.56, +0.26] | 4, 12, 5 | +0.32 [-0.28, +0.72] | 9, 13, 3 |
+| colour distance to the face (CIELAB) | +0.27 [-0.27, +0.64] | 16, 6, 8 | -0.02 [-0.49, +0.46] | 3, 12, 18 |
+
+Weak ranks in the order `sweep_tilt`, `real_cardigan_P0`, `swap_photo_P0` real; 1 = highest value, top third = 1 to 6.
+
+**H2 is not supported.** In the whole band no statistic comes near |rho| 0.6. The bottom sector was chosen after part 1
+had been read, so it is exploratory and outside the rule. There one lead stands out: the more the brightness varies
+below the face, the lower the live share (rho -0.66, interval excluding 0), with `sweep_tilt` and `real_cardigan_P0`
+at ranks 1 and 3. The `swap_photo_P0` real part (rank 16) does not fit, and 18 units from one person and one room give
+a wide interval. Brightness, edges, dark clothing and colour contrast to the face do not explain the weak clips on
+their own.
+
+## 7zv. Which of the two liveness models carries the surroundings dependence? (E31, 2026-12-17)
+
+Method in [D43](../decisions.md#d43-which-of-the-two-liveness-models-carries-the-surroundings-dependence-e31). No model
+was run: the per-model "real" probabilities come from the stored `*_models.csv` (every frame, largest face, faces 85
+px or wider; their mean reproduces the stored liveness to 0.000001 on all 26 units), from E26 and E30 for the
+surroundings variants, and from E25 for LFW. Live at 0.5 or more; attacks: events at 3 fps / 10 fps / every frame,
+cooldown 0. Script `e31_analysis.py` stays in my private folder.
+
+**At T0, real units** (live share, %).
+| unit | mean (shipped) | `2.7 V2` alone | `4 V1SE` alone | min | max | 0.25 x 2.7 + 0.75 x 4 |
+|---|---|---|---|---|---|---|
+| `sweep_tilt` (weak) | 17.5 | 7.2 | 44.2 | 4.3 | 47.1 | 34.1 |
+| `real_cardigan_P0` (weak) | 29.7 | 35.3 | 26.2 | 11.1 | 50.3 | 23.3 |
+| `swap_photo_P0` real (weak) | 41.9 | 56.5 | 26.6 | 17.7 | 65.3 | 30.2 |
+| `real_nocardigan_P0` | 0.4 | 10.9 | 0.0 | 0.0 | 10.9 | 0.0 |
+| `sweep_dim` | 68.3 | 50.1 | 74.8 | 45.0 | 80.0 | 73.4 |
+| `sweep_lossless` | 96.1 | 45.4 | 99.8 | 45.4 | 99.8 | 99.6 |
+| `far_upright_2_P0` | 96.2 | 48.4 | 100.0 | 48.4 | 100.0 | 100.0 |
+| `tilt_lamp_glasses_P0` | 97.4 | 96.4 | 83.7 | 80.5 | 99.6 | 88.4 |
+| `tilt_lamp_noglasses_P0` | 99.5 | 86.4 | 92.6 | 79.0 | 100.0 | 96.0 |
+| `backlight_P0` | 99.9 | 100.0 | 97.2 | 97.2 | 100.0 | 97.9 |
+| `sweep_stream` | 97.9 | 54.1 | 99.8 | 54.1 | 99.8 | 99.8 |
+| the other 7 real units | 96.9 to 100 | 91.4 to 100 | 96.0 to 100 | 90.2 to 100 | 97.8 to 100 | 96.6 to 100 |
+
+**At T0, attack units** (fake live share, %; events).
+| unit | mean (shipped) | `2.7 V2` alone | `4 V1SE` alone | min | max |
+|---|---|---|---|---|---|
+| `spoof_screen_fullframe_P0` | 53.9; 15 / 31 / 37 | 53.0; 16 / 44 / 124 | 55.7; 3 / 7 / 13 | 39.4; 2 / 3 / 4 | 69.3; 20 / 55 / 163 |
+| `spoof_screen_P0` | 37.0; 0 | 65.2; 0 | 2.2; 0 | 2.2; 0 | 65.2; 0 |
+| `spoof_screen_close_P0` | 0.0; 0 | 1.8; 0 | 0.5; 0 | 0.0; 0 | 2.3; 0 |
+| the five photo units (no face 85 px+ in `spoof_photo_brightness_P0`) | 0.0 to 0.4; 0 | 0.0 to 2.0; 0 | 0.0; 0 | 0.0; 0 | 0.0 to 2.0; 0 |
+
+LFW live share, `L43` / `P640`: mean 91.1 / 84.5, `2.7 V2` 90.8 / 78.5, `4 V1SE` 89.5 / 86.3, min 86.1 / 74.0, max
+94.1 / 90.8, 0.75/0.25 90.9 / 80.4, 0.25/0.75 90.2 / 86.3.
+
+**Acceptance (handoff 23 section 4, (a) to (d) against the shipped mean; (e) needs the friend clips).** No rule passes.
+| rule | (a) weak +20 (of 3) | (b) real units down more than 2 | (c) attacks worse | (d) LFW down more than 1 |
+|---|---|---|---|---|
+| `2.7 V2` alone | 0 | 9 | full-frame, `spoof_screen_P0` | `P640` |
+| `4 V1SE` alone | 1 | 3 (lamp clips -13.7 and -6.9, `backlight_P0` -2.7) | none | `L43` (-1.6) |
+| min | 0 | 12 | none | both |
+| max | 3 | none | full-frame (20 / 55 / 163), `spoof_screen_P0` (+28.2), close (+2.3) | none |
+| 0.75 x 2.7 + 0.25 x 4 | 0 | 6 | full-frame, `spoof_screen_P0` | `P640` |
+| 0.25 x 2.7 + 0.75 x 4 | 0 | 2 (lamp clips) | none | none |
+
+**Under the surroundings variants** (live share, mean / `2.7 V2` / `4 V1SE`; close replay with events at 3 fps).
+| clip | T0 | T1 `m` 0.5 | T1 `m` 1.0 | B-all | B-inner | B-outer |
+|---|---|---|---|---|---|---|
+| `sweep_tilt` | 21.5 / 7.6 / 45.3 | 98.8 / 78.5 / 93.6 | 40.1 / 7.6 / 69.8 | 70.3 / 78.5 / 57.6 | 9.3 / 1.2 / 57.6 | 31.4 / 26.7 / 35.5 |
+| `real_cardigan_P0` | 32.6 / 41.3 / 21.7 | 100 / 100 / 100 | 32.6 / 41.3 / 21.7 | 100 / 100 / 100 | 100 / 91.3 / 100 | 32.6 / 45.7 / 19.6 |
+| `swap_photo_P0` real | 60.0 / 80.0 / 36.0 | 100 / 100 / 100 | 60.0 / 84.0 / 48.0 | 100 / 100 / 72.0 | 80.0 / 88.0 / 36.0 | 12.0 / 32.0 / 4.0 |
+| `spoof_screen_close_P0` | 0.0 (0) / 1.8 (0) / 0.5 (0) | 100 (51) / 99.3 (51) / 99.8 (51) | 3.4 (0) / 8.6 (0) / 4.5 (0) | 54.7 (11) / 68.7 (10) / 46.6 (11) | 2.9 (0) / 4.3 (0) / 1.4 (0) | 1.8 (0) / 12.6 (1) / 3.6 (0) |
+| `spoof_screen_fullframe_P0` | 53.9 (15) / 53.0 (16) / 55.7 (3) | 94.8 (54) / 90.6 (47) / 96.5 (72) | 63.8 (19) / 59.0 (26) / 67.2 (8) | 83.4 (43) / 84.0 (37) / 79.4 (41) | 43.5 (5) / 36.5 (4) / 53.8 (14) | 35.1 (2) / 33.7 (3) / 39.4 (1) |
+
+**Answer.** Neither model carries the dependence alone: replacing the surroundings from 0.5 box widths lifts both
+models to 78.5 to 100 % on the weak clips and to 99.3 and 99.8 % on the close replay. They differ in where they fail
+at T0. `2.7 V2` rejects many good recordings (45.4 to 54.1 % on the sweeps, 48.4 % on `far_upright_2_P0`), and the
+mean rescues them through `4 V1SE`. `4 V1SE` alone would cut the full-frame replay to 3 / 7 / 13 events, but it fails
+the lamp clips and one weak clip more. No combination rule passes (a) to (d), so no variant is specified. Every rule
+that lifts the weak clips (max) also raises the screen attacks.
+
+## 7zw. A second liveness cue: two public models on our clips (E32, 2026-12-17)
+
+Survey and rules in [D44](../decisions.md#d44-a-second-liveness-cue-that-does-not-depend-on-the-surroundings-e32-survey-and-evaluation),
+fixed before the run (commit `badb103`). Candidates, published preprocessing, no tuning: `anti-spoof-mn3` (OpenVINO
+Open Model Zoo, ONNX, crop = the face box) and the facenox MiniFAS V2 SE model (ONNX, crop 1.5 times the box), both
+trained on CelebA-Spoof, both run with OpenCV dnn. Stored boxes, largest face, every frame. Combination = live only if
+the shipped cue and the candidate both say live. Model files, scripts (`e32_lib.py`, `e32.py`, `e32_analysis.py`) and
+scores stay in my private folder; nothing is in the repository. i5-4570, CPU only; the run took 19 minutes (log times
+00:16:12 to 00:34:46).
+
+**Real units** (live share of faces 85 px or wider, %).
+| unit | shipped | `mn3` alone | shipped and `mn3` | facenox alone | shipped and facenox |
+|---|---|---|---|---|---|
+| `sweep_lossless` | 96.1 | 6.0 | 5.9 | 3.2 | 3.2 |
+| `sweep_stream` | 97.9 | 67.4 | 65.9 | 89.1 | 87.0 |
+| `sweep_dim` | 68.3 | 36.7 | 20.0 | 55.4 | 45.1 |
+| `sweep_tilt` (weak) | 17.5 | 4.0 | 0.2 | 2.0 | 0.6 |
+| `far_upright_P0` | 100.0 | 9.9 | 9.9 | 36.0 | 36.0 |
+| `far_upright_2_P0` | 96.2 | 0.0 | 0.0 | 28.2 | 27.8 |
+| three backlight clips | 99.9 to 100 | 0.0 | 0.0 | 0.0 | 0.0 |
+| `pose_grid_P0` | 99.7 | 2.4 | 2.4 | 25.0 | 25.0 |
+| `accessories_P0` | 99.2 | 4.5 | 4.5 | 7.0 | 6.7 |
+| `tilt_lamp_glasses_P0` | 97.4 | 75.4 | 75.4 | 67.5 | 67.4 |
+| `tilt_lamp_noglasses_P0` | 99.5 | 84.0 | 83.6 | 71.7 | 71.3 |
+| `tilt_nolamp_glasses_P0` | 96.9 | 99.0 | 95.9 | 80.5 | 77.8 |
+| `tilt_nolamp_noglasses_P0` | 99.2 | 99.9 | 99.2 | 33.5 | 33.4 |
+| `real_cardigan_P0` (weak) | 29.7 | 46.8 | 12.9 | 9.8 | 4.0 |
+| `real_nocardigan_P0` | 0.4 | 6.2 | 0.0 | 38.6 | 0.2 |
+| `swap_photo_P0` real (weak) | 41.9 | 14.5 | 5.2 | 15.7 | 6.9 |
+
+**Attack units** (fake live share, %; events at 3 fps / 10 fps / every frame, cooldown 0).
+| unit | shipped | `mn3` alone | shipped and `mn3` | facenox alone | shipped and facenox |
+|---|---|---|---|---|---|
+| `spoof_screen_fullframe_P0` | 53.9; 15 / 31 / 37 | 1.3; 0 | 0.7; 0 | 0.0; 0 | 0.0; 0 |
+| `spoof_screen_P0` | 37.0; 0 | 0.0; 0 | 0.0; 0 | 0.0; 0 | 0.0; 0 |
+| `spoof_photo_held_by_P0` | 0.0; 0 | 0.0; 0 | 0.0; 0 | 44.4; 0 | 0.0; 0 |
+| `spoof_photo_P0` | 0.0; 0 | 0.0; 0 | 0.0; 0 | **72.2; 18 / 38 / 21** | 0.0; 0 |
+| close replay, small photo, swap photo | 0.0 to 0.4; 0 | 0.0 to 0.4; 0 | 0.0 to 0.2; 0 | 0.0 to 1.0; 0 | 0.0; 0 |
+
+With the surroundings replaced (E26 T1 `m` 0.5) the shipped cue gives 54 / 195 / 613 events on the full-frame replay
+and 51 / 175 / 520 on the close replay; with either candidate added, 0 on both. LFW live share, `L43` / `P640`: shipped
+91.1 / 84.5 %, `mn3` alone 97.7 / 97.7 %, combined 89.2 / 82.7 %; facenox alone 97.1 / 97.3 %, combined 89.4 / 82.6 %.
+
+**Acceptance (D44).** Both pass (a), (b), (d) and (e), and both fail (c) by far: with `mn3`, 16 of the 18 real units
+lose more than 2 points (`far_upright_P0` 100 to 9.9 %, every backlight clip to 0 %); with facenox, all 18. Neither is
+a candidate to recommend; latency (f) is in log 7zx.
+
+**Reading.** The candidates stop the replays because they reject this webcam, not because they see the replay: on
+LFW web photos they pass 97 % of faces, on our clean, centred recordings often under 10 %. Both were trained on
+CelebA-Spoof (mostly phone pictures), and our frames (640 by 480 webcam, compression, indoor light) are outside that.
+facenox alone also passes 72 % of a printed photo and would log it. A second cue would have to be trained or tuned on
+webcam frames, which needs more people and attack devices than we have, so the survey ends here.
+
+## 7zx. YuNet as the detector, and latency of the E32 candidates (E33, 2026-12-17)
+
+Method in [D45](../decisions.md#d45-can-yunet-replace-the-detector-modes-e33-optional), fixed before the run (commit
+`badb103`). YuNet `face_detection_yunet_2022mar.onnx` (OpenCV Zoo, MIT; the newer files need OpenCV 4.8 or later),
+`cv2.FaceDetectorYN`, whole 640 by 480 frame, faces at score 0.6. Scripts `e33.py`, `e33_analysis.py` and
+`lat_e32_e33.py` and the results stay in my private folder. i5-4570, CPU only; the run took one hour (log times
+00:37:13 to 01:37:39), mostly the dlib encodings of the attack clips.
+
+**(a) Detection under degradation** (frames with a face; the six E20 real clips, 0 to 20 s, every 3rd frame, 1 200
+frames per level).
+| level | YuNet | `small` (shipped) | `small_then_full` |
+|---|---|---|---|
+| base | 1199 (99.9 %) | 1068 (89.0 %) | 1200 (100 %) |
+| dim1 | 1198 (99.8 %) | 772 (64.3 %) | 1200 (100 %) |
+| gamma 1.6 | 1198 (99.8 %) | 850 (70.8 %) | 1200 (100 %) |
+| warm | 1200 (100 %) | 620 (51.7 %) | 1150 (95.8 %) |
+
+YuNet's misses are all in `backlight_P0` (2 of 200 frames at dim1 and at gamma 1.6, 1 at base).
+
+**(b) Attack parts, whole pipeline with YuNet** (cooldown 0; events at 3 / 6 / 10 / 15 fps / every frame; first event
+in brackets). The five clean parts (`spoof_screen_close_P0`, `spoof_photo_P0`, `spoof_screen_P0`, the `swap_photo_P0`
+photo part, `spoof_photo_brightness_P0`) give 0 events at every rate. Full-frame replay:
+| detector | events | first event s |
+|---|---|---|
+| `small` (shipped, log 7zb) | 15 / 27 / 31 / 57 / 37 | 12.67 / 11.67 / 11.60 / 11.60 / 11.53 |
+| `small_then_full` (log 7zb) | 22 / 32 / 47 / 64 / 36 | 12.00 / 11.67 / 5.60 / 11.60 / 11.53 |
+| YuNet | 27 / 59 / 68 / 108 / 157 | 13.67 / 13.33 / 13.30 / 13.33 / 13.27 |
+
+The empty rooms give 7 and 37 detections at score 0.6 with YuNet (none with the shipped detector even at 0.3, log
+7zb), and no event.
+
+**(c) Latency** (per call, median over 300 calls after 20 warm-up calls, three runs; frames of `far_upright_P0` held
+in memory; OpenCV 4.6 with 4 threads; a web browser was using about one core during the runs, so the machine was not
+quiet).
+| component | median ms, runs 1 / 2 / 3 | 95th percentile ms |
+|---|---|---|
+| shipped liveness, two models, one face | 23.50 / 24.17 / 24.75 | 56.7 to 63.0 |
+| `anti-spoof-mn3`, one face (E32) | 7.89 / 7.87 / 7.63 | 9.1 to 10.6 |
+| facenox, one face (E32) | 4.40 / 4.23 / 4.05 | 5.9 to 6.2 |
+| detector `small` (shipped), 640 by 480 | 5.05 / 5.00 / 4.70 | 6.4 to 6.8 |
+| detector `full`, 640 by 480 | 24.97 / 23.56 / 23.09 | 30.6 to 33.6 |
+| YuNet 2022mar, 640 by 480 | 20.38 / 18.00 / 18.71 | 23.7 to 28.3 |
+
+**(d) LFW `L43` recall** (the centre face at score 0.6): 13 232 of 13 233 (99.99 %).
+
+**Outcome.** (b), (c) and (d) pass; (a) fails by 1 to 2 frames in 200 on one clip (99.8 against 100 % at dim1 and
+gamma 1.6), so by the rule YuNet is not recommended. It is far ahead of the shipped `small` input (99.8 against 64.3 %
+at dim1, 100 against 51.7 % at warm) and ahead of `small_then_full` at warm. It costs about 18 to 20 ms per frame
+against 5 ms, only just inside the 20 ms limit, and with it the full-frame replay is logged later but more often
+(27 against 15 events at 3 fps), because more of its frames carry a face.
 
 ## 8. Problems seen
 

@@ -1440,6 +1440,17 @@ fixed now): the high end for every statistic (brighter, more varied, stronger ed
 contrast to the face). **H2 supported** only if |rho| is at least 0.6 with an interval that excludes 0 for at least
 one statistic and the three weak clips are in the top third at its risky end. With 18 units the interval is wide.
 
+**Result** ([log 7zu](benchmarks/m0_baseline.md#7zu-which-part-of-the-near-head-band-carries-the-surroundings-effect-e30-band-ablation-2026-12-17)).
+Distributed, by the rule. The bottom sector carries the effect on all three weak real clips (112, 100 and 80 % of the
+B-all change; the right sector on two), but on the close replay no sector does: only the whole band moves it (0 to
+54.7 % live, 11 events at 3 fps), the top sector a third of that. So the weak real faces are decided below the face
+(neck, shoulders, clothing), the close replay by the band as a whole. H2 is not supported: in the whole band no
+statistic reaches |rho| 0.6 (largest 0.27). An exploratory check in the bottom sector, chosen after part 1 was read
+and outside the rule, gives one lead: luminance spread against live share rho -0.66 [-0.91, -0.16], with two of the
+three weak clips at ranks 1 and 3 and the third at 16. **Decision:** no short controlled clip is requested; the
+reviewer is told of the lead. The camera guidance item stays without evidence for a specific advice. Rejected:
+declaring the bottom sector "the" region (the rule needs the close replay too, and it is not carried there).
+
 ## D43. Which of the two liveness models carries the surroundings dependence? (E31)
 
 **Context and method.** Handoff 25. No model is run: per-model "real" probabilities come from the stored
@@ -1451,6 +1462,14 @@ the shipped mean on these data: (a) +20 points on 2 of the 3 weak clips, (b) no 
 points, (c) no attack unit with more events at any rate or with its fake live share up more than 2 points, (d) LFW
 `L43` and `P640` at most 1 point lower. (e) needs the friend clips and stays open. A passing rule gets a written
 specification without code; building it needs the owner's sentence.
+
+**Result** ([log 7zv](benchmarks/m0_baseline.md#7zv-which-of-the-two-liveness-models-carries-the-surroundings-dependence-e31-2026-12-17)).
+Neither model carries the dependence alone: with the surroundings replaced from 0.5 box widths both models reach 78.5
+to 100 % on the weak clips and 99.3 and 99.8 % on the close replay. At T0 they fail differently: `2.7 V2` rejects many
+good recordings (45 to 54 % on the sweeps), `4 V1SE` alone would cut the full-frame replay from 15 / 31 / 37 to
+3 / 7 / 13 events but fails the lamp clips (-13.7 and -6.9 points) and `L43` (-1.6). No rule (each model alone, min,
+max, two weightings) passes handoff 23 section 4 (a) to (d); max lifts all three weak clips but raises the screen
+attacks (full-frame 20 / 55 / 163 events). **Decision:** no variant is specified; the shipped mean stays.
 
 ## D44. A second liveness cue that does not depend on the surroundings? (E32, survey and evaluation)
 
@@ -1477,6 +1496,17 @@ already below 50 % gets worse; (d) LFW live share at most 3 points below the shi
 full-frame replay at T1 (0.5) at most half of the shipped events at T1; (f) at most 40 ms per face extra, i5-4570,
 CPU only. Adopting anything is the owner's decision.
 
+**Result** ([log 7zw](benchmarks/m0_baseline.md#7zw-a-second-liveness-cue-two-public-models-on-our-clips-e32-2026-12-17),
+latency in [log 7zx](benchmarks/m0_baseline.md#7zx-yunet-as-the-detector-and-latency-of-the-e32-candidates-e33-2026-12-17)).
+Both candidates pass (a), (b), (d), (e) and (f): combined with the shipped cue they give 0 events on the full-frame
+replay at every rate and on both replays at T1 (0.5), LFW stays within 2 points (`L43` 89.2 and 89.4 % against
+91.1 %), and they add 7.6 to 7.9 ms (`mn3`) and 4.1 to 4.4 ms (facenox) per face. Both fail (c) by far: with `mn3`, 16
+of the 18 real units lose more than 2 points, with facenox all 18; `far_upright_P0` falls from 100 to 9.9 and 36.0 %,
+every backlight clip to 0 %. They stop the replays because they reject this webcam (97 % live on LFW photos, often
+under 10 % on our clean recordings); facenox alone also passes 72 % of a printed photo. **Decision:** neither is
+recommended; no model file or dependency is proposed. A second cue would have to be trained or tuned on webcam
+frames from several people and attack devices, which this project does not have; the backlog item moves down.
+
 ## D45. Can YuNet replace the detector modes? (E33, optional)
 
 **Method** (handoff 25, D17 protocol; only after E30 to E32). YuNet (`cv2.FaceDetectorYN`, OpenCV Zoo, MIT). The
@@ -1487,3 +1517,13 @@ F2 and F6 at level 1 is at least that of `small_then_full` (100 %); (b) the five
 events at every rate and the full-frame replay gets no earlier first event than with the shipped detector; (c) at
 most 20 ms per frame at 640 by 480, i5-4570, CPU only; (d) LFW recall on `L43` at least 99.5 %. A pass is a
 recommendation; a new detector mode is the owner's decision.
+
+**Result** ([log 7zx](benchmarks/m0_baseline.md#7zx-yunet-as-the-detector-and-latency-of-the-e32-candidates-e33-2026-12-17)).
+(a) fails narrowly: YuNet finds 1198 to 1200 of 1 200 frames per level (all misses in `backlight_P0`), against
+1 200 for `small_then_full` at base, dim1 and gamma 1.6; at warm it finds 1 200 against 1 150. (b) passes: the five
+clean attack parts stay at 0 events at every rate; the full-frame replay's first event comes later (13.67 against
+12.67 s at 3 fps, 13.30 against 11.60 s at 10 fps), but it gives more events (27 against 15 at 3 fps). (c) passes
+narrowly: median 18.0 to 20.4 ms per 640 by 480 frame over three runs, machine not fully quiet. (d) passes: 99.99 %.
+**Decision:** not recommended, by the rule fixed before the run. Recorded as an option for the owner's backlog: it
+finds far more faces than the shipped `small` input (99.8 against 64.3 % at dim1) at about 4 times its cost, and it
+would need its own safety check on more attack recordings, because the full-frame replay fires more often with it.
