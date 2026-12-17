@@ -1838,7 +1838,7 @@ changes with the clothing, so the lead stays a hypothesis that this design canno
 detector only on teal at 3 and 10 fps. Decision: a README sentence on clothing, worded as one person and two clips; no
 product code. Rejected: naming brightness spread as the cause (not separable here); camera-placement advice from L2
 (it failed).
- Does 5-picture enrolment still help when the pictures are alike? (E38, offline, no product code)
+## D56. Does 5-picture enrolment still help when the pictures are alike? (E38, offline, no product code)
 
 **Context.** E35 and E36 drew the 5 pictures from 60 s of `pose_grid_P0`; the proposed enrol service takes 5 frames in
 about 5 s. Fixed on 2026-12-17 before any run.
@@ -1866,3 +1866,123 @@ the centroid is worse than the minimum. **Decision:** the draft proposal no long
 a 5 s enrolment. A service that wants it would have to collect pictures spread over a longer time and over clearly
 different poses (as the 60 s of `pose_grid_P0`), which is untested as an enrolment procedure; the proposal says so.
 This also supports D54's preference for the minimum. Rejected: keeping "5 frames in about 5 s with small head turns".
+
+**Note (handoff 29).** Judging 5 s windows by the absolute D52 selection rule, which was calibrated on 60 s of
+`pose_grid_P0`, was the reviewer's choice in handoff 28. For the question whether a 5 s enrolment is acceptable,
+E38b (D57) replaces it with a comparison against today's enrolment in the same window. The numbers above stand.
+
+## D57. Is a 5 s, 5-picture enrolment worse than today's enrolment in the same window? (E38b, analysis only)
+
+**Context.** E38 judged 5 s windows by an absolute rule calibrated on 60 s of pictures (D56 note). The fair question is
+relative: in the same window, is "5 pictures at the stricter tolerance" worse on genuine frames than what ships today
+(1 picture at 0.6)? Fixed on 2026-12-17 before any run; no new embeddings.
+- Material, draws, test units and degradation levels exactly as E38 (same 8 windows, seeds 0 to 4, the 17 clean units
+  minus the window's own unit, levels only where the window clip is not a degradation clip).
+- New reference cell: shipped, minimum k = 1 at 0.6, the first frame of each draw (the same frame as the k = 1 cells).
+- Compared rule: minimum k = 5 at 0.525 (the rule the proposal names, D54). Centroid k = 5 at 0.510 is reported too.
+- Per window, median over the 5 draws (as in E38) of clean pass, lowest unit (each rule's own lowest unit) and degraded
+  levels below 90 %; the paired per-draw differences are reported next to them.
+- **Rule (reviewer, handoff 29, fixed now).** The 5-picture rule at its 4 % tolerance is acceptable for 5 s enrolment
+  if, in every window where it can be judged, its clean pass is at most 1.5 points below shipped, its lowest unit at
+  most 3 points below shipped, and its degraded levels at most 1 more (where levels are judged).
+- **Reading.** Pass: the proposal says "5 alike pictures at 0.525 are not worse on genuine frames than today and cut
+  strangers from about 14 % to at most 4 %", and a spread enrolment becomes an improvement to test, not a requirement.
+  The stranger side is not re-measured: 14.0 % is the shipped share at 30 enrolled (E35), 4 % the E36 calibration on
+  diverse pictures; alike pictures cover less of the face space, and the same-session proxy of E35b (D51) lowered the
+  stranger shares slightly. Fail: D56 stands as written.
+- Rejected: a per-draw paired rule (five draws per window are too few for a paired criterion); a reference at 0.55
+  (not what ships).
+
+## D58. P1: enrolment and evaluation (method, fixed 2026-12-17 before any P1 clip is run)
+
+**Context.** The first second person, with the user's approval: enrolment from `enroll_P1.mkv` into a separate private
+data directory. P1's clips, frames and embedding stay in `~/clips/eval/friend` (outside git); P0's enrolled data is
+mounted read-only and not touched. Clips (by `ffprobe`: 640 by 480, 30 fps): `enroll_P1` 5.03 s, `far_upright_P1`
+60.03 s, `walk_in_P1` 40.0 s. The A clips do not exist yet; every step that needs A is skipped and said so.
+- **Code.** The current `main` (8076c03) through `python3 -m face_attendance.eval_clip`, as for the lens clips (the
+  friend runner used to build commit 7f70bd2; since then only evaluation tools and the re-saved weights of D33 changed).
+  `eval_clip run` on every frame with `small` and with `small_then_full`; embeddings stored, face sets applied later.
+- **1. Enrolment (the shipped procedure).** The enrol service takes the latest camera frame and needs exactly one face
+  from the node's detector (`small`). Mine: the service is called in the middle of the clip, so the enrolment frame is
+  the first frame at or after 2.5 s in which `small` finds exactly one face at score 0.6 or more. It is written as a
+  lossless image to the private folder and enrolled with `eval_clip enroll` into two private sets: P1 alone, and P0
+  (copied from the read-only folder) plus P1. Reported: frame time and face width. Sensitivity: the genuine numbers
+  of step 2 if any other single frame of `enroll_P1` had been taken (minimum, median, maximum over those frames).
+- **2. Genuine side** (set P0 plus P1, as deployed with two people). Segments: `far_upright_P1` 0 to 10 s, then 10 s
+  steps to the end; `walk_in_P1` 4 to 12, 12 to 30, 30 to 36, 36 s to the end. Per clip, detector and segment: share of
+  frames with a face (largest face, score 0.6 or more), median face width, live share as in E28 (85 px or wider, mean
+  liveness 0.5 or more) and per model, recognised share (nearest is P1 and distance within 0.6, 0.55, 0.5; all widths),
+  median and 95th percentile of the distance to P1. The vote with shipped settings at 3 fps, 10 fps and every frame:
+  logged or not, first event time (for `walk_in_P1` counted from 4 s); cooldown-0 events per segment. For
+  `far_upright_P1`, recognised and live share per face-width bin, to find where P1 drops out.
+- **3. Cross test** (D38 part 3). P1 clips against the set of P0 only; P0 clips against the set of P1 only; at 0.6,
+  0.55, 0.5: events of the false name with cooldown 0 at 3 fps, 10 fps and every frame, frames with the false name,
+  the longest run, the smallest distance. P0 material: the three lens clips (every frame, stored embeddings, both
+  detectors), and the 18 real units of D38 from the stored E35 embeddings (every 5th frame; `pose_grid_P0` every 3rd).
+  For a sampled unit the votes cannot be run on every frame: if no sampled frame is within the tolerance plus 0.1 of
+  P1, its events are reported as 0 "from the sample"; otherwise every frame of that unit is embedded on its stored
+  boxes and the vote is run (mine; it saves about an hour of CPU where nothing can fire). Both enrolled: confusion
+  count of the largest face at 0.6 (P0 material named P0, P1 or unknown; P1 clips named P1, P0 or unknown).
+- **4. E39a, enrolment sources for P1.** (a) the single frame of step 1; (b) 5 frames of `enroll_P1`, at least 1 s
+  apart (the D56 draw on the window 0 to 5 s, every frame with exactly one face a candidate, seeds 0 to 4); (c) 5 frames
+  of `walk_in_P1` from 12 to 30 s, at least 3 s apart (offset uniform in [0, 2.7) s, frame j the first candidate at or
+  after max(12 + o + 3j, previous + 3 s), valid if all lie before 30 s; seeds 0 to 4). Test frames: largest face of
+  `far_upright_P1` and `walk_in_P1` with `small` (the full-size boxes if `small` finds a face in fewer than half the
+  frames of a clip, as in D55), minus the source frames (for (c): `walk_in_P1` outside 12 to 30 s). Rules: minimum
+  k = 1 at 0.6, minimum k = 5 at 0.525, centroid k = 5 at 0.510; clean pass and lowest segment, median over draws,
+  next to the same-test-frames numbers of (a). Numbers only, no judgement by an absolute rule (two clips).
+- **5. P1 as new real units** (not added to the old rank statistic): frame luma, face luma, E25 ring luma and face
+  minus ring, E30 lower-sector luminance spread (every 5th frame, median), next to the live share; units
+  `enroll_P1`, `far_upright_P1` 0 to 10 s, `far_upright_P1` whole, `walk_in_P1` from 4 s.
+- **6. facenox real-side hold-out** (tau frozen at -8.5, D53): share of largest-face frames below tau on the three P1
+  clips and on `real_dark_P0`. Recorded only.
+- **7. D54 interim:** P1 clean pass and lowest segment of the cells in step 4; "A not available, undecided".
+- Head pose where asked (teal clip, review point 1.3): yaw and pitch from dlib 68 landmarks and `solvePnP` (E25 code).
+- Rejected: the friend runner's old commit (not what ships); enrolling from the first usable frame (a service call does
+  not come at the first frame); embedding every P0 frame up front.
+
+## D59. Is it the colour of the top or the boundary below the face? (E39, synthetic, no product code)
+
+**Context.** L1 holds (D55), and replacing the region below the face lifts both black clips to 100 %, but that
+replacement lifts every clip, attacks included (E26), so it does not name the cue. E39 changes only the region below
+the face, on the same frames. Fixed on 2026-12-17 before any run.
+- **Material.** `lens_teal_weak_P0`, `lens_black_weak_P0`, `lens_black_centred_P0`, stored full-size boxes, every 3rd
+  frame, largest face at 0.6 or more and 85 px or wider.
+- **Lower mask.** x within 1.2 box widths of the box centre, from 0.1 box heights under the box to the frame bottom;
+  edges feathered over 5 % of the box width (linear weight). The face and everything else stay original.
+- **Variants.** Luminance factor: all three channels times the factor, clipped at 255 (the hue is kept): teal x0.75,
+  x0.5, x0.35; both black clips x1.5, x2.5. All three clips: (F) the mask replaced by its per-frame mean colour (same
+  average brightness, no edges or texture); (G) Gaussian blur with sigma 0.2 box widths inside the mask (soft edges, same
+  colours). Control: factor 1.0 must reproduce the stored live share on the same frames exactly; if not, stop.
+- **Measure.** Live share (mean of the two models 0.5 or more), per model too.
+- **Readings (pre-registered, handoff 29).** H-dark: teal at x0.35 loses at least 30 points and a black clip at x2.5
+  gains at least 30. H-edge: F or G lifts a black clip by at least 30 points. Both can hold. Neither: "not explained by
+  brightness or edges; colour or texture", no further guesses.
+- **Attack side.** The same variants on `spoof_screen_close_P0`, `spoof_screen_fullframe_P0` and `spoof_photo_P0`,
+  stored `small` boxes, liveness recomputed on every frame, events with cooldown 0 at 3 fps, 10 fps and every frame,
+  against the factor 1.0 control on the same frames. A variant that raises the live share of a black clip and adds
+  attack events is recorded as a hole, not as a fix.
+- Rejected: scaling the Y channel only (changes the saturation of dark clothing unpredictably); changing the face.
+
+## D60. The two dark clips (method, fixed 2026-12-17 before either is evaluated)
+
+**Context.** Handoff 21 fixed the decision table; E20 (gamma 2.2 and 3.0) and E26 (T4 x0.5) predicted that a close
+replay in the dark logs the person. Clips (by `ffprobe`: 640 by 480, 30 fps): `real_dark_P0` 40.0 s, all real;
+`spoof_screen_close_dark_P0` 50.03 s, iPad held close, fake from 3 s, the user out of view.
+- Runs as in D58 (main, `small` and `small_then_full`, every frame), set: P0's shipped enrolment (read-only).
+- Per clip and detector: median frame luma and face luma (largest face, score 0.6 or more), next to the simulated
+  levels (112, 76, 54, 37) and the real `sweep_dim` (81); if `real_dark_P0` is brighter than about 70 it does not test
+  the hazard, and I say so. Share of frames with a face; live share (85 px or wider) and per model; recognised share
+  at 0.6; the vote at 3 fps, 10 fps and every frame with (i) shipped settings, (ii) the D31 strict profile
+  (`min_mean_liveness` 0.85, `min_streak_s` 1.0, `min_consecutive_frames` 3, `max_gap_s` 1.5), (iii) shipped with
+  `min_mean_liveness` 0.85: logged or not, first event time, and events with cooldown 0. The attack clip from 3 s.
+- **Decision table (handoff 21, unchanged).** A: the attack logs 0 events in both detector modes, then README "tested
+  once in a dark room (face grey L): not fooled", and E22 autogain may be tested on the two dark clips. B: it logs in
+  either mode, then first line of the report, a README limitation with numbers, no detector improvement for darkness,
+  E21 `L_min` recomputed with the dark clips under the same rule, and the strict profile's effect. C: `real_dark_P0` not
+  detected or not live: fail safe, the numbers define the dark envelope.
+- Also: the C0 check of handoff 21 with `real_dark_P0` as the real target (the friend post step), and the comparison
+  with the simulated events (close replay gamma 2.2: 1/0/0/0/0; gamma 3.0: 1/8/14/22/41 at 3, 6, 10, 15 fps and every
+  frame; T4 x0.5: 3/3/9 at 3, 10 fps and every frame).
+- Rejected: judging the attack only from 3 s on with the shipped cooldown (cooldown 0 counts every streak that would
+  fire).
