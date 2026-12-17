@@ -40,18 +40,21 @@ probability of two small CNNs on crops around the face box; faces under 85 px ge
 
 - **A screen that fills the camera picture can pass liveness.** In one tablet replay, 507 of 941 fake faces were judged
   live and the vote would have logged the person ([README](../README.md#known-limitation-a-screen-that-fills-the-picture)).
-  Photos and replays with the device edge in view gave no log entries.
+  Photos and replays with the device edge in view gave no log entries, except in a dark room: there a close tablet
+  replay, lit by its own screen, logged the person in both detector modes ([D60](decisions.md#d60-the-two-dark-clips-method-fixed-2026-12-17-before-either-is-evaluated)).
 - **Liveness depends on what surrounds the face.** In simulations, replacing the surroundings changed the verdict on
   weak real recordings by 40 to 77 points and opened a new hole on the close screen replay
   ([D36](decisions.md), log 7zp). The decisive pixels lie in the outer part of the crop, from about 0.5 box widths to
   the crop edge. Which property of the surroundings matters is not found: a lead from the clips (brightness spread below the
   face) could not be tested on LFW, which has no real pixels below the face; in three new clips of one person, changing
   only the top below the face (black to teal) raised the live share from 2.7 to 63.9 %, while moving the chair did not
-  help (D55, one person, two clips).
+  help (D55, one person, two clips). Synthetically, edges and texture below the face matter more than its darkness, and
+  the change that helped the real person also helped a screen replay (D59).
 - **Recognition margins grow with the roster.** At the default tolerance, a stranger photo is within tolerance of at
   least one of 10 enrolled people in 4.9 % of cases and of 30 in 13.7 %, on single LFW photos without the vote
   ([log 7zs](benchmarks/m0_baseline.md#7zs-should-match_tolerance-change-evidence-for-the-owner-d38-memo-2026-12-16)).
-  How often a stranger at the camera would be logged is not measured yet.
+  With two real people at the camera, each was logged as the other at the default tolerance when only the other was
+  enrolled; at 0.55 one direction still failed, at 0.5 neither ([D58](decisions.md#d58-p1-enrolment-and-evaluation-method-fixed-2026-12-17-before-any-p1-clip-is-run), one pair of people).
 - **Several pictures per person only help together with a stricter tolerance.** Offline, 5 enrolment pictures at
   tolerance 0.55 kept 99.9 % of clean genuine frames and cut the stranger share at 30 enrolled from 14.0 to 8.1 %;
   5 pictures at 0.6 raised it to 32.2 % (D47). How the 5 distances are combined matters less than having 5 (D52;

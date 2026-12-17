@@ -1,6 +1,8 @@
-**Draft, not final: waits for the second genuine person (friend clips, rule D54). E38 (D56) found that 5 pictures from
-about 5 s do not give the benefit below; it needs pictures spread over time and pose, which is untested as an
-enrolment procedure.**
+**Draft, not final: rule D54 waits for the stranger A. E38 and E38b (D56, [D57](decisions.md#d57-is-a-5-s-5-picture-enrolment-worse-than-todays-enrolment-in-the-same-window-e38b-analysis-only)) found that 5 pictures from about
+5 s are worse on genuine frames than today's single picture, on P0 and again on P1. On P1, 5 pictures spread over 18 s
+of looking around passed (100.0 % pooled, lowest segment 99.7 %, [D58](decisions.md#d58-p1-enrolment-and-evaluation-method-fixed-2026-12-17-before-any-p1-clip-is-run)); a spread enrolment is the only version
+still standing, and it is tested on one person's two clips. The first real two-person test failed at 0.6 in both
+directions and at 0.55 in one ([D58](decisions.md#d58-p1-enrolment-and-evaluation-method-fixed-2026-12-17-before-any-p1-clip-is-run)).**
 
 # Proposal: enrol five pictures per person and match more strictly (not built)
 

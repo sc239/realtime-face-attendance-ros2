@@ -2515,6 +2515,20 @@ With `small`: teal 70.6 % (84.4 / 68.0 / 59.7), centred 3.2 % (7.1 / 1.8 / 0.8),
 **With the shipped detector P0 is not logged on any of the three clips.** On teal the frames are live (70.6 %) but
 their liveness sits just above 0.5 (median 0.56; mean 0.61 over live frames), and the vote needs a streak mean of 0.6.
 Match distance is never the problem: median 0.289 to 0.347, 95th percentile at most 0.368, no frame at 0.55 or more.
+The practical result is therefore stronger than the live shares (added after review, handoff 29): with the shipped
+detector and vote a real, enrolled person was never logged in this spot, whatever the top.
+
+**Did the person move on the teal clip?** (added after review, handoff 29; full-size boxes; pose from dlib landmarks and
+`solvePnP` as in E25, every 3rd frame; private script `teal_thirds.py`)
+| third | live % | face width median | face luma median | yaw median | pitch median | box centre x, y |
+|---|---|---|---|---|---|---|
+| 0 to 5 s | 92.0 | 207 px | 70.8 | +4.5 | -4.5 | 428, 192 |
+| 5 to 10 s | 64.0 | 204 px | 71.5 | +2.8 | -3.9 | 436, 190 |
+| 10 s to end | 35.8 | 205 px | 71.1 | +2.6 | -3.5 | 436, 192 |
+
+Size, face brightness and pose hardly change (2 degrees of yaw, 8 px to the side), so the fall from 92 to 36 % is not
+explained by the person moving closer, turning or the light changing. The black clips stay at 1 to 3 % in every third
+with similar small pose changes.
 
 **The lead and the ablations** (full-size boxes; every 5th frame for the spread, every 3rd for the ablations).
 | clip | lower-sector luminance sd (median) | live % at T0, same frames | B-bottom replaced | T1 `m` 0.5 |
@@ -2527,7 +2541,9 @@ The D49 ranking (the clip with the lowest live share has the highest spread) is 
 lowest live share but the second-highest spread (25.3 against 27.2). The two black clips have about 2.5 times teal's
 spread, so the direction agrees, but spread and clothing change together here, and three clips cannot separate them.
 Replacing only the region below the face (B-bottom) lifts both black clips from 0 to 2 % to 100 %, as on the old weak
-clips (E30): what is below the face decides these clips.
+clips (E30). **Caution (added after review, handoff 29):** replacing pixels by replicated edges also gave 100 % on the
+close screen replay in E26, so this shows that the models are sensitive to that region, not that clothing is the cue.
+The clothing result rests on L1 alone; E39 changes only the brightness, edges and texture below the face (log 7zzh).
 
 **facenox, real-side hold-out for D53** (tau frozen at -8.5): 0.0 % of frames below tau on all three clips (medians
 -2.07, -2.20, -1.82). Recorded, nothing adopted.
@@ -2571,3 +2587,183 @@ worse than the minimum when the pictures are alike. Even windows with head turns
   `usermod -aG docker` (`newgrp docker` only fixes the current terminal).
 - Stray processes (an old replay writing to /dev/video10, a second launch) slowed or corrupted runs;
   `scripts/check_clean.sh` and `docs/running-tests.md` were added for this.
+
+## 7zze. Five alike pictures against today's enrolment in the same window (E38b, 2026-12-17)
+
+Method D57, fixed in commit `b5ed1bb` (21:31) before the run; the E38 draws, test units and levels unchanged (private
+script `e38b.py`, about 1 minute of CPU, i5-4570, CPU only; the E38 rows reproduce exactly). Reference: today's
+enrolment, one picture at 0.6 (the first frame of each draw). Median over 5 draws.
+
+| window | min k5 0.525: clean / shipped / diff | lowest unit: rule / shipped / diff | levels below 90 %: rule / shipped | D57 rule |
+|---|---|---|---|---|
+| `far_upright_P0` 0 s | 98.3 / 99.0 / -0.6 | 89.8 / 91.8 / -2.0 | left out | pass |
+| `sweep_lossless` 0 s | 98.1 / 99.2 / -1.1 | 86.3 / 93.6 / **-7.3** | left out | fail |
+| `tilt_nolamp_glasses_P0` 0 s | 97.5 / 98.6 / -1.1 | 86.8 / 91.8 / **-5.1** | 7 / 6 | fail |
+| `pose_grid_P0` 0 s | 97.1 / 98.4 / -1.3 | 82.6 / 90.9 / **-8.2** | 7 / 6 | fail |
+| `pose_grid_P0` 30 s | 94.8 / 97.9 / **-3.1** | 76.5 / 88.6 / **-12.1** | **9** / 6 | fail |
+| `pose_grid_P0` 45 s | 99.4 / 99.6 / -0.2 | 94.6 / 94.3 / +0.4 | 2 / 2 | pass |
+
+Two windows have no valid draw (as in E38). The paired per-draw differences of clean pass are negative in every draw except one in `far_upright_P0`
+and one in `pose_grid_P0` 45 s. The centroid at 0.510 fails in all 6 windows (lowest unit 4.6 to 36.9 points below).
+**Five alike pictures at 0.525 are worse on genuine frames than one picture at 0.6; D56 stands.** The lowest unit is
+almost always a backlight recording.
+
+## 7zzf. P1, the second person: enrolment, genuine side, cross test and enrolment sources (2026-12-17)
+
+Method D58, fixed in commit `b5ed1bb` before any P1 clip was run. P1 agreed to the recordings; clips, frames, embedding
+and the private face sets stay outside git (private scripts `friend_eval.sh`, `friend_inner.sh`, `embed_units.py`,
+`p1_eval.py`, `impostor_time.py`, run by `friend_all.sh`). Code `main` at 8076c03. Clips by `ffprobe`: 640 by 480,
+30 fps; `enroll_P1` 5.03 s, `far_upright_P1` 60.03 s, `walk_in_P1` 40.0 s. The A clips do not exist; the E35/E36
+stranger step and the D54 check were skipped and said so. CPU for the P1 and dark runs, the P0 unit embeddings and the
+reports: about 75 min (i5-4570, CPU only).
+
+**Enrolment** (shipped procedure: first frame at or after 2.5 s with exactly one face from `small`): frame at 2.50 s,
+face 200 px wide. P0 was already within the tolerance of this picture (distance 0.599); the real service adds a warning
+in that case. Taking any other single frame of `enroll_P1` gives 95.4 to 98.5 % pooled recognition at 0.6 (median
+96.3 %, the service frame 96.3 %).
+
+**Genuine side** (set P0 plus P1; `small`; live share at 85 px or wider; cooldown-0 events of P1 at 3 / 10 fps / every
+frame; `small_then_full` differs only in `walk_in_P1` 12 to 30 s).
+| clip, segment | face % | width | live % | live % 2.7 V2 / 4 V1SE | recognised % at 0.6 / 0.55 / 0.5 | distance median / p95 | events |
+|---|---|---|---|---|---|---|---|
+| `enroll_P1` | 100.0 | 201 | 100.0 | 96.7 / 100.0 | 100 / 100 / 100 | 0.193 / 0.273 | 11 / 36 / 106 |
+| `far_upright_P1` 0 to 10 s | 100.0 | 182 | 97.3 | 93.3 / 99.7 | 100 / 100 / 100 | 0.308 / 0.385 | 25 / 81 / 243 |
+| 10 to 20 s | 100.0 | 119 | 99.0 | 88.3 / 100.0 | 100 / 100 / 100 | 0.355 / 0.434 | 24 / 84 / 245 |
+| 20 to 30 s | 100.0 | 89 | 100.0 | 94.3 / 100.0 | 98.0 / 95.7 / 89.0 | 0.404 / 0.548 | 19 / 84 / 245 |
+| 30 to 40 s | 100.0 | 73 | 100.0 | 58.8 / 100.0 | 100 / 100 / 98.3 | 0.401 / 0.467 | 3 / 4 / 17 |
+| 40 to 50 s | 100.0 | 58 | no verdict | | 100 / 100 / 98.7 | 0.410 / 0.473 | 0 / 0 / 0 |
+| 50 s to end | 100.0 | 52 | no verdict | | 100 / 99.7 / 96.3 | 0.425 / 0.494 | 0 / 0 / 0 |
+| `walk_in_P1` 4 to 12 s | 100.0 | 139 | 86.2 | 21.7 / 95.4 | 100 / 100 / 100 | 0.252 / 0.295 | 10 / 3 / 0 |
+| 12 to 30 s (looking around) | 75.6 | 137 | 80.1 | 23.5 / 99.3 | 76.5 / 69.1 / 61.8 | 0.380 / 0.667 | 2 / 32 / 28 |
+| 30 to 36 s | 100.0 | 106 | 100.0 | 54.4 / 100.0 | 100 / 100 / 100 | 0.391 / 0.461 | 17 / 60 / 180 |
+| 36 s to end | 100.0 | 148 | 89.3 | 61.6 / 81.2 | 100 / 100 / 100 | 0.373 / 0.413 | 6 / 19 / 53 |
+
+Vote with shipped settings: P1 is logged on every clip at every rate: `enroll_P1` 1.67 / 1.50 / 1.50 s,
+`far_upright_P1` 1.67 / 1.90 / 1.90 s, `walk_in_P1` 1.33 / 1.80 / 12.03 s after he enters (4 s). No other name is
+logged. By face width in `far_upright_P1`: recognised 97.5 to 100 % in every bin down to under 70 px; live 96.9 to 100 %
+from 85 px up; below 85 px (reached between 30 and 40 s) liveness gives no verdict, so a person who sits that far back is not logged.
+
+**Cross test** (D38 part 3; cooldown 0; false-name events at 3 / 10 fps / every frame; frames with the false name;
+smallest distance). P1 clips against P0 alone (today's roster):
+| clip | 0.6 | 0.55 | 0.5 |
+|---|---|---|---|
+| `enroll_P1` | **3 / 10 / 28**, 66 of 151 frames | 0 / 0 / 0, 0 frames | 0, 0 frames |
+| `far_upright_P1` | **22 / 71 / 240**, 359 of 1 801 | 0 / 0 / 0, 5 frames | 0, 0 frames |
+| `walk_in_P1` | 0 / 0 / 0, 99 of 1 192 | 0, 0 frames | 0, 0 frames |
+
+Smallest distance of a P1 frame to P0: 0.544. P0 against P1 alone, every frame on the stored boxes and liveness (all 18
+units had a sampled frame within 0.7 of P1, so all were embedded on every frame, as D58 fixed):
+| tolerance | units in which P0 is logged as P1 (shipped cooldown) | false-name events, 18 units, 3 / 10 fps / every frame | smallest distance |
+|---|---|---|---|
+| 0.6 | **14 of 18** | 685 / 2 639 / 8 000 | 0.463 |
+| 0.55 | **9 of 18** | 78 / 383 / 1 326 | |
+| 0.5 | 0 of 18 | 0 / 0 / 0 | |
+
+The four units without a false log at 0.6 are the weak recordings, where the real person is rarely judged live
+(`sweep_tilt`, `real_cardigan_P0`, `real_nocardigan_P0`, the real part of `swap_photo_P0`); 45 to 100 % of their frames
+are still named P1. Lens clips against P1: the teal clip with full-size boxes logs P1 at 0.6 (10 / 9 / 0); `real_dark_P0` with
+`small_then_full` gives 0 / 20 / 78 at 0.6 and nothing at 0.55. **Both enrolled** (largest face, 0.6): of 4 707 sampled
+P0 unit frames, 1 353 lens frames and 402 dark frames none is named P1; of 2 910 P1 frames 3 are named P0 and 101 unknown.
+Streak level (handoff 25, evidence only): the 268 stranger streaks at every frame (P1 against P0) have mean distances
+0.577 to 0.589; genuine streaks have a 5th percentile of 0.263 and a median of 0.347 (the share of genuine streaks above
+0.57 is not in the output). No new parameter.
+
+**Enrolment sources for P1 (E39a)** (test: largest face, `small`, `far_upright_P1` and `walk_in_P1` from 4 s, by
+segment; median over 5 draws; pooled pass / lowest segment):
+| source | rule | result | single service frame on the same test frames |
+|---|---|---|---|
+| (b) `enroll_P1`, 5 frames 1 s apart | minimum k1 0.6 | 96.4 / 77.2 | 96.3 / 76.5 |
+| | minimum k5 0.525 | 94.8 / 69.4 | |
+| | centroid k5 0.510 | 94.2 / 66.7 | |
+| (c) `walk_in_P1` 12 to 30 s, 5 frames 3 s apart | minimum k1 0.6 | 92.8 [8.9 to 99.9] / 81.7 | 99.7 / 98.0 |
+| | minimum k5 0.525 | **100.0 / 99.7** | |
+| | centroid k5 0.510 | 100.0 / 100.0 | |
+
+On a second person, 5 alike pictures from 5 s are again worse than one; 5 pictures spread over 18 s of looking around
+are better than the single service frame and far more stable than one random frame from the same window. The lowest
+segment in (b) is always `walk_in_P1` 12 to 30 s (he looks around). Two clips; numbers only.
+
+**P1 as new real units** (E28 / E25 / E30 definitions; not in the old rank statistic; the user describes the top and
+light to the reviewer):
+| unit | frame luma | face luma | ring | face minus ring | lower-sector sd | live % |
+|---|---|---|---|---|---|---|
+| `enroll_P1` | 127.7 | 44.0 | 90.3 | -46.3 | 10.4 | 100.0 |
+| `far_upright_P1` 0 to 10 s | 133.1 | 60.4 | 67.5 | -7.1 | 8.4 | 97.3 |
+| `far_upright_P1` whole | 133.5 | 60.1 | 63.0 | -6.0 | 24.8 | 98.7 |
+| `walk_in_P1` from 4 s | 136.1 | 42.6 | 50.4 | -8.3 | 32.6 | 86.6 |
+
+**facenox real-side hold-out** (tau -8.5): share of frames below tau 0.0 % (`enroll_P1`, `far_upright_P1`,
+`real_dark_P0`) and 0.1 % (`walk_in_P1`). **D54 interim:** spread enrolment (c) meets the P1 bar, 5 s enrolment (b)
+does not; A not available, undecided.
+
+## 7zzg. The two dark clips: a real close screen replay in a dark room (2026-12-17)
+
+Method D60, fixed in commit `b5ed1bb` before either clip was evaluated; decision table of handoff 21. Clips by
+`ffprobe`: 640 by 480, 30 fps; `real_dark_P0` 40.0 s (402 frames decoded), `spoof_screen_close_dark_P0` 50.03 s (1 501
+frames), fake from 3 s. Set: P0's shipped enrolment. Private scripts `dark_eval.py`, `friend_post.py`.
+
+| clip, detector | frame luma | face luma | face found | live % (2.7 V2 / 4 V1SE) | recognised at 0.6 | logged, shipped: 3 / 10 fps / every frame | cooldown 0 events |
+|---|---|---|---|---|---|---|---|
+| `real_dark_P0`, `small` | 34.1 | 35.6 | 18.9 % | 100.0 (100.0 / 98.7) | 100 % | no / 4.30 s / 4.03 s | 0 / 6 / 43 |
+| `real_dark_P0`, `small_then_full` | 34.1 | 32.4 | 100.0 % | 100.0 (100.0 / 99.5) | 100 % | 1.67 / 1.50 / 1.50 s | 36 / 119 / 357 |
+| attack from 3 s, `small` | 110.3 | 74.9 | 84.9 % | **17.4** (41.4 / 10.8) | 99.9 % | **10.67 / 10.40 / 10.40 s** | **3 / 15 / 38** |
+| attack from 3 s, `small_then_full` | 110.3 | 76.8 | 100.0 % | **15.5** (37.1 / 9.3) | 99.9 % | **10.67 / 10.40 / 10.40 s** | **3 / 15 / 38** |
+
+**Outcome B: the real close iPad replay logs P0 in a dark room, in both detector modes.** The simulation (gamma 2.2: 1 /
+0 / 0 / 0 / 0 at 3 / 6 / 10 / 15 fps / every frame; gamma 3.0: 1 / 8 / 14 / 22 / 41; T4 x0.5: 3 / 3 / 9 at 3 / 10 fps /
+every frame) predicted the hole; the real counts (3 / 7 / 15 / 18 / 38) lie between gamma 2.2 and 3.0. The mechanism
+differs: the room is dark (frame luma 34 without the screen) but the screen lights its own face to grey 75 to 77, while
+the real face in the dark room is at 32 to 36. `real_dark_P0` is darker than 70, so it tests the hazard.
+
+| vote profile | attack: logged / cooldown-0 events (3 / 10 fps / every frame) | `real_dark_P0` logged, `small` / `small_then_full` |
+|---|---|---|
+| shipped | yes / 3 / 15 / 38 | no, 4.30, 4.03 s / 1.67, 1.50, 1.50 s |
+| strict profile (D31) | at every frame only (21.6 s) / 0 / 0 / 3 | 6.33, 3.50, 2.23 s / 1.00 s at every rate |
+| `min_mean_liveness` 0.85 | no / 0 / 0 / 0 | no, 4.30, 4.03 s / 1.67, 1.50, 1.50 s |
+
+E21 `L_min` with the dark clips added: no floor on face grey can work, since the attack faces (p10 61, median 75) are
+brighter than the real dark faces (median 32 to 36). No face of 85 px or more is below the stored `L_min` or `S_min` in
+either clip. C0 with `real_dark_P0` as the real target (shipped, every 3rd frame: detection 15.7 %, live 100 %) matches
+F1 dim1 (25.5 %, 100 %) within 10 points; the E20 F1 numbers gain weight.
+
+## 7zzh. Colour or boundary below the face (E39, synthetic, 2026-12-17)
+
+Method D59, fixed in commit `b5ed1bb` before the run. Only the region below the face changes (x within 1.2 box widths
+of the centre, from 0.1 box heights under the box to the frame bottom, feathered over 5 % of the box width); face and
+everything else stay original. Lens clips: full-size boxes, every 3rd frame, 151 frames each. Attack clips: stored
+`small` boxes, every frame of the fake parts (as E30), events with cooldown 0. Private script `e39.py`, about 60 min of
+CPU (i5-4570, CPU only). Control x1.0: largest liveness difference against the stored run 5e-7; stored live shares and
+attack events reproduced.
+
+**Real clips** (live share, mean of the two models at least 0.5; per model `2.7 V2` / `4 V1SE`):
+| variant | `lens_teal_weak_P0` | `lens_black_weak_P0` | `lens_black_centred_P0` |
+|---|---|---|---|
+| x1.0 (control) | 67.5 (17.2 / 94.7) | 2.0 (23.8 / 0.7) | 0.0 (30.5 / 0.0) |
+| x0.75 | 77.5 | | |
+| x0.5 | 97.4 | | |
+| x0.35 | 92.1 (35.1 / 98.7) | | |
+| x1.5 | | 28.5 | 15.9 |
+| x2.5 | | 93.4 (96.7 / 66.9) | 77.5 (96.7 / 20.5) |
+| F (flat mean colour) | 100.0 | **100.0** (100.0 / 97.4) | **98.7** (100.0 / 2.0) |
+| G (blur, sigma 0.2 w) | 100.0 | **100.0** (100.0 / 97.4) | **100.0** (100.0 / 15.9) |
+
+Pre-registered readings: **H-dark does not hold** (teal at x0.35 gains 24.6 points instead of losing 30). **H-edge
+holds** (F and G lift both black clips by 98.0 to 100 points with the mean brightness unchanged). On the centred clip
+the lift comes from `2.7 V2`; `4 V1SE` stays low (2.0 and 15.9 %).
+
+**Attack clips** (events with cooldown 0 at 3 fps / 10 fps / every frame):
+| variant | `spoof_screen_close_P0` | `spoof_screen_fullframe_P0` | `spoof_photo_P0` |
+|---|---|---|---|
+| x1.0 (control) | 0 / 0 / 0 | 15 / 31 / 37 | 0 / 0 / 0 |
+| x0.75 | 0 / 0 / 0 | **18 / 57 / 126** | 0 / 0 / 0 |
+| x0.5 | 0 / 0 / 0 | **18 / 36 / 107** | 0 / 0 / 0 |
+| x0.35 | 0 / 0 / 0 | **17 / 33 / 78** | 0 / 0 / 0 |
+| x1.5 | 0 / 0 / 0 | 0 / 4 / 0 | 0 / 0 / 0 |
+| x2.5 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| F | 0 / 0 / 0 | **28 / 56 / 187** | 0 / 0 / 0 |
+| G | 0 / 0 / 0 | **23 / 68 / 224** | 0 / 0 / 0 |
+
+F and G raise the black clips and add full-frame replay events: **a hole, not a fix.** The region below the face
+influences both models' verdicts in both directions; flattening it makes real and replayed faces look live alike.
+Brightening it (x1.5, x2.5) lifts the black clips and lowers the full-frame replay in this synthetic test; with H-dark
+failed on the teal clip, that is recorded and not turned into advice.

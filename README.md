@@ -298,7 +298,7 @@ All recordings show one person (the author), with one webcam at 640x480, in one 
 | Distance | face widths from 40 px (the smallest box kept) to more than 200 px; liveness verdicts from 85 px | |
 | Pose and look | head tilt and turn, glasses, sunglasses, cap, scarf | masks, heavy make-up |
 | Attacks | photos on a phone and an iPad, iPad videos at arm's length, close, and filling the picture | printed photos (except the Minivision sample image), masks, other phones and screens, other people's faces |
-| People | one enrolled person; 5715 public still photos (LFW) as strangers | strangers in front of the webcam, several people in view at once |
+| People | one enrolled person; one second real person (three clips); 5715 public still photos (LFW) as strangers | other people in front of the webcam, several people in view at once |
 
 So the package is not shown to work in "any lighting": it worked in the conditions on the left and is untested in the
 conditions on the right.
@@ -309,7 +309,12 @@ The anti-spoofing models do **not** reliably stop a good video of an enrolled pe
 camera picture. In one recorded test with an iPad, 507 of 941 fake faces were judged live and the person was logged.
 Without the 5 minute pause after a log entry there would have been 15 wrong entries at 3 frames per second and 31 at 10.
 Six other recorded attack parts (photos on a phone and an iPad, iPad videos from arm's length and from close with the
-edge of the device in view) gave 0 events, also when every frame was processed. In a software simulation that darkened the picture (gamma 2.2 and 3.0), the close iPad video did log the person ([E20](docs/benchmarks/m0_baseline.md#7zh-synthetic-degradation-sweep-where-detection-liveness-and-recognition-break-e20-2026-12-16)); a real screen attack in a dark room is untested. All of this is one person and a few
+edge of the device in view) gave 0 events, also when every frame was processed. In a software simulation that darkened the picture (gamma 2.2 and 3.0), the close iPad video did log the person ([E20](docs/benchmarks/m0_baseline.md#7zh-synthetic-degradation-sweep-where-detection-liveness-and-recognition-break-e20-2026-12-16)),
+and a real test confirmed it: **in a dark room an iPad held close, showing a video of the enrolled person, logged the
+person** after about 10 s with either detector input (3 wrong entries at 3 frames per second and 38 at every frame
+without the 5 minute pause). The screen lights the fake face (grey 75 of 255, against 32 to 36 for the real face in the
+same room), so a brightness threshold cannot stop it
+([log 7zzg](docs/benchmarks/m0_baseline.md#7zzg-the-two-dark-clips-a-real-close-screen-replay-in-a-dark-room-2026-12-17)). All of this is one person and a few
 devices, so it is not a general accuracy claim. Other thresholds, model weights and crops did not solve it
 ([numbers](docs/benchmarks/m0_baseline.md#7p-the-full-frame-screen-can-the-existing-models-stop-it-b14-e9-e12),
 [decision](docs/decisions.md#d14-no-change-against-the-full-frame-screen-attack-yet-b14)). Do not use this package as the
@@ -322,7 +327,9 @@ That is a negative result for a defence that does not exist yet, not a measureme
 `ros2 param set /face_attendance/attendance_manager min_mean_liveness 0.85`). It gave 0 wrong entries on that recording
 at every frame rate. The price: of 15 recordings of a real person, one was never logged (`far_upright_2_P0`), one in
 dim light was not logged at 3 frames per second, and one was logged after 21.7 s instead of 4.7 s. It was chosen on the
-same recording it is judged on and is not checked on a second device, so it is not the default.
+same recording it is judged on and is not checked on a second device, so it is not the default. On the dark-room
+replay it also gave 0 wrong entries, and the real person in the dark room was still logged (with
+`detector_input: small_then_full` at every frame rate).
 
 ### Known limitation: recognition margins
 
@@ -334,6 +341,14 @@ same recording it is judged on and is not checked on a second device, so it is n
   pictures per person, adding pictures alone makes strangers match more often (30 enrolled, 0.6: 32.2 % with five
   pictures against 14.0 % with one); five pictures help only together with a stricter tolerance
   ([log 7zz](docs/benchmarks/m0_baseline.md#7zz-several-enrolment-pictures-against-the-tolerance-e35-2026-12-17)).
+- **Two real people at the camera:** with a second person (P1, three clips) the shipped tolerance 0.6 failed in both
+  directions. With only P1 enrolled, I (P0, not enrolled) was logged as P1 in 14 of 18 recordings; with only me
+  enrolled, P1 was logged as me in 2 of his 3 clips. At 0.55 I was still logged as P1 in 9 of 18 recordings, and P1 was
+  never logged as me; at 0.5 neither happened. With both of us enrolled nobody got the wrong name. This is one pair of
+  people, so it does not say how often it happens, but it is the first measurement of real people at the camera
+  ([log 7zzf](docs/benchmarks/m0_baseline.md#7zzf-p1-the-second-person-enrolment-genuine-side-cross-test-and-enrolment-sources-2026-12-17)).
+  The enrol service warns when a new face is within the tolerance of somebody already enrolled; take that warning
+  seriously.
 - **More people enrolled, more look-alikes:** the chance that a stranger photo is within 0.6 of at least one enrolled
   person grows with the roster: 4.9 % with 10 people and 13.7 % with 30 (9.8 to 17.5 % from one random roster to
   another), against 1.0 % and 3.2 % at tolerance 0.55. This describes the shipped default, measured on single LFW
@@ -356,11 +371,14 @@ fails a real, enrolled person in two ways:
 - **Liveness:** measured offline with whole-frame detection, the real face was judged live in 0.4 % (T-shirt) and
   29.7 % (striped cardigan) of the frames, against 98.0 % in the centred clip, so nobody was logged.
 
-The cause is not fully isolated, but clothing matters: in three later clips of the same person in the same spot, a teal
-sweatshirt instead of a black T-shirt raised the live share from 2.7 to 63.9 % (full-size detector), while moving the
-chair to the centre did not help (0.0 %). This is supported by one person and two clips
-([log 7zzc](docs/benchmarks/m0_baseline.md#7zzc-the-lens-clips-clothing-and-chair-position-changed-one-at-a-time-2026-12-17));
-with the shipped detector none of the three clips logged the person. With
+The cause is not fully isolated, but clothing matters, and it can keep a real, enrolled person from ever being logged.
+In three later clips of the same person in the same spot, a teal sweatshirt instead of a black T-shirt raised the live
+share from 2.7 to 63.9 % (full-size detector), while moving the chair to the centre did not help (0.0 %). Even so, with
+the shipped detector and vote the person was logged in none of the three clips, the teal one included: its frames were
+judged live just often enough (70.6 %) but never with the mean liveness the vote needs. This is supported by one person
+and two clips. A synthetic test points to edges and texture below the face rather than its darkness, and the change
+that helped the real person (a flat region below the face) also helped a screen replay, so no clothing advice follows
+([log 7zzc](docs/benchmarks/m0_baseline.md#7zzc-the-lens-clips-clothing-and-chair-position-changed-one-at-a-time-2026-12-17)). With
 `detector_input: small_then_full` (see "Detector input" above) the face is found in all 451 frames, but liveness stays
 low, so this does not fix the set-up. Place the camera so the face is near the centre in front of a plain background,
 and check that a test person is logged before relying on it
