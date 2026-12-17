@@ -45,8 +45,9 @@ probability of two small CNNs on crops around the face box; faces under 85 px ge
   weak real recordings by 40 to 77 points and opened a new hole on the close screen replay
   ([D36](decisions.md), log 7zp). The decisive pixels lie in the outer part of the crop, from about 0.5 box widths to
   the crop edge. Which property of the surroundings matters is not found: a lead from the clips (brightness spread below the
-  face) could not be tested on LFW, which has no real pixels below the face; it stays a hypothesis for the lens
-  clips (D46, D49).
+  face) could not be tested on LFW, which has no real pixels below the face; in three new clips of one person, changing
+  only the top below the face (black to teal) raised the live share from 2.7 to 63.9 %, while moving the chair did not
+  help (D55, one person, two clips).
 - **Recognition margins grow with the roster.** At the default tolerance, a stranger photo is within tolerance of at
   least one of 10 enrolled people in 4.9 % of cases and of 30 in 13.7 %, on single LFW photos without the vote
   ([log 7zs](benchmarks/m0_baseline.md#7zs-should-match_tolerance-change-evidence-for-the-owner-d38-memo-2026-12-16)).

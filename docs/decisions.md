@@ -1784,3 +1784,85 @@ replay of P0 on a second device (a phone or a laptop screen); a full-frame repla
 day; the friend clips and new real P0 recordings in another room as the real side. tau would be frozen at -8.5 before
 those clips are scored. The reviewer is told; recording is the owner's decision. Nothing is adopted or built; the cost
 would be one more model (+4.1 to 4.4 ms per face, i5-4570, CPU only, log 7zx).
+
+**Cautions** (added 2026-12-17 after review, handoff 28). The veto can only remove live frames, so it cannot help the
+weak real clips. tau -8.5 lies below the 1st percentile of real webcam faces in these clips, so a darker room or
+another camera may push real faces below it. **Real-side hold-out:** on the three new lens clips (D55), 0.0 % of
+frames fall below -8.5 (medians -2.07 to -1.82). Recorded; nothing adopted; the attack-side hold-out is the
+reviewer's decision.
+
+## D54. The second-person rule for the enrolment proposal (reviewer, handoff 27 review; fixed before the friend clips)
+
+**Context.** E36 (D52) selected the centroid of 5 pictures by a tie-break whose margin over the minimum is within the
+spread over draws, and the minimum needs no change to the matcher. Fixed on 2026-12-17 before the friend clips exist.
+**Rule.** A combination rule stays in the proposal only if it also passes on P1: clean pass at least 98.7 %, lowest
+recording at least 95 %, and the stranger A never matched at the chosen tolerance. If both the minimum and the
+centroid pass, the proposal names the minimum, unless the centroid has a lowest-recording share at least 2 points
+higher on both genuine people. Rejected: keeping the D52 tie-break (it rewards a difference inside the noise).
+
+## D55. The lens clips: method (fixed 2026-12-17 before any lens clip is evaluated)
+
+**Context.** The predictions are D49 (unchanged since `c440ae5`). Clips: `lens_black_weak_P0.mkv`,
+`lens_teal_weak_P0.mkv`, `lens_black_centred_P0.mkv` (names checked; 640 by 480, 30 fps, 15.03 s each, by `ffprobe`).
+- Runs: `eval_clip run` on every frame with the shipped `small` detector and again with `--detector-input full`;
+  `eval_clip models` (per-model scores, no crop images) on the primary run. Enrolled set: the shipped one (P0).
+- **Setup controls, reported first.** Per clip and detector: share of frames with a face (largest face, detector score
+  at least 0.6), median box width and centre, mean luminance of the face box and of the whole frame. L1 is confounded
+  if the median box centres of black-weak and teal differ by more than 10 % of the box width (in x or y) or the median
+  widths by more than 10 %.
+- **Primary measure.** Live share as in E28 (largest face, detector at least 0.6, 85 px or wider, mean liveness at
+  least 0.5, all frames). If `small` finds a face in fewer than half of the frames of any of the three clips, the
+  primary measure for all three is the full-size detector; both are reported.
+- **Rules (D49 with the reviewer's addition).** Thirds = 0 to 5 s, 5 to 10 s, 10 s to the end. L1 holds if teal is at
+  least 20 points above black-weak overall and teal minus black-weak is positive in at least 2 of the 3 thirds. L2 the
+  same for centred against black-weak. L3 if neither holds. No frame-level confidence intervals (frames of a 15 s clip
+  are strongly dependent).
+- **Also, per clip:** the E30 lower-sector luminance spread (every 5th frame, median) and its ranking against the
+  live share (D49: the clip with the lowest live share should have the highest spread); the E30 B-bottom ablation and
+  the E26 T1 `m` 0.5 control (every 3rd frame, mine); per-model live share (`2.7 V2`, `4 V1SE`); the vote with the
+  shipped settings at 3 fps, 10 fps and every frame (logged or not, first event time), and with cooldown 0 (event
+  count); match distance of the largest face (median, 95th percentile, share at 0.55 or more); facenox with tau frozen
+  at -8.5 (share of frames below), as a real-side hold-out for D53.
+- **Reading.** L1 holds: the clothing below the face matters; a README sentence on clothing, worded as "supported by
+  one person, two clips". L2 holds: the scene beside the head matters, same wording. Both: say which is larger. L3:
+  the lead is closed and the README keeps "cause not isolated". No product code either way.
+
+**Result D55** ([log 7zzc](benchmarks/m0_baseline.md#7zzc-the-lens-clips-clothing-and-chair-position-changed-one-at-a-time-2026-12-17)).
+`small` found no face in `lens_black_weak_P0`, so the full-size detector is primary, as fixed. Setup control: black-weak
+and teal match in position (10 and 3 px) and size (205 px), so L1 is not confounded. **L1 holds** (teal 63.9 % against
+black-weak 2.7 %, +61.2 points, 3 of 3 thirds): the clothing below the face matters, supported by one person and two
+clips. **L2 does not hold** (centred 0.0 %). The effect is carried by `4 V1SE`. B-bottom alone lifts both black clips
+to 100 %. The strict D49 ranking of the spread is not met (25.3 against 27.2 for the two black clips), and spread
+changes with the clothing, so the lead stays a hypothesis that this design cannot separate from clothing colour.
+**Security-relevant:** with the shipped detector P0 is not logged on any of the three clips; with the full-size
+detector only on teal at 3 and 10 fps. Decision: a README sentence on clothing, worded as one person and two clips; no
+product code. Rejected: naming brightness spread as the cause (not separable here); camera-placement advice from L2
+(it failed).
+ Does 5-picture enrolment still help when the pictures are alike? (E38, offline, no product code)
+
+**Context.** E35 and E36 drew the 5 pictures from 60 s of `pose_grid_P0`; the proposed enrol service takes 5 frames in
+about 5 s. Fixed on 2026-12-17 before any run.
+- Windows (5 s): the first 5 s of `far_upright_P0`, `sweep_lossless`, `tilt_nolamp_glasses_P0`,
+  `tilt_lamp_noglasses_P0`, and `pose_grid_P0` at 0, 15, 30 and 45 s: 8 windows.
+- Candidates: the stored E35 embeddings (every 5th frame; every 3rd for `pose_grid_P0`) whose frame has exactly one
+  face at detector score 0.6 or more. Draw (mine): offset o uniform in [0, 0.9) s; frame j = the first candidate at or
+  after max(start + o + j, previous + 1.0 s); valid if all 5 lie inside the window; up to 100 tries; 5 draws per
+  window (seeds 0 to 4). k = 1 is the first frame of each draw.
+- Test: the 17 clean units of E35 minus the window's own unit; the 27 degradation levels only for windows not from
+  `far_upright_P0` or `sweep_lossless` (those cells are left out and said so).
+- Rules: minimum and centroid, k = 1 and 5, at the E36 tolerances: 4 % selection points (minimum k = 1 0.550,
+  minimum k = 5 0.525, centroid k = 5 0.510) and the 3 % points of the diverse set (0.545, 0.515, 0.500). Stranger
+  side unchanged from E36.
+- Report per window (median over draws): clean pass, lowest unit, degraded levels below 90 %.
+- **Question.** The D52 selection rule (clean at least 98.7 %, lowest unit at least 95 %, at most 5 levels below 90 %)
+  at the 4 % tolerance holds for a rule only if it passes in every window where it can be judged (mine: strict,
+  because the service would take any 5 s). If it fails, the proposal must require head turns during enrolment and say
+  so (the `pose_grid_P0` windows show whether turns rescue it).
+
+**Result D56** ([log 7zzd](benchmarks/m0_baseline.md#7zzd-five-enrolment-pictures-from-five-seconds-e38-2026-12-17)).
+With 5 pictures from a 5 s window the D52 selection rule fails in every window and for every rule (best: `pose_grid_P0`
+45 to 50 s, minimum, clean 99.4 %, lowest unit 94.6 %, 2 levels). Five alike pictures add 0.5 to 1 point over one, and
+the centroid is worse than the minimum. **Decision:** the draft proposal no longer claims the E35 and E36 benefit for
+a 5 s enrolment. A service that wants it would have to collect pictures spread over a longer time and over clearly
+different poses (as the 60 s of `pose_grid_P0`), which is untested as an enrolment procedure; the proposal says so.
+This also supports D54's preference for the minimum. Rejected: keeping "5 frames in about 5 s with small head turns".
