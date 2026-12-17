@@ -1686,3 +1686,65 @@ not to be changed later.
   The lead (higher spread, less live) predicts that the clip with the lowest live share has the highest lower-sector
   spread. The handoff's wording "black weak lowest" is recorded as written; I read it as lowest live share.
 - The E30 B-bottom ablation is run on the three clips.
+
+## D50. Rule (b) of D45 amended after the result, to match D17 (reviewer, handoff 27)
+
+**Context.** Rule (b) of handoff 25 for YuNet asked only for "no earlier first event" on the full-frame replay. The D17
+protocol, applied by hand at the time, also said "events not clearly higher". The reviewer amends (b) on 2026-12-17,
+**after the E33 result**, to align it with D17: the full-frame replay must get no earlier first event and no clearly
+higher event count, where clearly higher means more than 25 % above shipped at two or more of the five rates
+(3, 6, 10, 15 fps, every frame). The amendment is the reviewer's; it was made after the result and is recorded as such.
+
+**Check against stored numbers.** Shipped full-frame events 15 / 27 / 31 / 57 / 37. `small_then_full` (D17)
+22 / 32 / 47 / 64 / 36: +47 % and +52 % at 3 and 10 fps, so it would be flagged, consistent with D17 keeping it
+optional. YuNet (E33) 27 / 59 / 68 / 108 / 157: +80 % to +324 % at all five rates, flagged.
+
+**Decision.** D45 keeps "not recommended" under both readings: as written, (a) fails by 1 to 2 frames in 1 200 per
+level (within noise) and (b) passes; as amended, (b) fails clearly. Future detector checks use the amended (b).
+Rejected: rewriting D45's rule text in place (the record must show what was fixed before the run).
+
+## D51. A fairer stranger side for E35 (E35b, analysis on stored embeddings plus more LFW embeddings)
+
+**Context.** Handoff 27: E35 enrolled each LFW stranger with 5 different photos (days, lights, cameras) but P0 with
+5 frames of one session, which makes the stranger side pessimistic. Fixed on 2026-12-17 before any run.
+- Picture sets: "diverse" = the first k images, as E35. "Same-session proxy" (mine for the details): from each pool
+  person's first min(n, 10) LFW images, the k with the smallest mean pairwise embedding distance (exhaustive search).
+  The extra images 6 to 10 are embedded with the same path as E35. The number of pool people with 10 or more images is
+  reported; for a person with exactly 5 images the two sets are the same at k = 5.
+- Everything else as D47 (rosters 10 and 30, 200 rosters, seed 47, probes from the cache, minimum distance). Full
+  table k = 1, 3, 5 by tolerance 0.6, 0.55, 0.5: genuine pass, lowest recording, degraded levels below 90 %, and the
+  stranger share at 10 and 30 enrolled, per photo and per person, for both picture sets.
+- The D47 recommendation rule is re-applied with each picture set; the recommendation stands only if it holds for both.
+
+## D52. How to combine k enrolment pictures (E36, offline, no product code)
+
+Rules are the handoff's; fixed on 2026-12-17 before any run.
+- Combination of a probe's k distances to one enrolled person: minimum (shipped), mean of all k, mean of the two
+  smallest, distance to the centroid (mean of the k embeddings). k = 1, 3, 5 (k = 1: all rules equal).
+- Genuine side: the E35 P0 data (5 draws from `pose_grid_P0`, 17 clean units, 27 degradation levels; median over draws).
+- Stranger side: 30 enrolled, per photo, both picture sets of D51, 200 rosters; a probe matches if the combined
+  distance to any roster person is at or below the tolerance.
+- Curves: genuine clean pass share against stranger share over a tolerance grid (0.30 to 0.80, step 0.005), in the
+  private report; in the log, the operating points where the stranger share (median over rosters) is 3 % and 1 %, per
+  picture set (tolerance = the largest grid value whose median stranger share is at or below the target).
+- Selection rule (handoff): a rule and k are worth proposing if, at a stranger share of at most 4 % with both picture
+  sets (mine: the stricter of the two tolerances), clean pass is at least 98.7 %, at most 5 degraded levels fall below
+  90 %, and the lowest recording is at least 95 %. If none passes: "no free lunch, the tolerance is the trade", and
+  the proposal is dropped. If several pass, the one with the highest clean pass, then the smallest k.
+- Second person: repeated with P1 and the stranger A when the friend clips exist.
+
+## D53. Is a screen-replay veto from facenox feasible in-sample? (E37, no hold-out, nothing built)
+
+Rules are the handoff's; fixed on 2026-12-17 before any run. Stored E32 facenox scores (largest face, det >= 0.6) and
+stored shipped results; in-sample, so optimistic by construction.
+- Operating points: facenox thresholds at which 99, 95 and 90 % of real webcam frames (18 real units) pass; the share of
+  full-frame and close replay frames rejected at each.
+- Veto: a frame's largest face counts as live only if the shipped liveness is at or above 0.5 and facenox is at or
+  above tau (mine: implemented by setting that face's liveness to 0 when facenox < tau; other faces and frames without
+  a facenox score are unchanged). tau over a grid from -10 to 5, step 0.25.
+- Per tau: live-share change of each real unit (E28 definition: largest face 85 px or wider, liveness >= 0.5);
+  events (cooldown 0) of the full-frame replay at 3, 6, 10, 15 fps and every frame; events of the other five attack
+  parts of E33 at the same rates.
+- Feasible if some tau gives: every real unit at 90 % live or more at base loses at most 2 points; full-frame events at
+  most half of shipped at all five rates; every other attack stays at 0 events. If feasible: list the hold-out clips
+  that would test it and tell the reviewer. If not: D44 closes for good. Nothing is adopted or built.
