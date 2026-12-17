@@ -1222,8 +1222,8 @@ fail. The owner's approval of an experimental variant (handoff 23) is not used.
 than T0 on any attack clip at any of the three rates (3 fps, 10 fps, every frame). 7 of the 9 transforms do: T1 at
 `m` 0.25, 0.5 and 1.0, T3, T4 x0.5, and both T5 shifts (full-frame screen 37 to 72 events at every frame only). Only
 T2 and T4 x1.5 do not. The first report counted two; the table in log 7zp has the full count. The reach of the cue
-was also measured: T1 at `m` 0.5 has almost the full effect, `m` 1.0 almost none. So the cue lies between about 0.5
-and 1 box width from the face edge, inside the 2.7 crop. This changes neither the outcome nor the decision.
+was also measured: T1 at `m` 0.5 has almost the full effect, `m` 1.0 almost none. So the cue lies in the outer part of the crop, from about 0.5 box widths to the crop edge (0.65 to 0.85 on large faces) (wording
+corrected after review, handoff 26: the reach is bounded by the crop, so nothing is known about pixels beyond it). This changes neither the outcome nor the decision.
 
 **New hole or worse hole** (added 2026-12-17 after review, handoff 25). The count above mixes two things. The
 full-frame replay already passes at T0 (15 / 31 / 37 events at 3 fps / 10 fps / every frame), so more events there
@@ -1344,8 +1344,7 @@ the same. **H1 is not supported.** The backlight clips, whose faces are darkest 
 backlog loses the support H1 would have given it.
 
 **Where the ring lay** (added 2026-12-17 after review, handoff 25). The E25 ring covers the first 0.3 box widths beyond
-the box edge, closer to the face than the band that E26 found decisive (0.5 to 1.0 box widths, to the crop edge on
-large faces). So H1 is not supported for the ring; the band is tested in E30.
+the box edge, closer to the face than the region that E26 found decisive (the outer part of the crop, from about 0.5 box widths to the crop edge (0.65 to 0.85 on large faces)). So H1 is not supported for the ring; the band is tested in E30.
 
 ## D40. Can a prompted head turn be verified at our frame rate? (E29, design spike, no product code)
 
@@ -1415,10 +1414,15 @@ locally with a stub `docker` that refuses Docker Hub: the script took the ECR mi
 PR #31 went through the Markdown-only path (privacy check green, builds skipped).
 
 
+**Mixed pull requests still build** (added 2026-12-17 after review, handoff 26). The filter skips the builds only
+when every changed file ends in `.md`. A dry run of the exact shell lines on test branches in a scratch repository:
+Markdown only gives `markdown_only=true`; Markdown with a Python file, with a workflow file, with a shell script, with
+a deleted Python file, a file ending `.md.txt`, and an empty diff all give `false`, so the builds run. On GitHub, PR
+#32 (workflow and script files) ran all six builds, and PR #34 (three Markdown files) skipped them.
+
 ## D42. Which part of the near-head band carries the surroundings effect, and which property? (E30)
 
-**Context.** E26 (D36) found the surroundings cue between 0.5 and 1.0 box widths from the box (to the crop edge on
-large faces); E28 (D39) measured brightness only in the first 0.3 box widths and found no link. Handoff 25 asks where
+**Context.** E26 (D36) found the surroundings cue in the outer part of the crop, from about 0.5 box widths to the crop edge (0.65 to 0.85 on large faces); E28 (D39) measured brightness only in the first 0.3 box widths and found no link. Handoff 25 asks where
 in the band the effect sits and what property of it matters. Measurement only. Fixed on 2026-12-17 before any run;
 the rules are the handoff's, the choices marked "mine" were made here.
 
@@ -1450,6 +1454,13 @@ and outside the rule, gives one lead: luminance spread against live share rho -0
 three weak clips at ranks 1 and 3 and the third at 16. **Decision:** no short controlled clip is requested; the
 reviewer is told of the lead. The camera guidance item stays without evidence for a specific advice. Rejected:
 declaring the bottom sector "the" region (the rule needs the close replay too, and it is not carried there).
+
+**Reading** (added 2026-12-17 after review, handoff 26). "Distributed" stands by the rule. For the three weak real
+recordings the region below the face carries the effect (torso, clothing); for the close replay the whole band does
+(a frame around the face). A plausible reading, not a finding: the models respond to what is around the head, a body
+below a real face and a device edge around a replayed one. The lead below the face came out of about 25 comparisons,
+so it is a hypothesis. It gets two independent tests with rules fixed before the data are seen: E34 on LFW (D46) and
+the lens clips (D49).
 
 ## D43. Which of the two liveness models carries the surroundings dependence? (E31)
 
@@ -1527,3 +1538,11 @@ narrowly: median 18.0 to 20.4 ms per 640 by 480 frame over three runs, machine n
 **Decision:** not recommended, by the rule fixed before the run. Recorded as an option for the owner's backlog: it
 finds far more faces than the shipped `small` input (99.8 against 64.3 % at dim1) at about 4 times its cost, and it
 would need its own safety check on more attack recordings, because the full-frame replay fires more often with it.
+
+**Which rule decides** (added 2026-12-17 after review, handoff 26). Rule (a) failed by 1 to 2 frames in 1 200 per
+level, all in `backlight_P0`; that is within noise. Rule (b) as fixed before the run asks for no earlier first event
+on the full-frame replay, and that passed (first event later). The review reads the rejection as resting on (b)
+because YuNet fires more often there (27 events at 3 fps against 15 shipped). I keep the rules as written: formally
+the rejection rests on (a), which is a weak reason. The substantive engineering reason is the extra events on the
+full-frame replay, which rule (b) as written does not count. Not recommended stands. If YuNet comes back, the rule
+for it should count events as well as the first event; that change of rule goes to the reviewer first.
