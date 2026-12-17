@@ -2252,8 +2252,28 @@ a candidate to recommend; latency (f) is in log 7zx.
 **Reading.** The candidates stop the replays because they reject this webcam, not because they see the replay: on
 LFW web photos they pass 97 % of faces, on our clean, centred recordings often under 10 %. Both were trained on
 CelebA-Spoof (mostly phone pictures), and our frames (640 by 480 webcam, compression, indoor light) are outside that.
-facenox alone also passes 72 % of a printed photo and would log it. A second cue would have to be trained or tuned on
+facenox alone also passes 72 % of a photo on a phone (corrected 2026-12-17: not a printed photo) and would log it. A second cue would have to be trained or tuned on
 webcam frames, which needs more people and attack devices than we have, so the survey ends here.
+
+**E32b: threshold-free numbers** (added 2026-12-17, handoff 26, method D48 fixed before the analysis; stored E32
+scores, private script `e32b_analysis.py`). Real = 22 532 frames of the 18 real units; replays = 1 831 frames of the
+full-frame, close and screen replays (E33 windows); photos = 1 108 frames. AUC = chance that a real frame scores
+above a replay frame.
+| | `mn3` | facenox |
+|---|---|---|
+| frame-level AUC, real webcam against replay | **0.784** | **0.924** |
+| frame-level AUC, real webcam against photo | 0.963 | 0.661 |
+| clip-level AUC (unit means, 18 against 3) | 0.926 | 0.944 |
+| LFW (`L43` and `P640`) against replay frames | 0.997 | 0.999 |
+| LFW against our real webcam frames | 0.941 | 0.961 |
+| median score: real webcam / replay / LFW `P640` | 0.102 / 0.0044 / 0.998 | -1.16 / -7.06 / 9.0 |
+| best threshold on our clips (tuned on the test, information only) | 0.049: real 59.4 %, replay rejected 84.4 % | -4.54: real 82.3 %, replay rejected 86.1 % |
+
+Both models score our real webcam frames far below LFW photos: the published threshold sits inside the real webcam
+distribution, which looks like a domain shift or an offset, not only a weak cue. `mn3` separates real webcam faces from
+replays less well than the rule asks (0.784 < 0.8). facenox separates them better (0.924) but not photos (0.661): a
+threshold that keeps real faces lets most phone-photo frames through. Clip-level AUCs rest on 3 replay units. Even the
+tuned threshold keeps only 82.3 % of real frames.
 
 ## 7zx. YuNet as the detector, and latency of the E32 candidates (E33, 2026-12-17)
 
@@ -2305,6 +2325,69 @@ gamma 1.6), so by the rule YuNet is not recommended. It is far ahead of the ship
 at dim1, 100 against 51.7 % at warm) and ahead of `small_then_full` at warm. It costs about 18 to 20 ms per frame
 against 5 ms, only just inside the 20 ms limit, and with it the full-frame replay is logged later but more often
 (27 against 15 events at 3 fps), because more of its frames carry a face.
+
+## 7zy. Does the lead below the face replicate on LFW? (E34, 2026-12-17)
+
+Method D46, fixed in commit `c440ae5` before any LFW pixel was measured for it (private scripts `e34.py`,
+`e34_analysis.py`). Statistic: the E30 luminance spread in the lower sector of the band, on the stored E25 boxes.
+
+**Feasibility.** LFW images are 250 by 250 and the face box is about 110 px wide, so the band (out to 1.0 box widths)
+is about 330 px across. On `L43` (the central 250 by 188 crop) the whole band lies inside the frame for **0** images:
+not testable. On `P640` it lies inside the frame for 12 241 images of 5 411 people, but the lower sector holds only
+replicated copies of the image's bottom rows in all but 5 of them. That is what the liveness models see in that frame
+type, but it is not a real torso.
+
+**P640, rule of D46.**
+| part | needed | measured | met |
+|---|---|---|---|
+| (i) live share, lowest minus highest decile of the spread | >= 15 points, non-increasing | 83.2 to 78.9 %, +4.2 points, not monotonic (88.2 % in decile 2; Spearman of the ten shares -0.66) | no |
+| (ii) AUC for not live, grouped by person | >= 0.60 | 0.542 (folds 0.527 to 0.559) | no |
+| (iii) added to the E25 model | top 5 and +0.01 | rank 14 of 18, AUC 0.723 to 0.723 (+0.001) | no |
+
+**Secondary** (person level, threshold p < 0.0025): luminance spread rho -0.042 (p 0.0021), Sobel gradient -0.045
+(p 0.00095) and colour distance to the face -0.073 (p 6e-8) pass the threshold; mean luminance and dark pixels do not.
+With 5 411 people these are detectable but negligible effects (|rho| <= 0.07, against -0.66 in the clips).
+
+**Answer.** Not replicated on `P640`; not testable on `L43`. The lead from E30 is treated as a product of many
+comparisons. LFW cannot test a real torso below the face; the lens clips (predictions in D49) can.
+
+## 7zz. Several enrolment pictures against the tolerance (E35, 2026-12-17)
+
+Method D47, fixed in commit `c440ae5` before the run (private scripts `e35_embed.py`, `e35_analysis.py`; 59 min of
+embedding at 3 cores, i5-4570, CPU only). Genuine: P0 enrolled from k frames of `pose_grid_P0` (479 candidates over
+60 s, one random frame per k-th of the clip, at least 1 s apart, 5 draws); clean test 4 228 frames of the other 17 real
+units; degradation 27 E27 levels at 103 frames each. Strangers: 423 LFW people with at least 5 images, 415 with all 5
+embedded (8 images without a face); 200 rosters of 10 and of 30; probes 6 113 cached images of the 5 716 LFW people
+not on the roster. Frame level, single photos, no vote. Genuine: median over the 5 draws [range]; strangers: median
+over rosters [2.5 to 97.5 percentile].
+
+| k | tolerance | clean pass % | lowest unit % | degraded levels < 90 % (of 27) | false match per person, 10 enrolled | per person, 30 enrolled |
+|---|---|---|---|---|---|---|
+| shipped (1 still) | 0.6 | 98.7 | 91.3 (`backlight_P0`) | 5 | (k = 1 row) | (k = 1 row) |
+| shipped (1 still) | 0.55 | 97.1 | 80.4 (`backlight_P0`) | 6 | | |
+| shipped (1 still) | 0.5 | 93.6 | 65.8 (`backlight_P0`) | 7 | | |
+| 1 | 0.6 | 99.5 [97.9 to 99.9] | 93.2 | 2 [1 to 7] | 5.2 [2.7 to 10.0] | 14.0 [9.8 to 17.8] |
+| 1 | 0.55 | 94.2 [94.0 to 97.9] | 66.1 | 7 [6 to 9] | 0.8 [0.2 to 3.4] | 3.4 [1.3 to 5.5] |
+| 1 | 0.5 | 68.4 [45.6 to 94.7] | 8.2 | 27 [7 to 27] | 0.1 [0.0 to 1.2] | 0.7 [0.1 to 2.0] |
+| 3 | 0.6 | 99.5 [99.2 to 99.9] | 95.0 | 2 [0 to 5] | 10.6 [5.7 to 15.8] | 25.3 [20.9 to 30.2] |
+| 3 | 0.55 | 98.7 [97.8 to 99.4] | 92.5 | 6 [3 to 7] | 2.1 [0.7 to 5.1] | 6.3 [3.5 to 8.7] |
+| 3 | 0.5 | 96.8 [94.5 to 98.5] | 81.3 | 7 [7 to 9] | 0.3 [0.0 to 1.8] | 1.5 [0.3 to 2.9] |
+| 5 | 0.6 | 100.0 [99.6 to 100.0] | 99.3 | 0 [0 to 1] | 13.6 [8.2 to 18.8] | 32.2 [26.8 to 37.1] |
+| 5 | 0.55 | **99.9** [98.6 to 99.9] | **98.2** | **0** [0 to 4] | 2.9 [1.0 to 5.8] | **8.1** [5.0 to 10.9] |
+| 5 | 0.5 | 98.8 [96.2 to 99.2] | 92.3 | 6 [4 to 8] | 0.4 [0.0 to 2.1] | 1.9 [0.5 to 3.4] |
+
+Per photo the stranger shares are within 0.7 points of the per-person ones (private report). The k = 1 row at 0.6
+reproduces D38 (14.0 against 13.7 % at 30 enrolled, a different pool).
+
+**Reading.** At a fixed tolerance every extra picture adds look-alikes: at 0.6 and 30 enrolled the stranger share
+rises from 14.0 to 25.3 and 32.2 %. Extra pictures also make the genuine side robust: with 5 pictures, 0.55 keeps
+99.9 % of clean frames and no degraded level below 90 %, where one picture at 0.55 keeps 94.2 % with one unit at
+66 %. A single enrolment picture at 0.5 depends on which frame is chosen (45.6 to 94.7 %).
+
+**Rule of D47.** Acceptable: clean pass no more than 2 points below the shipped 98.7 %, no unit below 80 %, no more
+than 5 degraded levels below 90 %. Acceptable cells: k = 1, 3 and 5 at 0.6, and k = 5 at 0.55. Lowest stranger share at
+30 enrolled among them: **k = 5 at 0.55**, 8.1 % against 14.0 % for one picture at 0.6. Caveats: one genuine person,
+pictures from one webcam session, strangers from LFW stills enrolled from LFW stills, frame level without the vote.
 
 ## 8. Problems seen
 
