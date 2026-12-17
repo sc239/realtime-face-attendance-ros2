@@ -2353,7 +2353,7 @@ comparisons. LFW cannot test a real torso below the face; the lens clips (predic
 
 ## 7zz. Several enrolment pictures against the tolerance (E35, 2026-12-17)
 
-Method D47, fixed in commit `c440ae5` before the run (private scripts `e35_embed.py`, `e35_analysis.py`; 59 min of
+Method D47, fixed in commit `c440ae5` before the run (private scripts `e35_embed.py`, `e35_analysis.py`; 44 min of
 embedding at 3 cores, i5-4570, CPU only). Genuine: P0 enrolled from k frames of `pose_grid_P0` (479 candidates over
 60 s, one random frame per k-th of the clip, at least 1 s apart, 5 draws); clean test 4 228 frames of the other 17 real
 units; degradation 27 E27 levels at 103 frames each. Strangers: 423 LFW people with at least 5 images, 415 with all 5
