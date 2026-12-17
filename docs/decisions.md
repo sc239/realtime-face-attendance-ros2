@@ -2076,3 +2076,221 @@ recordings: for each candidate enrolment frame, its liveness score, and whether 
 of the recording with shipped settings. Report how often the warning fires for a person who is then never logged, and
 how often for people who are. **Risk:** the warning needs a test on more than two people; a warning that fires often for
 people who do get logged teaches users to ignore it. Rejected: building it now (no owner decision; two people).
+
+## D62. Vote profile and detector input: a price list and vote margins (E43, method fixed 2026-12-18 before any run)
+
+**Context.** Handoff 30, section 3. The dark close replay logs P0 (D60); two vote settings stopped it once. D26 already
+showed that strict votes cost real check-ins, so the question is the price list, not one attack.
+- **Cells:** detector input {`small`, `small_then_full`} times vote {shipped; shipped with `min_mean_liveness` 0.85;
+  D31 strict (`min_mean_liveness` 0.85, `min_streak_s` 1.0, `min_consecutive_frames` 3, `max_gap_s` 1.5)}: 6 cells. The
+  reference is shipped-`small`.
+- **How the `small_then_full` runs are made (mine).** The detector's retry runs a full-frame pass only on frames where
+  `small` finds no box at 0.6 or more, and returns the full-frame boxes if any reaches 0.6. So a `small_then_full` run
+  is the stored `small` run with those frames replaced: for each such frame I run the full-frame pass (evaluation
+  threshold 0.3, minimum size 40, as `eval_clip run`), and for the returned boxes the shipped liveness (mean of the two
+  models) and the shipped embedding. Where a stored full-mode run exists (the lens clips, `real_cardigan_P0`,
+  `real_nocardigan_P0`) its boxes are used and nothing is computed. **Check before use:** the method rebuilds the five
+  clips that have a real `small_then_full` run on main (D58, D60: `enroll_P1`, `far_upright_P1`, `walk_in_P1`,
+  `real_dark_P0`, `spoof_screen_close_dark_P0`); every face must match (box exact, score and liveness within 1e-5,
+  embedding distance below 1e-6), or I stop and run `small_then_full` directly. Rejected: the stored stage 2 and 2b
+  runs (every 3rd frame, older code `7f70bd2`), because E43 needs every frame.
+- **Material.** Attack clips (fake parts of `liveness_labels.csv`; the dark replay from 3 s as in D60):
+  `spoof_screen_close_P0`, `spoof_photo_P0`, `spoof_screen_P0`, `spoof_screen_fullframe_P0`, `swap_photo_P0` (photo
+  part 12.0 to 31.6 s), `spoof_photo_brightness_P0`, `spoof_screen_close_dark_P0`. Real: the 18 P0 units of E28
+  (`swap_photo_P0` real part 0 to 12.0 s), the three lens clips, the three P1 clips (set P0 plus P1, name P1), and
+  `real_dark_P0`. Set for P0 material: the shipped enrolment (read-only).
+- **Measures.** Events with cooldown 0 (any enrolled name on attack clips; the clip's own person on real clips) and,
+  with the shipped cooldown, logged or not and the first time, at 3, 6, 10, 15 fps and every frame.
+- **Rule (handoff, fixed): a cell beats shipped-`small` if** (i) on every attack clip its events at every rate are not
+  higher, and strictly lower on `spoof_screen_close_dark_P0` and `spoof_screen_fullframe_P0` at 3 fps, 10 fps and every
+  frame; (ii) every real unit that logs in shipped-`small` at 3 and 10 fps still logs within 1.0 s of its old first time
+  (checked per rate), except at most 2 units, each with a shipped live share below 70 % or a median face width under
+  100 px (named); (iii) `real_dark_P0` and the three P1 clips are logged at 3 and 10 fps. Whatever the verdict, the
+  **price list**: each unit that stops logging or is delayed by more than 1.0 s, with both first times, and units gained.
+- **Margin table.** For each real unit that logs: streaks of its own name (cooldown 0) that reach the frame count and the
+  duration of the vote; their mean liveness at the first frame where both are met; the share within 0.05 of the vote's
+  line (0.6 or 0.85), at 3, 10 fps and every frame. More than 25 % = fragile, listed. Mine, reported only: the same at
+  4.8 fps, the rate of the deployed pipeline.
+- **Reading.** A passing cell becomes a recommendation to the owner, and a `vote_profile` preset (shipped or strict,
+  default shipped) is built default-off on a branch with an unmerged pull request if I agree. A failing cell is recorded
+  with its price list. D26 stays unless a cell passes (i) on the full-frame replay.
+- **Hold-out.** `spoof_screen_close_dark_phone_P0`, `spoof_screen_close_dark_dim_P0` and `spoof_screen_fullframe_P1`
+  are not looked for before the next report; when the user says they are copied, this rule is applied once, unchanged.
+
+## D63. Look-alike pair or domain effect? (E40, method fixed 2026-12-18 before any run)
+
+**Context.** At 0.6, P0 and P1 are each logged as the other when only the other is enrolled (D58). LFW gave 0.63 % per
+stranger photo with one person enrolled. Readings: (a) look-alike pair, (b) domain effect, (c) unlucky enrolment
+picture. A fourth reading of mine is D73.
+- **(a) Enrolment-picture sensitivity of the cross test.** The single-face frames of `enroll_P1` that give the minimum,
+  median and maximum pooled recognition in the D58 sensitivity, and the service frame (2.50 s), each as P1's only
+  picture. The 18 P0 units (every frame, stored boxes and liveness, D58 embeddings) against a set holding only that
+  picture: units logged as P1 at 0.6, 0.55 and 0.5, shipped cooldown, at 3 fps, 10 fps and every frame. **Rule (fixed):**
+  if the count at 0.6 (every frame) ranges over more than 6 of 18 units, the result is a property of the picture, and the
+  enrolment warning of the proposal becomes more important.
+- **(b) Pair level on LFW.** The stored LFW embeddings (E35b pool): people with at least 10 embedded images (152, each
+  with 10), all ordered pairs (X, Y) (22 952). X enrolled with one random image of X (5 draws, seed 63); the share of
+  Y's 10 images within 0.6, 0.55 and 0.5 of it; per pair the mean over draws. Median, 90th, 99th, 99.9th percentile and
+  maximum. The P0 to P1 value: median over the 18 units of the share of a unit's frames within each tolerance of P1's
+  service picture. The P1 to P0 value: median over the three P1 clips (primary boxes of D58) of the share within each
+  tolerance of P0's shipped enrolment. Both placed in the LFW distribution (percentile rank).
+- **Reading (fixed):** "look-alike pair" if both directions lie above the 99th percentile of the LFW pairs at 0.6;
+  otherwise "ordinary pair, the LFW per-photo numbers understate webcam use". Either reading goes into the tolerance
+  memo (D38) in one sentence. Caveat fixed now: Y has 10 images, so an LFW share moves in steps of 10 points.
+
+## D64. A cap on the mean match distance of a streak (E42, method fixed 2026-12-18 before any run)
+
+**Context.** The frame tolerance decides each frame; the vote never looks at how close the matches are. Idea: keep the
+frame tolerance and also require the mean match distance over the streak to be at most c (a new parameter, default off).
+- **Implementation (offline, mine).** The voter loop is reimplemented in the private script with one more running sum
+  (match distance of the frames that enter the streak) and one more condition at the moment a streak would fire. It must
+  reproduce `ev.simulate_voter` event for event with the cap off on all material below, or nothing is reported.
+- **Material.** Genuine: the 18 P0 units (set P0), the three P1 clips (set P0 plus P1), the teal lens clip with the
+  full-size detector, `real_dark_P0` with `small_then_full`. False names: P0's 18 units against a set holding only P1,
+  and the three P1 clips against a set holding only P0 (D58 cross test, both directions), at 0.6.
+- **Report.** Genuine streak means at every frame, cooldown 0 (the mean at the moment of firing): median, 90th, 95th,
+  99th percentile, maximum, per unit and pooled, and the share above 0.50, 0.55 and 0.57. For c in {0.45, 0.50, 0.55}:
+  false-name logs left (shipped cooldown, at 3 fps, 10 fps and every frame, both directions); genuine units no longer
+  logged or delayed by more than 1.0 s, named.
+- **Rule (handoff, fixed):** c passes if it leaves 0 false-name logs in every case and every unit that logs today still
+  logs within 1.0 s. Also printed: the units that fail and the smallest c (grid 0.005) that removes all false names.
+- **Reading.** A pass becomes a default-off parameter idea for the owner, built on a branch with an unmerged pull request
+  if I agree. A fail is recorded with the units it costs.
+
+## D65. A decision sheet for `match_tolerance` and enrolment (E41, method fixed 2026-12-18 before any run)
+
+**Cells.** (k = 1, minimum) at 0.5, 0.55, 0.6; (k = 5 spread, minimum) at 0.5, 0.525, 0.55; (k = 5 spread, centroid) at
+0.5, 0.51, 0.55. Enrolment: k = 1 is the service picture (P0: the shipped enrolment; P1: the 2.50 s frame of
+`enroll_P1`); k = 5 spread is the E35 draw for P0 (5 draws from 60 s of `pose_grid_P0`) and E39a (c) for P1 (5 draws
+from `walk_in_P1` 12 to 30 s, at least 3 s apart); medians over the 5 draws.
+- **Columns.** P0: clean pass, lowest unit, levels below 90 % (D52 definitions: 17 clean units and 27 degradation levels,
+  E35 frames). P1: pooled pass and lowest segment (D54 definitions; test frames outside the cell's enrolment source, as
+  in E39a). Cross: P0 units logged as P1 (set holding only P1's pictures) and P1 clips logged as P0 (set holding only
+  P0's pictures), shipped cooldown, at 10 fps and every frame (every frame of the 18 units, stored boxes and liveness).
+  Strangers: LFW share per photo at 10 and 30 enrolled (E35 rosters, seed 47, 200 rosters; both picture sets, the larger
+  counts), recomputed from the stored pool. Median first-log time at 10 fps for both people (P0: units that log; P1:
+  the three clips).
+- **Rule (handoff, fixed): a cell is a candidate if** P0 meets D52 (clean at least 98.7 %, at most 5 levels below 90 %,
+  lowest unit at least 95 %), P1 meets D54 (pooled at least 98.7 %, lowest at least 95 %), 0 of 18 P0 units are logged as
+  P1 and 0 of 3 P1 clips as P0 at 10 fps and every frame, and the stranger share at 30 enrolled is at most 4 %. Among
+  candidates I recommend the one nearest today's setting (highest tolerance, fewest pictures) and say why; if none
+  qualifies, the nearest cell and the constraint it breaks, and the Pareto frontier.
+- **Stated with the result.** The cells were chosen with P0 and P1; A is the hold-out and nothing is retuned after A.
+  k = 5 spread needs a guided capture of about 15 to 20 s, a product change for the owner; D56 and D57 (5 alike pictures
+  in 5 s) stand.
+
+## D66. Time-resolved diagnostics of the live-share drift (E44, method fixed 2026-12-18 before any run)
+
+**Context.** The teal lens clip falls from 92 to 64 to 36 % live while box width, face brightness and pose stay put;
+`sweep_dim` swings 86, 1, 75 % between 5 and 30 s. **Already covered:** E19 (D23) compared live and not-live faces on
+static per-face statistics, including colour cast (R, G, B shares of the face) and face sharpness (Laplacian), with no
+informative statistic; E19b (D25) added motion, pose, eyes, mouth and frame exposure drift, none informative; E21 and
+E24 (D28, D32) compared exposure statistics (`luma`, `contrast`, `highlight`, `shadow`, `sat`, `red`) with simulated
+levels. **Not covered:** any of these as a time series, white balance of the whole frame, background sharpness, and the
+lower region below the face.
+- **Clips and boxes.** `lens_teal_weak_P0`, `lens_black_weak_P0`, `lens_black_centred_P0`, `sweep_dim` (0 to 60 s),
+  `walk_in_P1` 4 to 12 s; `small_then_full` boxes (the full-size box where `small` finds none; D62 method).
+- **Per 1 s bin (largest face, score 0.6 or more):** live share (85 px or wider, liveness 0.5 or more) and mean
+  liveness, also per model (`2.7 V2`, `4 V1SE`); face sharpness `soft` (D28: variance of the Laplacian, kernel 3, of the
+  grey face box resized to 112 by 112, area interpolation) and background sharpness (the same on the ring 0.6 to 1.0
+  box widths outside the box, clipped to the frame, unresized); mean R, G, B of the face box and of the frame, and R over
+  B for each (white balance); frame luma and face luma; edge density of the E39 lower mask (mean gradient magnitude,
+  Sobel 3, grey, weighted by the mask); box width and centre x, y.
+- **Readings (handoff, fixed).** A: on the teal clip at least one covariate has |Spearman rho| of at least 0.7 with the
+  live share over its 15 bins, in the raw series **and** in first differences, with the same sign of rho in first
+  differences on the `sweep_dim` 5 to 30 s bins. B: no covariate reaches that. Under A the user is asked for a
+  locked-camera pair; under B nothing is recorded and the drift stays open. Caveat fixed now: about 20 covariates on 15
+  bins; one chance hit is possible, so a reading A names the covariate and asks for the locked pair, not a cause.
+
+## D67. Can the 85 px liveness gate go lower? (E47, method fixed 2026-12-18 before any run)
+
+- Material: `far_upright_P1` (primary boxes, set P0 plus P1) and `far_upright_2_P0` (stored run, set P0), real; the attack
+  clips `spoof_photo_small_P0` and `spoof_photo_held_by_P0` (fake parts of `liveness_labels.csv`). Stored liveness is
+  computed at every width (the gate is applied only in the vote), so no model is run.
+- Live share (largest face, score 0.6 or more, liveness 0.5 or more) by face width in 5 px bins from 55 to 85 px, per
+  clip; frame counts per bin.
+- **Rule (handoff, fixed):** a gate W in {80, 75, 70, 65, 60, 55} is considered only if the real live share over
+  [W, 85) is at least 90 % for both people, and the attacks with gate W give 0 events (cooldown 0) at 3, 6, 10, 15 fps
+  and every frame. The lowest such W is reported; none is expected for P0 (log 7j: 25 % below 75 px).
+- A pass is a proposal for the owner (`min_liveness_face_px` is security-relevant); nothing is changed.
+
+## D68. Lower-region luminance normalisation (E45, method fixed 2026-12-18 before any run)
+
+**Why I run it (Q6).** It is one cheap pass (liveness only, no embeddings), it is the only lever the H-edge result
+leaves in software, and a clean fail closes the surroundings question for the D36 list. Prior: it fails.
+- Mask: E39's lower mask. Variant N: multiply the masked pixels (all three channels, so hue is kept) by
+  k = clip(T / m, 1.0, 3.0), where m is the mask-weighted mean grey of the frame; blended by the mask weight as in E39.
+- T is chosen from {90, 120} on the four old weak real clips (`sweep_tilt`, `real_cardigan_P0`, `real_nocardigan_P0`,
+  `swap_photo_P0` real part 0 to 12.0 s) by the higher mean live share (every 3rd frame; full-size boxes for the two
+  cardigan clips), then frozen.
+- Hold-out (T frozen): the three lens clips (full-size boxes), the three P1 clips, `real_dark_P0`, the other real
+  units (every 3rd frame, live share), and the E43 attack clips (every frame, events with cooldown 0 at 3, 6, 10, 15 fps
+  and every frame, live share of the fake faces). Boxes as stored; liveness rescored with the variant.
+- **Pass (handoff, fixed):** each lens black clip gains at least 30 points; no real unit at 95 % live or more loses more
+  than 2 points; on every attack clip events at all five rates are not higher than shipped and the live share of fake
+  faces is not more than 2 points higher. A pass becomes a default-off flag idea and goes into the D36 list; a fail is
+  one line.
+
+## D69. Enrolment-time jitter (E46, optional, method fixed 2026-12-18 before any run)
+
+- Enrolment embeddings with the dlib jitter setting 1 and 10 (enrolment only). P1: the service frame of `enroll_P1`.
+  P0: the shipped enrolment is stored as an embedding only, so P0 uses the frame of `pose_grid_P0` nearest to the shipped
+  embedding as a stand-in (named, with its distance).
+- Genuine: recognised share at 0.6 on `backlight_P0`, `pose_grid_P0` (P0, every 3rd frame), `far_upright_P1`,
+  `walk_in_P1` (P1, from 4 s). Strangers: one image each of 600 random LFW people (seed 69) against both enrolments;
+  CPU time stated.
+- **Accept (handoff, fixed)** if the lowest of the four clips gains at least 1 point and the stranger share does not rise
+  by more than 0.5 points. Run only if CPU time remains.
+
+## D70. How dlib is built and how fast one embedding can be (S2, method fixed 2026-12-18 before any run)
+
+- In the container: dlib version and build flags (`USE_AVX`, BLAS, LAPACK, CUDA), `OMP_NUM_THREADS` and
+  `OPENBLAS_NUM_THREADS` in effect; which landmark model the node uses and where (read from the code: `FaceEncoder` calls
+  `face_recognition.face_encodings` without `model`, so the package default applies; checked in the installed package).
+- Timing (i5-4570, CPU only, nothing else running): one face of 200 px, median of 50 calls after 5 warm-up calls, at
+  1, 2 and 4 threads (`OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, and `dlib.DLIB_USE_BLAS` threads where they apply),
+  with the 5-point and the 68-point landmark model.
+- **Accept (handoff, fixed)** a change if the per-face time falls by at least 20 %, the embedding distance between the old
+  and new landmark models has a median of at most 0.03 (over every 10th face of the 18 P0 units and the P1 clips), and
+  genuine recognition on the 18 P0 units and the three P1 clips changes by at most 0.3 points. A pass is a proposal; no
+  default changes.
+
+## D71. `identity_reuse_s` with two faces in view (S1, method fixed 2026-12-18 before any run)
+
+- A private composite clip (approved by the user, kept in the private folder, deleted on request, never in git or a
+  pack): `far_upright_P0` 0 to 10 s and `far_upright_P1` 0 to 10 s, each cropped to a 320 by 480 window centred on the
+  stored face box of the frame (clamped to the frame), side by side, 640 by 480, 30 fps, lossless; a one-face control from
+  `far_upright_P0` alone through the same path.
+- Both people enrolled (private set P0 plus P1). Through the bag benchmark (the composite written to a private bag),
+  `identity_reuse_s` at 0, 0.75 and 1.5 s: processed rate for one and two faces, and every wrong or swapped name
+  (`eval_clip` reuse statistics on the same frames). Latency numbers state i5-4570, CPU only; nothing else runs.
+
+## D72. OpenCV SFace against dlib, offline (S3, method fixed 2026-12-18 before any run)
+
+- The user approved downloading the OpenCV Zoo SFace model for an offline experiment only (nothing shipped, nothing
+  committed); its SHA-256 is recorded. The file goes into its own private folder outside the repo.
+- Alignment: SFace's `alignCrop` needs five points (two eyes, nose tip, two mouth corners); YuNet is not approved, so the
+  five points come from dlib's 68 landmarks on the shipped detector's box (eye centres, point 31, points 49 and 55).
+  Stated as a deviation that can only make SFace look worse.
+- Strangers: the E35 pool (first image enrolled per person, k = 1, diverse set) and probes, E35 rosters; distance =
+  1 minus cosine similarity. Tolerance: the value at which the share per photo at 30 enrolled equals dlib's at 0.6
+  (13.66 %, D52 table).
+- Genuine at that tolerance, same enrolment sources for both encoders (P0: the five E35 k = 1 draws from
+  `pose_grid_P0`, because the shipped P0 enrolment has no image; P1: the service frame): clean pass on the 17 E35 units
+  and pooled pass on the P1 test segments (D54). Time per face, median of 50, both encoders, same face.
+- **Rule (handoff, fixed):** SFace is interesting only if its genuine clean pass on the P0 units and the P1 clips is
+  within 1 point of dlib's and its time per face is at most one third of dlib's on this machine. Every tolerance and
+  roster number would need redoing, so adoption would be the owner's decision.
+
+## D73. Are webcam frames closer to everybody? A fourth reading of the cross test (mine, method fixed 2026-12-18)
+
+**Context.** E40 (D63) compares the P0 and P1 pair with LFW pairs, but its two sides differ in more than the people:
+webcam frames of one session against LFW photos from many sessions. Reading (d): webcam frames, many of them soft or
+turned, lie closer to everyone, so any enrolled face pulls them in. That predicts that P0's webcam frames also come
+close to many LFW strangers, not only to P1.
+- Probes: the E35 clean frames of the 17 P0 units (4 228 frames). Galleries: each of the 415 LFW pool people with their
+  first image as the only picture, and P1's service picture. Per gallery: share of P0 frames within 0.6, 0.55, 0.5.
+- **Reading (fixed):** (d) holds if the median over the 415 LFW people of that share at 0.6 is at least 3 times the median
+  LFW-pair share of E40 (b) at 0.6. Separately, P1 is "a look-alike for P0" if P1's share lies above the 99th percentile
+  of the 415. Both can hold. Reported next to E40; if (d) holds, the tolerance memo says that LFW per-photo numbers
+  understate webcam use for this reason.
