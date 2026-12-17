@@ -1785,6 +1785,12 @@ day; the friend clips and new real P0 recordings in another room as the real sid
 those clips are scored. The reviewer is told; recording is the owner's decision. Nothing is adopted or built; the cost
 would be one more model (+4.1 to 4.4 ms per face, i5-4570, CPU only, log 7zx).
 
+**Cautions** (added 2026-12-17 after review, handoff 28). The veto can only remove live frames, so it cannot help the
+weak real clips. tau -8.5 lies below the 1st percentile of real webcam faces in these clips, so a darker room or
+another camera may push real faces below it. **Real-side hold-out:** on the three new lens clips (D55), 0.0 % of
+frames fall below -8.5 (medians -2.07 to -1.82). Recorded; nothing adopted; the attack-side hold-out is the
+reviewer's decision.
+
 ## D54. The second-person rule for the enrolment proposal (reviewer, handoff 27 review; fixed before the friend clips)
 
 **Context.** E36 (D52) selected the centroid of 5 pictures by a tie-break whose margin over the minimum is within the
@@ -1821,7 +1827,18 @@ higher on both genuine people. Rejected: keeping the D52 tie-break (it rewards a
   one person, two clips". L2 holds: the scene beside the head matters, same wording. Both: say which is larger. L3:
   the lead is closed and the README keeps "cause not isolated". No product code either way.
 
-## D56. Does 5-picture enrolment still help when the pictures are alike? (E38, offline, no product code)
+**Result D55** ([log 7zzc](benchmarks/m0_baseline.md#7zzc-the-lens-clips-clothing-and-chair-position-changed-one-at-a-time-2026-12-17)).
+`small` found no face in `lens_black_weak_P0`, so the full-size detector is primary, as fixed. Setup control: black-weak
+and teal match in position (10 and 3 px) and size (205 px), so L1 is not confounded. **L1 holds** (teal 63.9 % against
+black-weak 2.7 %, +61.2 points, 3 of 3 thirds): the clothing below the face matters, supported by one person and two
+clips. **L2 does not hold** (centred 0.0 %). The effect is carried by `4 V1SE`. B-bottom alone lifts both black clips
+to 100 %. The strict D49 ranking of the spread is not met (25.3 against 27.2 for the two black clips), and spread
+changes with the clothing, so the lead stays a hypothesis that this design cannot separate from clothing colour.
+**Security-relevant:** with the shipped detector P0 is not logged on any of the three clips; with the full-size
+detector only on teal at 3 and 10 fps. Decision: a README sentence on clothing, worded as one person and two clips; no
+product code. Rejected: naming brightness spread as the cause (not separable here); camera-placement advice from L2
+(it failed).
+ Does 5-picture enrolment still help when the pictures are alike? (E38, offline, no product code)
 
 **Context.** E35 and E36 drew the 5 pictures from 60 s of `pose_grid_P0`; the proposed enrol service takes 5 frames in
 about 5 s. Fixed on 2026-12-17 before any run.
@@ -1841,3 +1858,11 @@ about 5 s. Fixed on 2026-12-17 before any run.
   at the 4 % tolerance holds for a rule only if it passes in every window where it can be judged (mine: strict,
   because the service would take any 5 s). If it fails, the proposal must require head turns during enrolment and say
   so (the `pose_grid_P0` windows show whether turns rescue it).
+
+**Result D56** ([log 7zzd](benchmarks/m0_baseline.md#7zzd-five-enrolment-pictures-from-five-seconds-e38-2026-12-17)).
+With 5 pictures from a 5 s window the D52 selection rule fails in every window and for every rule (best: `pose_grid_P0`
+45 to 50 s, minimum, clean 99.4 %, lowest unit 94.6 %, 2 levels). Five alike pictures add 0.5 to 1 point over one, and
+the centroid is worse than the minimum. **Decision:** the draft proposal no longer claims the E35 and E36 benefit for
+a 5 s enrolment. A service that wants it would have to collect pictures spread over a longer time and over clearly
+different poses (as the 60 s of `pose_grid_P0`), which is untested as an enrolment procedure; the proposal says so.
+This also supports D54's preference for the minimum. Rejected: keeping "5 frames in about 5 s with small head turns".

@@ -1,4 +1,6 @@
-**Draft, not final: waits for E36 with a second genuine person (friend clips), which decides the combination rule.**
+**Draft, not final: waits for the second genuine person (friend clips, rule D54). E38 (D56) found that 5 pictures from
+about 5 s do not give the benefit below; it needs pictures spread over time and pose, which is untested as an
+enrolment procedure.**
 
 # Proposal: enrol five pictures per person and match more strictly (not built)
 
@@ -30,8 +32,9 @@ waits for the second person.
 
 ## What would change
 
-1. **Enrol service** (`face_recognition_node.py`, `EnrollFace.srv`): collect 5 frames over about 5 s instead of one,
-   each with exactly one face, at least 1 s apart, and ask the person to turn the head a little between them. Store
+1. **Enrol service** (`face_recognition_node.py`, `EnrollFace.srv`): collect 5 frames, each with exactly one face,
+   spread over clearly different head poses and a longer time (E35 used 60 s of a pose grid). 5 frames in about 5 s
+   with small head turns are not enough (E38: clean 94.8 to 99.4 %, lowest recording 76.5 to 94.6 %). Store
    them as rows of the existing `<name>.npy`; `FaceDatabase.add(..., keep_samples=True)` and the matching (minimum over
    a person's rows) already support this.
 2. **Service response:** report how many frames were kept, and fail if fewer than 5 had exactly one face.
@@ -51,4 +54,5 @@ waits for the second person.
 
 - One genuine person and one webcam session so far.
 - The strangers are LFW still photos enrolled from LFW still photos; webcam frames may sit differently.
-- Enrolment takes about 5 s instead of one frame, and a person who does not move gives five similar pictures.
+- Enrolment would take longer than one frame, and a person who does not move gives five similar pictures, which do
+  not help (E38).

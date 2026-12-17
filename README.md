@@ -356,7 +356,11 @@ fails a real, enrolled person in two ways:
 - **Liveness:** measured offline with whole-frame detection, the real face was judged live in 0.4 % (T-shirt) and
   29.7 % (striped cardigan) of the frames, against 98.0 % in the centred clip, so nobody was logged.
 
-The cause is not isolated: clothing, background and pose change together between these clips. With
+The cause is not fully isolated, but clothing matters: in three later clips of the same person in the same spot, a teal
+sweatshirt instead of a black T-shirt raised the live share from 2.7 to 63.9 % (full-size detector), while moving the
+chair to the centre did not help (0.0 %). This is supported by one person and two clips
+([log 7zzc](docs/benchmarks/m0_baseline.md#7zzc-the-lens-clips-clothing-and-chair-position-changed-one-at-a-time-2026-12-17));
+with the shipped detector none of the three clips logged the person. With
 `detector_input: small_then_full` (see "Detector input" above) the face is found in all 451 frames, but liveness stays
 low, so this does not fix the set-up. Place the camera so the face is near the centre in front of a plain background,
 and check that a test person is logged before relying on it

@@ -2472,6 +2472,92 @@ tau -9.5: they are already rarely live. **Answer.** Feasible in-sample for tau -
 are complementary on these clips. The window sits in the extreme tail of real webcam scores and was found on the one
 full-frame clip, so it needs hold-out clips (D53) before anything is claimed.
 
+## 7zzc. The lens clips: clothing and chair position changed one at a time (2026-12-17)
+
+Method D55, fixed in commit `f0a150f` before any lens clip was evaluated; predictions D49 (commit `c440ae5`). Three
+new real recordings of P0, 640 by 480, 30 fps, 15.03 s each (private scripts `lens_run.sh`, `lens_eval.py`, `e38.py`).
+Per-model scores were computed with the same models and boxes in the pixel pass instead of `eval_clip models` (no crop
+images written); the numbers are the same quantity.
+
+**Setup controls.**
+| clip | `small`: frames with a face | full: frames with a face | box width (full) | box centre x, y (full) | frame luma | face luma |
+|---|---|---|---|---|---|---|
+| `lens_black_weak_P0` | **0.0 %** | 100.0 % | 205 px | 424, 188 | 117.7 | 68.5 |
+| `lens_teal_weak_P0` | 98.9 % | 100.0 % | 205 px | 434, 191 | 123.7 | 71.1 |
+| `lens_black_centred_P0` | 75.6 % | 100.0 % | 207 px | 343, 190 | 129.0 | 77.4 |
+
+`small` finds no face in the black-weak clip (as in the original weak set-up, log 7za), so by the rule fixed in D55 the
+primary measure for all three clips uses the full-size detector. Black-weak and teal differ by 10 px and 3 px in box
+centre and 0 px in width (10 % of the width = 20.5 px): **L1 is not confounded by position or size.**
+
+**Primary: live share, full-size detector** (largest face, 85 px or wider, all frames).
+| clip | live % | 0 to 5 s | 5 to 10 s | 10 s to end | `2.7 V2` alone | `4 V1SE` alone |
+|---|---|---|---|---|---|---|
+| `lens_black_weak_P0` | 2.7 | 3.3 | 1.3 | 3.3 | 25.9 | 1.1 |
+| `lens_teal_weak_P0` | **63.9** | 92.0 | 64.0 | 35.8 | 16.4 | 94.7 |
+| `lens_black_centred_P0` | 0.0 | 0.0 | 0.0 | 0.0 | 32.2 | 0.0 |
+
+With `small`: teal 70.6 % (84.4 / 68.0 / 59.7), centred 3.2 % (7.1 / 1.8 / 0.8), black-weak no face.
+
+**Rules of D49 and D55.**
+- **L1 holds:** teal is 61.2 points above black-weak and above it in 3 of 3 thirds. The clothing below the face matters.
+- **L2 does not hold:** centred is 2.7 points below black-weak, above it in 0 of 3 thirds. Moving the chair to the
+  centre and removing the bag did not help.
+- The change is carried by the `4 V1SE` model (1.1 to 94.7 %); `2.7 V2` barely moves (25.9 to 16.4 %).
+
+**The vote** (shipped settings; events of P0; cooldown 0 in brackets), 3 fps / 10 fps / every frame:
+| clip | full-size detector | `small` (shipped) |
+|---|---|---|
+| `lens_black_weak_P0` | 0 / 0 / 0 | no face |
+| `lens_teal_weak_P0` | logged at 1.67 s / 1.50 s / not logged (13 / 10 / 0) | 0 / 0 / 0 |
+| `lens_black_centred_P0` | 0 / 0 / 0 | 0 / 0 / 0 |
+
+**With the shipped detector P0 is not logged on any of the three clips.** On teal the frames are live (70.6 %) but
+their liveness sits just above 0.5 (median 0.56; mean 0.61 over live frames), and the vote needs a streak mean of 0.6.
+Match distance is never the problem: median 0.289 to 0.347, 95th percentile at most 0.368, no frame at 0.55 or more.
+
+**The lead and the ablations** (full-size boxes; every 5th frame for the spread, every 3rd for the ablations).
+| clip | lower-sector luminance sd (median) | live % at T0, same frames | B-bottom replaced | T1 `m` 0.5 |
+|---|---|---|---|---|
+| `lens_black_weak_P0` | 27.2 | 2.0 | **100.0** | 100.0 |
+| `lens_teal_weak_P0` | 10.3 | 67.5 | 100.0 | 100.0 |
+| `lens_black_centred_P0` | 25.3 | 0.0 | **100.0** | 100.0 |
+
+The D49 ranking (the clip with the lowest live share has the highest spread) is not met strictly: centred has the
+lowest live share but the second-highest spread (25.3 against 27.2). The two black clips have about 2.5 times teal's
+spread, so the direction agrees, but spread and clothing change together here, and three clips cannot separate them.
+Replacing only the region below the face (B-bottom) lifts both black clips from 0 to 2 % to 100 %, as on the old weak
+clips (E30): what is below the face decides these clips.
+
+**facenox, real-side hold-out for D53** (tau frozen at -8.5): 0.0 % of frames below tau on all three clips (medians
+-2.07, -2.20, -1.82). Recorded, nothing adopted.
+
+## 7zzd. Five enrolment pictures from five seconds (E38, 2026-12-17)
+
+Method D56, fixed in commit `f0a150f` before the run. 5 frames at least 1 s apart from a 5 s window, stored E35
+embeddings with exactly one face; 5 draws per window (the draws differ only in the first frame, because the 1 s
+spacing then fixes the rest). Test: the 17 clean units minus the window's own unit; degradation levels only for
+windows not from the two degradation clips. Median over draws.
+| window | min k = 1, 0.550 | min k = 5, 0.525 | centroid k = 5, 0.510 |
+|---|---|---|---|
+| `far_upright_P0` 0 to 5 s | 97.5 / 88.6 / n.j. | 98.3 / 89.8 / n.j. | 97.0 / 84.0 / n.j. |
+| `sweep_lossless` 0 to 5 s | 97.5 / 85.4 / n.j. | 98.1 / 86.3 / n.j. | 96.8 / 79.5 / n.j. |
+| `tilt_nolamp_glasses_P0` 0 to 5 s | 96.8 / 84.0 / 8 | 97.5 / 86.8 / 7 | 96.3 / 84.0 / 9 |
+| `pose_grid_P0` 0 to 5 s | 96.0 / 78.5 / 7 | 97.1 / 82.6 / 7 | 94.9 / 74.9 / 7 |
+| `pose_grid_P0` 30 to 35 s | 94.2 / 70.1 / 9 | 94.8 / 76.5 / 9 | 91.2 / 51.7 / 11 |
+| `pose_grid_P0` 45 to 50 s | 99.4 / 92.5 / 3 | 99.4 / 94.6 / 2 | 97.6 / 89.6 / 5 |
+
+Cells: clean pass % / lowest unit % / degraded levels below 90 % (n.j. = not judged, the window comes from a
+degradation clip). `tilt_lamp_noglasses_P0` 0 to 5 s and `pose_grid_P0` 15 to 20 s gave no valid draw (too few frames
+with exactly one face). The lowest unit is mostly `backlight_P0` or `tilt_backlight_P0`. Results at the 3 % tolerances
+are in the private report; they are lower still.
+
+**Answer.** The D52 selection rule (clean at least 98.7 %, lowest unit at least 95 %, at most 5 levels below 90 %)
+**fails in every window for every rule**. Five pictures from 5 s add 0.5 to 1 point over one picture; the centroid is
+worse than the minimum when the pictures are alike. Even windows with head turns (`pose_grid_P0`) fail; the best
+(45 to 50 s) misses only the lowest unit (94.6 %). The benefit seen in E35 and E36 came from pictures spread over
+60 s of different poses, not from the number five.
+
 ## 8. Problems seen
 
 - `ros2 node list` and rqt_graph empty at first: ROS daemon cache; fixed with `ros2 daemon stop` / `start`.
