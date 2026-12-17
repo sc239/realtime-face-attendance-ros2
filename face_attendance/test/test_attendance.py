@@ -84,6 +84,34 @@ def test_mean_liveness_over_the_streak():
     assert feed(TemporalVoter(min_consecutive=5, min_streak_s=1.0, min_mean_liveness=0.5), frames)[0] == (30, 'alice')
 
 
+def test_mean_distance_cap_is_off_by_default():
+    frames = [[('alice', True, 0.9, True, None, 0.58)]] * 60
+    assert feed(TemporalVoter(min_consecutive=5, min_streak_s=1.0), frames)[0] == (30, 'alice')
+
+
+def test_mean_distance_cap_blocks_a_far_streak():
+    far = [[('alice', True, 0.9, True, None, 0.58)]] * 60
+    assert feed(TemporalVoter(min_consecutive=5, min_streak_s=1.0, max_mean_distance=0.5), far) == []
+    near = [[('alice', True, 0.9, True, None, 0.40)]] * 60
+    assert feed(TemporalVoter(min_consecutive=5, min_streak_s=1.0, max_mean_distance=0.5), near)[0] == (30, 'alice')
+
+
+def test_mean_distance_cap_fires_once_the_mean_comes_down():
+    frames = [[('alice', True, 0.9, True, None, 0.58)]] * 20 + [[('alice', True, 0.9, True, None, 0.30)]] * 40
+    logged = feed(TemporalVoter(min_consecutive=5, min_streak_s=1.0, max_mean_distance=0.5), frames)
+    # mean of 20 x 0.58 and n x 0.30 is at most 0.5 from n = 8: frame 27, before the 1 s mark at frame 30
+    assert logged[0] == (30, 'alice')
+    frames = [[('alice', True, 0.9, True, None, 0.58)]] * 40 + [[('alice', True, 0.9, True, None, 0.30)]] * 40
+    logged = feed(TemporalVoter(min_consecutive=5, min_streak_s=1.0, max_mean_distance=0.5), frames)
+    assert logged[0] == (55, 'alice')            # 40 x 0.58 + 16 x 0.30 = 0.50 * 56
+
+
+def test_mean_distance_cap_ignores_frames_without_a_distance():
+    for obs in (('alice', True, 0.9), ('alice', True, 0.9, True, None, -1.0)):   # no distance; empty database
+        frames = [[obs]] * 60
+        assert feed(TemporalVoter(min_consecutive=5, min_streak_s=1.0, max_mean_distance=0.5), frames)[0] == (30, 'alice')
+
+
 def test_log_roundtrip(tmp_path):
     import datetime as dt
     log = AttendanceLog(str(tmp_path / 'sub' / 'att.db'))

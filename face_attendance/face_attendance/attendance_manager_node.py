@@ -30,12 +30,13 @@ class AttendanceManagerNode(Node):
         self.declare_parameter('cooldown_s', 300.0)
         self.declare_parameter('min_streak_s', 1.5)
         self.declare_parameter('min_mean_liveness', 0.6)
+        self.declare_parameter('max_mean_match_distance', 0.0)   # 0: off (E42, D64)
 
         p = lambda name: self.get_parameter(name).value  # noqa: E731
         self.log = AttendanceLog(p('db_path'))
         self.voter = TemporalVoter(int(p('min_consecutive_frames')), float(p('max_gap_s')),
                                    float(p('cooldown_s')), float(p('min_streak_s')),
-                                   float(p('min_mean_liveness')))
+                                   float(p('min_mean_liveness')), float(p('max_mean_match_distance')))
         self.add_on_set_parameters_callback(self._on_params)
 
         self.pub = self.create_publisher(AttendanceEvent, 'attendance_events', 10)
@@ -59,6 +60,10 @@ class AttendanceManagerNode(Node):
                 self.voter.min_streak_s = float(prm.value)
             elif prm.name == 'min_mean_liveness':
                 self.voter.min_mean_liveness = float(prm.value)
+            elif prm.name == 'max_mean_match_distance':
+                if float(prm.value) < 0.0:
+                    return SetParametersResult(successful=False, reason='must be >= 0 (0: off)')
+                self.voter.max_mean_distance = float(prm.value)
         return SetParametersResult(successful=True)
 
     def _on_faces(self, msg: FaceResultArray):
@@ -67,7 +72,8 @@ class AttendanceManagerNode(Node):
             stamp = self.get_clock().now().nanoseconds * 1e-9
         # Too-far faces have no liveness verdict: like an unseen face, they neither feed nor break a streak.
         names = self.voter.update(stamp, [
-            Observation(f.identity, f.is_live, f.liveness_score, f.identity_age_s <= 0.0, msg_to_box(f.bbox))
+            Observation(f.identity, f.is_live, f.liveness_score, f.identity_age_s <= 0.0, msg_to_box(f.bbox),
+                        float(f.match_distance))
             for f in msg.faces if not f.too_far])
         for name in names:
             liveness = max(f.liveness_score for f in msg.faces if f.identity == name)

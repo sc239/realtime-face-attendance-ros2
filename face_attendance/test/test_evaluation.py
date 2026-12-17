@@ -70,6 +70,15 @@ def test_default_vote_is_time_based():
     assert ev.simulate_voter(frames_at(30, seq), ev.Settings(cooldown_s=0.0)) == []
 
 
+def test_mean_distance_cap_in_simulation_and_with_reused_names():
+    far = frames_at(30, [[face(dist=0.58)]] * 90)
+    assert ev.simulate_voter(far, ev.Settings())                                  # off by default
+    assert ev.simulate_voter(far, ev.Settings(max_mean_distance=0.5)) == []
+    assert ev.simulate_voter(far, ev.Settings(max_mean_distance=0.5, identity_reuse_s=1.0)) == []
+    near = frames_at(30, [[face(dist=0.4)]] * 90)
+    assert ev.simulate_voter(near, ev.Settings(max_mean_distance=0.5))
+
+
 def test_too_far_faces_never_vote():
     far, near = [face(w=84)], [face(w=85)]
     s = ev.Settings(cooldown_s=0.0)

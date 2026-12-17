@@ -28,3 +28,4 @@
     cooldown_s: 300.0              # do not log the same person again within this time
     min_streak_s: 1.5              # the live streak must also last this long (s), whatever the frame rate
     min_mean_liveness: 0.6         # mean liveness over the streak must reach this
+    max_mean_match_distance: 0.0   # 0: off. Mean match distance over the streak must be at most this (D64)

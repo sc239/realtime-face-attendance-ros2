@@ -270,6 +270,7 @@ class Settings:
     min_mean_liveness: float = 0.6
     min_liveness_face_px: int = 85
     identity_reuse_s: float = 0.0
+    max_mean_distance: float = 0.0
 
 
 def decide(face: Face, s: Settings) -> Tuple[str, bool]:
@@ -289,7 +290,7 @@ def kept(frame: Frame, s: Settings) -> List[Face]:
 
 def votes(frame: Frame, s: Settings) -> List[Observation]:
     """Each face that the attendance manager would vote on, with a fresh identification."""
-    return [Observation(*decide(f, s), f.liveness, True, Box(f.x, f.y, f.w, f.h))
+    return [Observation(*decide(f, s), f.liveness, True, Box(f.x, f.y, f.w, f.h), f.match_distance)
             for f in kept(frame, s) if not is_too_far(f.w, s.min_liveness_face_px)]
 
 
@@ -320,7 +321,7 @@ def reuse_votes(frames: Sequence[Frame], s: Settings) -> Tuple[List[List[Observa
             fresh = who[i] is None
             if fresh:
                 who[i] = Identity(own, f.match_distance, fr.t, box)
-            name = who[i].name
+            name, dist = who[i].name, who[i].distance
             stats.faces += 1
             stats.reused += not fresh
             if name != own:
@@ -328,7 +329,7 @@ def reuse_votes(frames: Sequence[Frame], s: Settings) -> Tuple[List[List[Observa
                 stats.wrong_person += own != UNKNOWN
                 wrong = True
             if not is_too_far(f.w, s.min_liveness_face_px):
-                observations.append(Observation(name, live, f.liveness, fresh, box))
+                observations.append(Observation(name, live, f.liveness, fresh, box, dist))
         cache.store(who)
         wrong_since = (fr.t if wrong_since is None else wrong_since) if wrong else None
         if wrong:
@@ -443,7 +444,8 @@ def simulate_voter(frames: Sequence[Frame], s: Settings) -> List[Dict[str, objec
     how long a person must be in view before being logged. Names are reused if `identity_reuse_s` is set.
     """
     observations = reuse_votes(frames, s)[0] if s.identity_reuse_s > 0 else [votes(fr, s) for fr in frames]
-    voter = TemporalVoter(s.min_consecutive, s.max_gap_s, s.cooldown_s, s.min_streak_s, s.min_mean_liveness)
+    voter = TemporalVoter(s.min_consecutive, s.max_gap_s, s.cooldown_s, s.min_streak_s, s.min_mean_liveness,
+                          s.max_mean_distance)
     events = []
     for fr, seen in zip(frames, observations):
         for name in voter.update(fr.t, seen):

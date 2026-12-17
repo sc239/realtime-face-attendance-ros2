@@ -26,6 +26,11 @@ logged on a frame with a reused name if the streak has at least
 person (or a photo) that takes over somebody's place can inherit the name for a
 moment, but is logged under it only if the real person was identified
 `MIN_FRESH` times, live, in the same unbroken streak.
+
+Optional (`max_mean_distance`, default 0 = off): the mean match distance of the streak's frames must be at
+most this. The frame tolerance still decides each frame; the cap asks that the streak as a whole is a close
+match. Offline (handoff 30, E42, D64) a cap of 0.50 removed every log of one real person under the name of
+another (a look-alike pair, at `match_tolerance` 0.6) and delayed no genuine log in the stored recordings.
 """
 import datetime as dt
 import os
@@ -49,6 +54,7 @@ class Observation(NamedTuple):
     liveness: Optional[float] = None
     fresh: bool = True              # identified on this frame, not reused from an earlier one
     box: Optional[Box] = None
+    distance: Optional[float] = None    # match distance to the named person (None or negative: not known)
 
 
 @dataclass
@@ -60,6 +66,8 @@ class _Streak:
     scored: int = 0
     box: Optional[Box] = None
     fresh: int = 0                  # frames of the streak with a fresh identification
+    distance_sum: float = 0.0       # match distances of the streak's frames that had one
+    distanced: int = 0
     doubted: bool = False           # while the name was out of view, a face was identified as somebody else or unknown
 
 
@@ -71,7 +79,8 @@ class TemporalVoter:
     `min_consecutive` frames, spans at least `min_streak_s` seconds from its first to its latest frame,
     and has a mean liveness of at least `min_mean_liveness` (scores given as the third element; frames
     without one are not averaged). With `min_streak_s` 0 and `min_mean_liveness` 0 only the frame count
-    is checked.
+    is checked. With `max_mean_distance` above 0 the mean match distance of the streak (frames that carry
+    one) must also be at most that value.
 
     Frames with a reused name (`fresh` False) extend a streak but cannot start one. They can fire only if the streak
     has `MIN_FRESH` fresh identifications and is not doubted: a fresh "unknown" or other name in a frame without
@@ -80,12 +89,13 @@ class TemporalVoter:
     """
 
     def __init__(self, min_consecutive: int = 5, max_gap_s: float = 1.0, cooldown_s: float = 300.0,
-                 min_streak_s: float = 0.0, min_mean_liveness: float = 0.0):
+                 min_streak_s: float = 0.0, min_mean_liveness: float = 0.0, max_mean_distance: float = 0.0):
         self.min_consecutive = min_consecutive
         self.max_gap_s = max_gap_s
         self.cooldown_s = cooldown_s
         self.min_streak_s = min_streak_s
         self.min_mean_liveness = min_mean_liveness
+        self.max_mean_distance = max_mean_distance
         self._streak: Dict[str, _Streak] = {}
         self._last_logged: Dict[str, float] = {}
 
@@ -125,6 +135,9 @@ class TemporalVoter:
             if live[name].liveness is not None:
                 st.score_sum += float(live[name].liveness)
                 st.scored += 1
+            if live[name].distance is not None and live[name].distance >= 0.0:
+                st.distance_sum += float(live[name].distance)
+                st.distanced += 1
             self._streak[name] = st
             sure = name in fresh or (st.fresh >= MIN_FRESH and not st.doubted)
             if sure and self._ready(st) and self._cooled_down(name, t):
@@ -156,7 +169,10 @@ class TemporalVoter:
     def _ready(self, st: _Streak) -> bool:
         if st.count < self.min_consecutive or (st.last - st.start) < self.min_streak_s - 1e-9:
             return False
-        return st.scored == 0 or st.score_sum / st.scored >= self.min_mean_liveness
+        if st.scored and st.score_sum / st.scored < self.min_mean_liveness:
+            return False
+        return not (self.max_mean_distance > 0.0 and st.distanced
+                    and st.distance_sum / st.distanced > self.max_mean_distance)
 
     def _cooled_down(self, name: str, t: float) -> bool:
         last = self._last_logged.get(name)
