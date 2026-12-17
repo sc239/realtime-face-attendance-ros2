@@ -330,7 +330,10 @@ same recording it is judged on and is not checked on a second device, so it is n
   (63 per 10,000 for one enrolled person), and on average 50 per 10,000 for 197 other people enrolled the same way.
   These are single still photos, not webcam frames, and the vote needs 5 frames over 1.5 s, so this is not the rate at
   which a stranger would be logged as somebody else; that is not measured yet. Every extra enrolled picture adds about
-  as many look-alikes, so the package enrolls one picture per person.
+  as many look-alikes, so the package enrolls one picture per person. Measured on LFW photos with five diverse
+  pictures per person, adding pictures alone makes strangers match more often (30 enrolled, 0.6: 32.2 % with five
+  pictures against 14.0 % with one); five pictures help only together with a stricter tolerance
+  ([log 7zz](docs/benchmarks/m0_baseline.md#7zz-several-enrolment-pictures-against-the-tolerance-e35-2026-12-17)).
 - **More people enrolled, more look-alikes:** the chance that a stranger photo is within 0.6 of at least one enrolled
   person grows with the roster: 4.9 % with 10 people and 13.7 % with 30 (9.8 to 17.5 % from one random roster to
   another), against 1.0 % and 3.2 % at tolerance 0.55. This describes the shipped default, measured on single LFW

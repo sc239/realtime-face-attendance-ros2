@@ -44,15 +44,19 @@ probability of two small CNNs on crops around the face box; faces under 85 px ge
 - **Liveness depends on what surrounds the face.** In simulations, replacing the surroundings changed the verdict on
   weak real recordings by 40 to 77 points and opened a new hole on the close screen replay
   ([D36](decisions.md), log 7zp). The decisive pixels lie in the outer part of the crop, from about 0.5 box widths to
-  the crop edge. Which property of the surroundings matters is not found: a lead from the clips did not replicate on
-  LFW (D46, E34).
+  the crop edge. Which property of the surroundings matters is not found: a lead from the clips (brightness spread below the
+  face) could not be tested on LFW, which has no real pixels below the face; it stays a hypothesis for the lens
+  clips (D46, D49).
 - **Recognition margins grow with the roster.** At the default tolerance, a stranger photo is within tolerance of at
   least one of 10 enrolled people in 4.9 % of cases and of 30 in 13.7 %, on single LFW photos without the vote
   ([log 7zs](benchmarks/m0_baseline.md#7zs-should-match_tolerance-change-evidence-for-the-owner-d38-memo-2026-12-16)).
   How often a stranger at the camera would be logged is not measured yet.
 - **Several pictures per person only help together with a stricter tolerance.** Offline, 5 enrolment pictures at
   tolerance 0.55 kept 99.9 % of clean genuine frames and cut the stranger share at 30 enrolled from 14.0 to 8.1 %;
-  5 pictures at 0.6 raised it to 32.2 % (D47, [proposal](proposal_several_pictures.md), not built).
+  5 pictures at 0.6 raised it to 32.2 % (D47). How the 5 distances are combined matters less than having 5 (D52;
+  [draft proposal](proposal_several_pictures.md), not built).
+- **A second model as a veto against the full-frame replay is feasible in-sample only** (D53): it needs hold-out
+  recordings before it means anything.
 - **Under synthetic degradation, the detector and the recogniser give out at about the same level** (D37).
 
 ## What was rejected, and why

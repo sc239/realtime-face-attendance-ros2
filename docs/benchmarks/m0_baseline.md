@@ -2348,8 +2348,9 @@ type, but it is not a real torso.
 (p 0.00095) and colour distance to the face -0.073 (p 6e-8) pass the threshold; mean luminance and dark pixels do not.
 With 5 411 people these are detectable but negligible effects (|rho| <= 0.07, against -0.66 in the clips).
 
-**Answer.** Not replicated on `P640`; not testable on `L43`. The lead from E30 is treated as a product of many
-comparisons. LFW cannot test a real torso below the face; the lens clips (predictions in D49) can.
+**Answer** (corrected after review, handoff 27). The lead could not be tested on LFW; the lead stays a hypothesis; the lens clips are the test (D49). LFW has no real pixels below the face: on
+`P640` the lower sector is copied edge pixels, so its numbers say nothing about a torso, and on `L43` no image has the
+band inside the frame.
 
 ## 7zz. Several enrolment pictures against the tolerance (E35, 2026-12-17)
 
@@ -2388,6 +2389,88 @@ rises from 14.0 to 25.3 and 32.2 %. Extra pictures also make the genuine side ro
 than 5 degraded levels below 90 %. Acceptable cells: k = 1, 3 and 5 at 0.6, and k = 5 at 0.55. Lowest stranger share at
 30 enrolled among them: **k = 5 at 0.55**, 8.1 % against 14.0 % for one picture at 0.6. Caveats: one genuine person,
 pictures from one webcam session, strangers from LFW stills enrolled from LFW stills, frame level without the vote.
+
+**E35b: a fairer stranger side** (added 2026-12-17, method D51 fixed in commit `f51645f` before the run; private
+script `e36_analysis.py`). "Diverse" = the first k LFW photos of each roster person (as above); "similar" = the k of
+the first 10 with the smallest mean pairwise distance, a same-session proxy (k = 1: the most typical photo). 152 of
+415 pool people have 10 or more images. Genuine side as above (median over 5 draws).
+| k | tol | clean pass % | lowest unit % | levels < 90 % | set | per photo @10 | per person @10 | per photo @30 | per person @30 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 0.6 | 99.5 | 93.2 | 2 | diverse / similar | 5.04 / 4.91 | 5.23 / 5.13 | 13.66 / 13.71 | 14.02 / 14.10 |
+| 1 | 0.55 | 94.2 | 66.1 | 7 | diverse / similar | 0.74 / 0.84 | 0.77 / 0.87 | 3.30 / 3.62 | 3.40 / 3.73 |
+| 1 | 0.5 | 68.4 | 8.2 | 27 | diverse / similar | 0.08 / 0.11 | 0.08 / 0.11 | 0.64 / 0.86 | 0.68 / 0.89 |
+| 3 | 0.6 | 99.5 | 95.0 | 2 | diverse / similar | 10.21 / 8.81 | 10.56 / 9.07 | 24.81 / 21.94 | 25.34 / 22.51 |
+| 3 | 0.55 | 98.7 | 92.5 | 6 | diverse / similar | 2.02 / 1.62 | 2.08 / 1.69 | 6.10 / 5.41 | 6.31 / 5.58 |
+| 3 | 0.5 | 96.8 | 81.3 | 7 | diverse / similar | 0.28 / 0.22 | 0.27 / 0.23 | 1.38 / 1.29 | 1.45 / 1.34 |
+| 5 | 0.6 | 100.0 | 99.3 | 0 | diverse / similar | 13.22 / 11.99 | 13.57 / 12.28 | 31.54 / 28.76 | 32.18 / 29.33 |
+| 5 | 0.55 | 99.9 | 98.2 | 0 | diverse / similar | 2.76 / 2.36 | 2.88 / 2.47 | 7.96 / 7.18 | 8.14 / 7.45 |
+| 5 | 0.5 | 98.8 | 92.3 | 6 | diverse / similar | 0.39 / 0.33 | 0.40 / 0.33 | 1.81 / 1.76 | 1.90 / 1.83 |
+
+The proxy lowers the stranger share by at most 3 points at 0.6 and under 1 point at 0.55 for k = 3 and 5; for
+k = 1 it is slightly higher (3.40 to 3.73 % at 0.55). The D47 rule picks k = 5 at
+0.55 with both sets.
+
+## 7zza. How to combine k enrolment pictures (E36, 2026-12-17)
+
+Method D52, fixed in commit `f51645f` before the run (private script `e36_analysis.py`; curves in the private file
+`e36_curves.txt`). Same data as E35 and E35b; 30 enrolled, stranger share per photo, median over 200 rosters; tolerance
+= the largest value on a 0.005 grid at or below the target. Genuine: median over 5 draws [range of clean pass].
+| rule | k | tol at 3 % (diverse / similar) | clean pass % at 3 % (diverse) | lowest unit % | levels < 90 % | tol at 1 % (diverse / similar) | clean pass % at 1 % (diverse) |
+|---|---|---|---|---|---|---|---|
+| minimum (shipped) | 1 | 0.545 / 0.540 | 93.7 [92.5 to 97.8] | 64.3 | 9 | 0.510 / 0.500 | 77.5 |
+| minimum | 3 | 0.525 / 0.525 | 98.0 [96.5 to 99.0] | 88.1 | 6 | 0.490 / 0.490 | 96.3 |
+| minimum | 5 | 0.515 / 0.515 | 99.3 [96.9 to 99.6] | 94.3 | 4 | 0.480 / 0.480 | 97.8 |
+| mean of all | 3 | 0.560 / 0.555 | 97.8 [93.5 to 98.6] | 88.1 | 7 | 0.525 / 0.515 | 94.8 |
+| mean of all | 5 | 0.565 / 0.560 | 98.2 [86.9 to 99.2] | 88.6 | 6 | 0.525 / 0.515 | 89.7 |
+| mean of two smallest | 3 | 0.545 / 0.540 | 98.0 [96.9 to 98.7] | 88.6 | 7 | 0.505 / 0.500 | 94.6 |
+| mean of two smallest | 5 | 0.530 / 0.530 | 99.3 [97.3 to 99.6] | 95.0 | 4 | 0.495 / 0.490 | 96.4 |
+| centroid | 3 | 0.510 / 0.520 | 98.2 [96.8 to 99.6] | 88.1 | 6 | 0.475 / 0.480 | 96.9 |
+| centroid | 5 | 0.500 / 0.510 | 99.6 [97.9 to 99.7] | 95.7 | 1 | 0.465 / 0.470 | 98.8 |
+
+**Selection rule** (stranger share at most 4 % with both sets, the stricter tolerance; clean >= 98.7 %, at most 5
+levels below 90 %, lowest unit >= 95 %):
+| rule | k | tol | clean pass % | lowest unit % | levels < 90 % | passes |
+|---|---|---|---|---|---|---|
+| minimum | 1 | 0.550 | 94.2 | 66.1 | 7 | no |
+| minimum | 3 | 0.535 | 98.3 | 90.4 | 6 | no |
+| minimum | 5 | 0.525 | 99.5 | 96.8 | 3 | yes |
+| mean of all | 3 / 5 | 0.565 / 0.570 | 98.2 / 98.4 | 89.0 / 90.4 | 6 / 6 | no |
+| mean of two smallest | 3 | 0.550 | 98.3 | 90.0 | 6 | no |
+| mean of two smallest | 5 | 0.540 | 99.5 | 95.9 | 2 | yes |
+| centroid | 3 | 0.515 | 98.4 | 90.4 | 6 | no |
+| centroid | 5 | 0.510 | **99.7** | **97.1** | **1** | yes |
+
+**Answer.** Five pictures are needed; then the minimum, the mean of the two smallest and the centroid all pass, and
+the centroid is selected by the fixed tie-break, with a lead over the minimum that is within the spread over draws.
+One genuine person, LFW strangers, frame level without the vote; the second person comes with the friend clips.
+
+## 7zzb. Is a screen-replay veto from facenox feasible in-sample? (E37, 2026-12-17)
+
+Method D53, fixed in commit `f51645f` before the run (private scripts `e37.py`, `e37_analysis.py`). Stored shipped
+results and stored E32 facenox scores; the veto sets the largest face's liveness to 0 when facenox < tau. In-sample:
+tau is judged on the same clips it is chosen on.
+
+**Operating points of facenox alone** (frames): at 99 / 95 / 90 % of real webcam frames passing (tau -7.63 / -6.34 /
+-5.51), it rejects 59.0 / 79.9 / 89.8 % of full-frame replay frames and 22.7 / 55.1 / 73.2 % of close replay frames.
+
+**Veto on the shipped liveness** (13 real units at 90 % live or more at base; other attacks: close, phone photo,
+screen, swap photo, bright phone photo, all 0 events at base):
+| tau | worst loss on the 13 units (points) | full-frame events 3 / 6 / 10 / 15 fps / every | other attacks | feasible |
+|---|---|---|---|---|
+| shipped | 0 | 15 / 27 / 31 / 57 / 37 | 0 | n/a |
+| -10.0 | 0.0 | 8 / 10 / 14 / 10 / 27 | 0 | no (every frame) |
+| -9.5 | 0.2 | 6 / 5 / 11 / 7 / 15 | 0 | yes |
+| -9.0 | 0.6 | 5 / 3 / 4 / 6 / 0 | 0 | yes |
+| -8.5 | 1.0 | 5 / 3 / 0 / 0 / 0 | 0 | yes |
+| -8.25 | 1.6 | 5 / 2 / 0 / 0 / 0 | 0 | yes |
+| -8.0 | 2.3 (`tilt_backlight_P0`) | 5 / 0 / 0 / 0 / 0 | 0 | no |
+| -7.0 | 11.3 (`far_upright_3_backlight_P0`) | 0 / 0 / 0 / 0 / 0 | 0 | no |
+| -5.0 | 64.4 (`tilt_backlight_P0`) | 0 | 0 | no |
+
+The weak real units (`sweep_dim`, `sweep_tilt`, the cardigan clips, the swap photo's real part) do not move at
+tau -9.5: they are already rarely live. **Answer.** Feasible in-sample for tau -9.5 to -8.25: the two models' errors
+are complementary on these clips. The window sits in the extreme tail of real webcam scores and was found on the one
+full-frame clip, so it needs hold-out clips (D53) before anything is claimed.
 
 ## 8. Problems seen
 

@@ -1,4 +1,6 @@
-# Proposal: enrol five pictures per person and match at 0.55 (not built)
+**Draft, not final: waits for E36 with a second genuine person (friend clips), which decides the combination rule.**
+
+# Proposal: enrol five pictures per person and match more strictly (not built)
 
 Status: proposal only, from E35 ([D47](decisions.md#d47-several-enrolment-pictures-against-the-tolerance-e35-offline-no-product-code),
 [log 7zz](benchmarks/m0_baseline.md#7zz-several-enrolment-pictures-against-the-tolerance-e35-2026-12-17)). Changing the
@@ -18,6 +20,13 @@ vote (one genuine person, LFW strangers):
 
 Neither half works alone: more pictures at 0.6 more than double the look-alikes, and 0.55 with one picture loses
 genuine frames in backlight and with accessories. Together they improve both sides.
+
+**Combination rule (E36, [D52](decisions.md#d52-how-to-combine-k-enrolment-pictures-e36-offline-no-product-code)).** At a
+stranger share of at most 4 % (30 enrolled, per photo, both picture sets), three ways of combining 5 pictures keep the
+genuine side at or above today's: the minimum at 0.525 (clean 99.5 %, lowest recording 96.8 %), the mean of the two
+smallest at 0.540 (99.5 %, 95.9 %) and the distance to the centroid of the 5 embeddings at 0.510 (99.7 %, 97.1 %).
+The centroid is selected by the fixed tie-break; the minimum needs no change to the matcher. Which one is proposed
+waits for the second person.
 
 ## What would change
 
