@@ -1414,3 +1414,116 @@ request at all).
 locally with a stub `docker` that refuses Docker Hub: the script took the ECR mirror. PR #30 merged on a green run;
 PR #31 went through the Markdown-only path (privacy check green, builds skipped).
 
+
+## D42. Which part of the near-head band carries the surroundings effect, and which property? (E30)
+
+**Context.** E26 (D36) found the surroundings cue between 0.5 and 1.0 box widths from the box (to the crop edge on
+large faces); E28 (D39) measured brightness only in the first 0.3 box widths and found no link. Handoff 25 asks where
+in the band the effect sits and what property of it matters. Measurement only. Fixed on 2026-12-17 before any run;
+the rules are the handoff's, the choices marked "mine" were made here.
+
+**Method, part 1.** Band = between the box grown by 0.5 and by 1.0 box widths on every side. Sectors by angle from
+the box centre: top, bottom, left, right (90 degree wedges). Replaced pixels come from the T1 `m` 0.5 picture (edges
+replicated from just inside 0.5); face, inner area and everything beyond the band stay original. Variants: T0
+(control), B-all, B-top, B-bottom, B-left, B-right, B-inner (0.5 to 0.75), B-outer (0.75 to 1.0). Clips: the E26
+set plus `far_upright_3_backlight_P0`, `backlight_P0` and `tilt_backlight_P0` as real controls. Real clips every 10th
+frame; attack clips every frame, as in E26 (mine: events at 10 fps and every frame need every frame). Per model and
+mean: live share of faces 85 px or wider; attacks: events at 3 fps, 10 fps and every frame, cooldown 0. **Rule:** a
+sector carries the effect on a clip if its live-share change is at least 60 % of the B-all change. Localised if one
+sector carries it on at least 2 of the 3 weak clips and on the close replay; otherwise distributed.
+
+**Method, part 2.** In the carrying sector (the whole band if distributed), on the original pixels of the 18 real
+units of E28 (every 5th frame, largest face, medians per unit): mean luminance, luminance standard deviation, mean
+Sobel gradient, share of pixels with luma below 60, mean colour distance (CIELAB) to the face box's mean colour.
+Spearman against the E28 live share with a bootstrap 95 % interval (2 000 draws, units resampled). Risky end (mine,
+fixed now): the high end for every statistic (brighter, more varied, stronger edges, more dark pixels, more colour
+contrast to the face). **H2 supported** only if |rho| is at least 0.6 with an interval that excludes 0 for at least
+one statistic and the three weak clips are in the top third at its risky end. With 18 units the interval is wide.
+
+**Result** ([log 7zu](benchmarks/m0_baseline.md#7zu-which-part-of-the-near-head-band-carries-the-surroundings-effect-e30-band-ablation-2026-12-17)).
+Distributed, by the rule. The bottom sector carries the effect on all three weak real clips (112, 100 and 80 % of the
+B-all change; the right sector on two), but on the close replay no sector does: only the whole band moves it (0 to
+54.7 % live, 11 events at 3 fps), the top sector a third of that. So the weak real faces are decided below the face
+(neck, shoulders, clothing), the close replay by the band as a whole. H2 is not supported: in the whole band no
+statistic reaches |rho| 0.6 (largest 0.27). An exploratory check in the bottom sector, chosen after part 1 was read
+and outside the rule, gives one lead: luminance spread against live share rho -0.66 [-0.91, -0.16], with two of the
+three weak clips at ranks 1 and 3 and the third at 16. **Decision:** no short controlled clip is requested; the
+reviewer is told of the lead. The camera guidance item stays without evidence for a specific advice. Rejected:
+declaring the bottom sector "the" region (the rule needs the close replay too, and it is not carried there).
+
+## D43. Which of the two liveness models carries the surroundings dependence? (E31)
+
+**Context and method.** Handoff 25. No model is run: per-model "real" probabilities come from the stored
+`*_models.csv` (all frames, 25 clips with a face, 26 units with the `swap_photo_P0` split), E26 (T1 `m` 0.5 and 1.0)
+and E30 (B-all, B-inner, B-outer), and E25 for LFW `L43` and `P640`. Rules compared (mine, fixed now): the shipped
+mean, `2.7 V2` alone, `4 V1SE` alone, min, max, 0.75/0.25 and 0.25/0.75 weights; live at 0.5 per face, the vote with
+shipped settings and cooldown 0. A rule is reported as passing if it meets handoff 23 section 4 (a) to (d) against
+the shipped mean on these data: (a) +20 points on 2 of the 3 weak clips, (b) no other real unit down more than 2
+points, (c) no attack unit with more events at any rate or with its fake live share up more than 2 points, (d) LFW
+`L43` and `P640` at most 1 point lower. (e) needs the friend clips and stays open. A passing rule gets a written
+specification without code; building it needs the owner's sentence.
+
+**Result** ([log 7zv](benchmarks/m0_baseline.md#7zv-which-of-the-two-liveness-models-carries-the-surroundings-dependence-e31-2026-12-17)).
+Neither model carries the dependence alone: with the surroundings replaced from 0.5 box widths both models reach 78.5
+to 100 % on the weak clips and 99.3 and 99.8 % on the close replay. At T0 they fail differently: `2.7 V2` rejects many
+good recordings (45 to 54 % on the sweeps), `4 V1SE` alone would cut the full-frame replay from 15 / 31 / 37 to
+3 / 7 / 13 events but fails the lamp clips (-13.7 and -6.9 points) and `L43` (-1.6). No rule (each model alone, min,
+max, two weightings) passes handoff 23 section 4 (a) to (d); max lifts all three weak clips but raises the screen
+attacks (full-frame 20 / 55 / 163 events). **Decision:** no variant is specified; the shipped mean stays.
+
+## D44. A second liveness cue that does not depend on the surroundings? (E32, survey and evaluation)
+
+**Survey** (2026-12-17, desk research, at most three candidates: passive, CPU, permissive licence, ONNX or a
+`weights_only` torch file). (1) `anti-spoof-mn3` (OpenVINO Open Model Zoo; MobileNetV3; upstream
+`kprokofi/light-weight-face-anti-spoofing`, MIT; OMZ files Apache 2.0): ONNX 12.3 MB, input 128 by 128 RGB, mean and
+scale normalisation, crop = the face box, output p(real), p(spoof); trained on CelebA-Spoof. (2)
+`facenox/face-antispoof-onnx` (Apache 2.0, commit `2f8dd93`): MiniFASNet V2 SE trained by others on CelebA-Spoof with
+a Fourier auxiliary loss, ONNX 1.9 MB (FP32 file of the "98.20" model; the demo ships its INT8 copy), input 128 by 128
+RGB / 255, square crop 1.5 times the box with reflected edges, output logits, live if real minus spoof is at least
+0.5 (its default). (3) Rejected without download: `adedev-w/livenessmodels-onnx` (MIT, ViT, 327 MB at 224 by 224; far
+over the 40 ms budget on this CPU, no training data stated). Other finds were conversions of the MiniFASNet models we
+already ship. Both candidates see at most 0.25 box widths beyond the box, so neither sees the band of D36. Caveat:
+CelebA-Spoof is licensed for non-commercial research; the weights' licences are permissive. Files and checksums
+stay in my private folder; the OMZ file matched its published SHA-384.
+
+**Evaluation** (rules fixed in handoff 25 before any run; published preprocessing only, mine: no tuning of crop or
+colour order on our clips). Per candidate, alone and combined with the shipped cue (live only if both say live; in
+the vote the face's liveness is set to 0 when the candidate says not live): the 27 clips every frame (stored boxes,
+largest face), E26 T0 and T1 at 0.5, LFW `L43` and `P640` (boxes from the E25 records), latency per face. Accepted as
+a candidate to recommend if (a) the combination gives at most half of the shipped full-frame replay events at every
+rate; (b) every other attack stays at 0 events; (c) no real clip loses more than 2 points of live share and no clip
+already below 50 % gets worse; (d) LFW live share at most 3 points below the shipped one; (e) on the close and the
+full-frame replay at T1 (0.5) at most half of the shipped events at T1; (f) at most 40 ms per face extra, i5-4570,
+CPU only. Adopting anything is the owner's decision.
+
+**Result** ([log 7zw](benchmarks/m0_baseline.md#7zw-a-second-liveness-cue-two-public-models-on-our-clips-e32-2026-12-17),
+latency in [log 7zx](benchmarks/m0_baseline.md#7zx-yunet-as-the-detector-and-latency-of-the-e32-candidates-e33-2026-12-17)).
+Both candidates pass (a), (b), (d), (e) and (f): combined with the shipped cue they give 0 events on the full-frame
+replay at every rate and on both replays at T1 (0.5), LFW stays within 2 points (`L43` 89.2 and 89.4 % against
+91.1 %), and they add 7.6 to 7.9 ms (`mn3`) and 4.1 to 4.4 ms (facenox) per face. Both fail (c) by far: with `mn3`, 16
+of the 18 real units lose more than 2 points, with facenox all 18; `far_upright_P0` falls from 100 to 9.9 and 36.0 %,
+every backlight clip to 0 %. They stop the replays because they reject this webcam (97 % live on LFW photos, often
+under 10 % on our clean recordings); facenox alone also passes 72 % of a printed photo. **Decision:** neither is
+recommended; no model file or dependency is proposed. A second cue would have to be trained or tuned on webcam
+frames from several people and attack devices, which this project does not have; the backlog item moves down.
+
+## D45. Can YuNet replace the detector modes? (E33, optional)
+
+**Method** (handoff 25, D17 protocol; only after E30 to E32). YuNet (`cv2.FaceDetectorYN`, OpenCV Zoo, MIT). The
+current zoo files (2023mar, 2026may) need OpenCV 4.8 or later, and the ROS distros ship 4.5.4 (humble) and 4.6
+(jazzy), so only the older `face_detection_yunet_2022mar.onnx` (zoo commit `c97242c`) can run in the package; that is
+the one tested, score threshold 0.6, input = the whole 640 by 480 frame. Pass if (a) detection on the E20 families F1,
+F2 and F6 at level 1 is at least that of `small_then_full` (100 %); (b) the five non-full-frame attack parts stay at 0
+events at every rate and the full-frame replay gets no earlier first event than with the shipped detector; (c) at
+most 20 ms per frame at 640 by 480, i5-4570, CPU only; (d) LFW recall on `L43` at least 99.5 %. A pass is a
+recommendation; a new detector mode is the owner's decision.
+
+**Result** ([log 7zx](benchmarks/m0_baseline.md#7zx-yunet-as-the-detector-and-latency-of-the-e32-candidates-e33-2026-12-17)).
+(a) fails narrowly: YuNet finds 1198 to 1200 of 1 200 frames per level (all misses in `backlight_P0`), against
+1 200 for `small_then_full` at base, dim1 and gamma 1.6; at warm it finds 1 200 against 1 150. (b) passes: the five
+clean attack parts stay at 0 events at every rate; the full-frame replay's first event comes later (13.67 against
+12.67 s at 3 fps, 13.30 against 11.60 s at 10 fps), but it gives more events (27 against 15 at 3 fps). (c) passes
+narrowly: median 18.0 to 20.4 ms per 640 by 480 frame over three runs, machine not fully quiet. (d) passes: 99.99 %.
+**Decision:** not recommended, by the rule fixed before the run. Recorded as an option for the owner's backlog: it
+finds far more faces than the shipped `small` input (99.8 against 64.3 % at dim1) at about 4 times its cost, and it
+would need its own safety check on more attack recordings, because the full-frame replay fires more often with it.
