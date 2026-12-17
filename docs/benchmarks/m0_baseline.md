@@ -1674,24 +1674,23 @@ The earlier "7 of 9" (handoff 24) is the sum of the two kinds.
 but the live frames come in longer runs, so with cooldown 0 at every frame the vote fires more often.
 
 **Reach of the context cue: T1 over `m`, and T5** (live share of the mean; in brackets `2.7 V2` / `4 V1SE`).
-| clip | T0 | T1 m 0.25 | T1 m 0.5 | T1 m 1.0 | T5 left | T5 right |
-|---|---|---|---|---|---|---|
-| `far_upright_P0` (good) | 100.0 (95.4 / 100.0) | 100.0 (100.0 / 100.0) | 100.0 (100.0 / 100.0) | 100.0 (95.4 / 100.0) | 100.0 (95.4 / 100.0) | 100.0 (83.0 / 100.0) |
-| `sweep_lossless` (good) | 95.6 (44.8 / 100.0) | 100.0 (100.0 / 95.6) | 100.0 (96.7 / 100.0) | 80.1 (44.8 / 90.1) | 93.4 (44.8 / 100.0) | 64.9 (38.7 / 81.5) |
-| `sweep_tilt` (weak) | 21.5 (7.6 / 45.3) | 99.4 (100.0 / 89.5) | 98.8 (78.5 / 93.6) | 40.1 (7.6 / 69.8) | 21.5 (7.6 / 45.3) | 37.2 (7.6 / 77.9) |
-| `real_cardigan_P0` (weak) | 32.6 (41.3 / 21.7) | 100.0 (100.0 / 100.0) | 100.0 (100.0 / 100.0) | 32.6 (41.3 / 21.7) | 28.3 (32.6 / 19.6) | 19.6 (41.3 / 4.3) |
-| `swap_photo_P0` real (weak) | 60.0 (80.0 / 36.0) | 100.0 (100.0 / 100.0) | 100.0 (100.0 / 100.0) | 60.0 (84.0 / 48.0) | 92.0 (88.0 / 88.0) | 96.0 (92.0 / 92.0) |
-| `spoof_screen_fullframe_P0` (attack) | 53.9 (53.0 / 55.7) | 100.0 (100.0 / 100.0) | 94.8 (90.6 / 96.5) | 63.8 (59.0 / 67.2) | 48.1 (53.1 / 49.7) | 52.3 (51.6 / 49.3) |
-| `spoof_screen_close_P0` (attack) | 0.0 (1.8 / 0.5) | 94.1 (75.7 / 97.8) | 100.0 (99.3 / 99.8) | 3.4 (8.6 / 4.5) | 0.0 (0.2 / 4.1) | 0.0 (2.9 / 0.5) |
-| `spoof_photo_P0` (attack) | 0.0 (0.0 / 0.0) | 1.8 (0.0 / 42.1) | 0.0 (0.0 / 0.3) | 0.0 (0.0 / 0.0) | 0.0 (0.0 / 0.0) | 0.0 (0.0 / 0.0) |
+| clip | T0 | T1 m 0.25 | T1 m 0.5 | T1 m 1.0 | T5 left | T5 right | crop reach, box widths (`2.7 V2` / `4 V1SE`) |
+|---|---|---|---|---|---|---|---|
+| `far_upright_P0` (good) | 100.0 (95.4 / 100.0) | 100.0 (100.0 / 100.0) | 100.0 (100.0 / 100.0) | 100.0 (95.4 / 100.0) | 100.0 (95.4 / 100.0) | 100.0 (83.0 / 100.0) | 0.85 / 1.34 |
+| `sweep_lossless` (good) | 95.6 (44.8 / 100.0) | 100.0 (100.0 / 95.6) | 100.0 (96.7 / 100.0) | 80.1 (44.8 / 90.1) | 93.4 (44.8 / 100.0) | 64.9 (38.7 / 81.5) | 0.85 / 1.50 |
+| `sweep_tilt` (weak) | 21.5 (7.6 / 45.3) | 99.4 (100.0 / 89.5) | 98.8 (78.5 / 93.6) | 40.1 (7.6 / 69.8) | 21.5 (7.6 / 45.3) | 37.2 (7.6 / 77.9) | 0.85 / 1.50 |
+| `real_cardigan_P0` (weak) | 32.6 (41.3 / 21.7) | 100.0 (100.0 / 100.0) | 100.0 (100.0 / 100.0) | 32.6 (41.3 / 21.7) | 28.3 (32.6 / 19.6) | 19.6 (41.3 / 4.3) | 0.65 / 0.65 |
+| `swap_photo_P0` real (weak) | 60.0 (80.0 / 36.0) | 100.0 (100.0 / 100.0) | 100.0 (100.0 / 100.0) | 60.0 (84.0 / 48.0) | 92.0 (88.0 / 88.0) | 96.0 (92.0 / 92.0) | 0.85 / 0.88 |
+| `spoof_screen_fullframe_P0` (attack) | 53.9 (53.0 / 55.7) | 100.0 (100.0 / 100.0) | 94.8 (90.6 / 96.5) | 63.8 (59.0 / 67.2) | 48.1 (53.1 / 49.7) | 52.3 (51.6 / 49.3) | 0.77 / 0.77 |
+| `spoof_screen_close_P0` (attack) | 0.0 (1.8 / 0.5) | 94.1 (75.7 / 97.8) | 100.0 (99.3 / 99.8) | 3.4 (8.6 / 4.5) | 0.0 (0.2 / 4.1) | 0.0 (2.9 / 0.5) | 0.85 / 1.04 |
+| `spoof_photo_P0` (attack) | 0.0 (0.0 / 0.0) | 1.8 (0.0 / 42.1) | 0.0 (0.0 / 0.3) | 0.0 (0.0 / 0.0) | 0.0 (0.0 / 0.0) | 0.0 (0.0 / 0.0) | 0.79 / 0.79 |
 
-Between `m` 0.5 and 1.0 the effect almost disappears, so the cue does not reach far. At `m` 1.0 the `2.7 V2` model
+Between `m` 0.5 and 1.0 the effect almost disappears. This is bounded by the crop (last column, median reach from the effective-crop table below): where a crop ends before 1.0 box widths, replacing from 1.0 cannot change what the model sees, so the T1 `m` 1.0 column says only that nothing beyond 1.0 is seen, not that the cue lies no further out. At `m` 1.0 the `2.7 V2` model
 gives exactly its T0 value on five of the eight clips (`far_upright_P0` 95.4, `sweep_lossless` 44.8, `sweep_tilt` 7.6,
 `real_cardigan_P0` 41.3, `spoof_photo_P0` 0.0) and is within 7 points on the other three. Its crop reaches about 0.85
 box widths beyond each side of the box (2.7 times the box), less where the crop is capped, so at `m` 1.0 it sees
 almost only original pixels. The `4 V1SE` crop reaches about 1.5 box widths and still moves at `m` 1.0 (`sweep_tilt`
-45.3 to 69.8 %). The cue that decides the weak clips and the close replay lies between about 0.5 and 1 box width from
-the face edge. Shifting the whole frame (T5) leaves the good and attack clips near T0, except `sweep_lossless` with
+45.3 to 69.8 %). Within the crop, the part that decides the weak clips and the close replay is the outer part of the crop, from about 0.5 box widths to the crop edge (0.65 to 0.85 on large faces) (corrected after review, handoff 26). `sweep_tilt` still moves at `m` 1.0 (40.1 %) because its `4 V1SE` crop reaches 1.5 box widths. Shifting the whole frame (T5) leaves the good and attack clips near T0, except `sweep_lossless` with
 the right shift (95.6 to 64.9 %). It changes the weak clips both ways (`swap_photo_P0` real part 60 to 92 and 96 %,
 `real_cardigan_P0` 32.6 to 28.3 and 19.6 %), so where the face sits in the frame matters for some recordings.
 
@@ -1834,8 +1833,8 @@ every 5th frame. Live share = faces 85 px or wider at stored liveness 0.5 or mor
 statistics only).
 
 **Where the ring lies** (added after review, handoff 25). The ring is the square of 1.6 box widths around the box
-centre minus the box, so it covers the first 0.3 box widths beyond the box edge. E26 places the decisive pixels
-between 0.5 and 1.0 box widths (to the crop edge on large faces), so E28 measured brightness closer to the face than
+centre minus the box, so it covers the first 0.3 box widths beyond the box edge. E26 places the decisive pixels in
+the outer part of the crop, from about 0.5 box widths to the crop edge (0.65 to 0.85 on large faces), so E28 measured brightness closer to the face than
 that band. The null result holds for the ring; E30 measures in the band.
 
 | real unit | faces 85 px+ | live share | face luma | ring | face minus ring | face width |
