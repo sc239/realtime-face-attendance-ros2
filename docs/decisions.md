@@ -1838,6 +1838,15 @@ changes with the clothing, so the lead stays a hypothesis that this design canno
 detector only on teal at 3 and 10 fps. Decision: a README sentence on clothing, worded as one person and two clips; no
 product code. Rejected: naming brightness spread as the cause (not separable here); camera-placement advice from L2
 (it failed).
+
+**Cautions (added after review, handoff 29).** (i) Replacing pixels by replicated edges also gave 100 % on the close
+screen replay in E26, so "B-bottom replaced gives 100 %" shows that the models are sensitive to that region, not that
+clothing is the cue; the clothing result rests on L1 alone (E39, D59, tests colour against edges). (ii) The practical
+result is stronger than the live shares: with the shipped detector and vote P0 is logged on none of the three clips,
+the teal one included (live 70.6 %, but no streak reaches a mean liveness of 0.6). The README sentence now says that
+clothing can keep a real, enrolled person from ever being logged. On the teal clip the live share falls from 92 to 64
+to 36 % over the thirds while face width (207, 204, 205 px), face luma (70.8, 71.5, 71.1) and median yaw and pitch
+(within 2 degrees) hardly change (log 7zzc).
 ## D56. Does 5-picture enrolment still help when the pictures are alike? (E38, offline, no product code)
 
 **Context.** E35 and E36 drew the 5 pictures from 60 s of `pose_grid_P0`; the proposed enrol service takes 5 frames in
@@ -1867,7 +1876,8 @@ a 5 s enrolment. A service that wants it would have to collect pictures spread o
 different poses (as the 60 s of `pose_grid_P0`), which is untested as an enrolment procedure; the proposal says so.
 This also supports D54's preference for the minimum. Rejected: keeping "5 frames in about 5 s with small head turns".
 
-**Note (handoff 29).** Judging 5 s windows by the absolute D52 selection rule, which was calibrated on 60 s of
+**Note (handoff 29).** E38b (D57) found the 5-picture rule worse than today's single picture in 4 of 6 windows, so the
+decision above stands. Judging 5 s windows by the absolute D52 selection rule, which was calibrated on 60 s of
 `pose_grid_P0`, was the reviewer's choice in handoff 28. For the question whether a 5 s enrolment is acceptable,
 E38b (D57) replaces it with a comparison against today's enrolment in the same window. The numbers above stand.
 
@@ -1892,6 +1902,14 @@ relative: in the same window, is "5 pictures at the stricter tolerance" worse on
   stranger shares slightly. Fail: D56 stands as written.
 - Rejected: a per-draw paired rule (five draws per window are too few for a paired criterion); a reference at 0.55
   (not what ships).
+
+**Result D57** ([log 7zze](benchmarks/m0_baseline.md#7zze-five-alike-pictures-against-todays-enrolment-in-the-same-window-e38b-2026-12-17)). The minimum of 5 pictures at 0.525 passes in 2 of 6 judged windows
+(`far_upright_P0` and `pose_grid_P0` 45 s) and fails in 4: its lowest unit is 5.1 to 12.1 points below shipped in the
+same window (rule: at most 3), and in `pose_grid_P0` 30 s its clean pass is 3.1 points below and it has 3 more degraded
+levels. The centroid at 0.510 passes in none. **The rule is not acceptable for 5 s enrolment; D56 stands as written.**
+Five alike pictures at the stricter tolerance lose genuine frames against today's single picture at 0.6, mostly in the
+hardest recording (backlight). P1 shows the same (E39a, D58): 5 frames of `enroll_P1` at 0.525 give 94.8 % pooled and
+69.4 % in the lowest segment against 96.3 % and 76.5 % for the single service frame.
 
 ## D58. P1: enrolment and evaluation (method, fixed 2026-12-17 before any P1 clip is run)
 
@@ -1941,6 +1959,36 @@ mounted read-only and not touched. Clips (by `ffprobe`: 640 by 480, 30 fps): `en
 - Rejected: the friend runner's old commit (not what ships); enrolling from the first usable frame (a service call does
   not come at the first frame); embedding every P0 frame up front.
 
+**Result D58** ([log 7zzf](benchmarks/m0_baseline.md#7zzf-p1-the-second-person-enrolment-genuine-side-cross-test-and-enrolment-sources-2026-12-17)). **Security-relevant: P0 and P1 are two different real people, and at the shipped
+tolerance 0.6 each is logged as the other when only the other is enrolled.**
+- Enrolment: frame at 2.50 s, face 200 px. The enrol step reported that P0 was already within the tolerance (distance
+  0.599; the service would have added "Warning: also close to swarnava"). Any other single frame of `enroll_P1` gives
+  95.4 to 98.5 % pooled recognition (the service frame 96.3 %).
+- Genuine side: P1 is logged on all three clips at 3 fps, 10 fps and every frame (first event 1.5 to 1.9 s; on
+  `walk_in_P1` 1.33 s and 1.80 s after he enters at 3 and 10 fps, 12.0 s at every frame). Live share 86.6 to 100 %;
+  recognised share at 0.6 99.7 % (`far_upright_P1`) and 89.8 % (`walk_in_P1`; 76.5 % while he looks around, 12 to 30 s,
+  where `small` finds the face in 75.6 % of frames). In `far_upright_P1` he stays recognised at every distance
+  (97.5 to 100 % per width bin down to under 70 px); below 85 px, reached between 30 and 40 s, liveness gives no verdict.
+- Cross test, P1 against P0 alone (today's roster): at 0.6 P1 is logged as P0 on `far_upright_P1` (22 / 71 / 240
+  events with cooldown 0 at 3 fps / 10 fps / every frame) and `enroll_P1` (3 / 10 / 28), not on `walk_in_P1`; at 0.55
+  and 0.5 never (smallest distance 0.544). P0 against P1 alone: at 0.6 P0 is logged as P1 in 14 of the 18 real units
+  (685 / 2 639 / 8 000 events in all) and on the teal lens clip; at 0.55 still in 9 units (78 / 383 / 1 326); at 0.5 in
+  none (smallest distance 0.463). With both enrolled no P0 frame is named P1, and 3 of 2 910 P1 frames are named P0.
+- E39a: 5 frames of `enroll_P1` 1 s apart are worse than the single frame (see D57). 5 frames of `walk_in_P1` 12 to
+  30 s, 3 s apart (spread over pose and time): minimum at 0.525 100.0 % pooled, lowest segment 99.7 %, against 99.7 %
+  and 98.0 % for the service frame on the same test frames; a single random frame from that window is unreliable
+  (8.9 to 99.9 % over the 5 draws).
+- P1 as real units: live 86.6 to 100 %, lower-sector spread 8.4 to 32.6, face 6 to 46 grey levels darker than its ring.
+  facenox below -8.5: 0.0 to 0.1 % of frames.
+- D54 interim: the spread enrolment (c) meets the P1 bar (100.0 / 99.7), the 5 s enrolment (b) does not (94.8 / 69.4);
+  A is not available, so D54 stays undecided.
+**Decision (docs only).** The README states the two-person result next to the LFW numbers: one pair of people, so it
+does not say how common this is, but it is the first measurement of real people at the camera and it fails at 0.6 in
+both directions and at 0.55 in one. Changing `match_tolerance` is the owner's decision; the evidence is in D38, D47 and
+here (0.5 had no false name in either direction on this pair, and P1's genuine recognition at 0.5 is 97.1 % on
+`far_upright_P1` and 83.4 % on `walk_in_P1`). Rejected: calling 0.55 safe (9 of 18 units still log the wrong name);
+calling P1 a look-alike outlier (one pair cannot tell).
+
 ## D59. Is it the colour of the top or the boundary below the face? (E39, synthetic, no product code)
 
 **Context.** L1 holds (D55), and replacing the region below the face lifts both black clips to 100 %, but that
@@ -1964,6 +2012,19 @@ the face, on the same frames. Fixed on 2026-12-17 before any run.
   attack events is recorded as a hole, not as a fix.
 - Rejected: scaling the Y channel only (changes the saturation of dark clothing unpredictably); changing the face.
 
+**Result D59** ([log 7zzh](benchmarks/m0_baseline.md#7zzh-colour-or-boundary-below-the-face-e39-synthetic-2026-12-17)). The control reproduces the stored live shares (largest difference 5e-7) and the
+stored full-frame events (15 / 31 / 37). **H-edge holds:** a flat region of the same mean colour (F) lifts the black
+clips from 2.0 and 0.0 % to 100.0 and 98.7 %, a blur (G) to 100.0 % both. **H-dark does not hold:** darkening the teal
+top does not lower its live share, it raises it (67.5 to 92.1 % at x0.35, 97.4 % at x0.5), although brightening the
+black tops x2.5 also lifts them (to 93.4 and 77.5 %). So it is not the darkness of the top as such; edges and texture
+below the face matter. **Hole, not fix:** F and G also add full-frame replay events (37 to 187 and 224 at every frame),
+as do the darkening factors (to 78 to 126); x1.5 and x2.5 reduce them (to 0 to 4). The close replay and the photo stay
+at 0 in every variant. **Decision:** no product code and no new README advice: the change that rescues the black clips
+(a flat, featureless region below the face) also helps the full-frame replay, so "wear plain clothing" cannot be given
+as advice without a test on attacks too. The README keeps its clothing sentence (one person, two clips). The x2.5 row
+(real clips up, replay down) is recorded, not pursued: synthetic, three clips. Rejected: reading x2.5 as "wear light
+clothing" (H-dark failed on the teal clip).
+
 ## D60. The two dark clips (method, fixed 2026-12-17 before either is evaluated)
 
 **Context.** Handoff 21 fixed the decision table; E20 (gamma 2.2 and 3.0) and E26 (T4 x0.5) predicted that a close
@@ -1986,3 +2047,32 @@ replay in the dark logs the person. Clips (by `ffprobe`: 640 by 480, 30 fps): `r
   frame; T4 x0.5: 3/3/9 at 3, 10 fps and every frame).
 - Rejected: judging the attack only from 3 s on with the shipped cooldown (cooldown 0 counts every streak that would
   fire).
+
+**Result D60** ([log 7zzg](benchmarks/m0_baseline.md#7zzg-the-two-dark-clips-a-real-close-screen-replay-in-a-dark-room-2026-12-17)). **Outcome B, security-relevant: the real close iPad replay logs P0 in a dark
+room**, in both detector modes, first at 10.4 to 10.7 s; with cooldown 0, 3 / 15 / 38 events at 3 fps / 10 fps / every
+frame. The simulation was right that it happens, though not about why: the screen lights its own face (face grey 75 to
+77, against 32 to 36 for the real face in the same room and 54 and 38 in the simulation), and 15 to 17 % of the fake
+faces are judged live. `real_dark_P0` tests the hazard (face grey 35.6, below 70); P0 is logged in the dark with
+`small_then_full` at 1.5 to 1.7 s, with `small` only at 10 fps and every frame (4.0 to 4.3 s; `small` finds the face in
+18.9 % of frames). The recording holds 402 frames over 40 s. The strict profile of D31 cuts the attack to 0 / 0 / 3
+events and keeps the real person logged; `min_mean_liveness` 0.85 gives 0 events and keeps the real person logged
+(with `small_then_full` at every rate, with `small` at 10 fps and every frame). E21 `L_min` recomputed with the dark
+clips: no darkness floor can work, because the replay faces are brighter than the real dark face (p10 61 against a median
+of 32 to 36); no gate is proposed. C0 with `real_dark_P0` as target matches F1 level dim1 (detection 15.7 against 25.5 %,
+live 100 % both). **Decision (docs only):** the README limitation now says that a real screen replay in a dark room
+logged the person, with these numbers; no detector improvement for darkness (handoff 21, B); autogain is not tested. The
+0.85 setting and the strict profile stay documented options for the owner. Rejected: a darkness gate (it would block
+the real person first).
+
+## D61. Roadmap proposal: a liveness check at enrolment (docs only, not built)
+
+**Context.** D55 showed that a real person can be enrolled and then never logged, with no message. Fixed 2026-12-17.
+**Proposal (owner decides; it changes the enrol service).** When the enrol service takes its picture it also reports the
+liveness score of that face and the face width and brightness, and warns (or refuses) if the score is below 0.5, the
+face is under 85 px, or the face is very dark. It also already warns when the new face is within the tolerance of
+somebody enrolled (D58 shows this warning firing for P1 at 0.599).
+**Method of a test (before building).** Enrolment frames from the three lens clips, `enroll_P1` and the stored real
+recordings: for each candidate enrolment frame, its liveness score, and whether that person is then logged in the rest
+of the recording with shipped settings. Report how often the warning fires for a person who is then never logged, and
+how often for people who are. **Risk:** the warning needs a test on more than two people; a warning that fires often for
+people who do get logged teaches users to ignore it. Rejected: building it now (no owner decision; two people).
