@@ -1514,9 +1514,17 @@ replay at every rate and on both replays at T1 (0.5), LFW stays within 2 points 
 91.1 %), and they add 7.6 to 7.9 ms (`mn3`) and 4.1 to 4.4 ms (facenox) per face. Both fail (c) by far: with `mn3`, 16
 of the 18 real units lose more than 2 points, with facenox all 18; `far_upright_P0` falls from 100 to 9.9 and 36.0 %,
 every backlight clip to 0 %. They stop the replays because they reject this webcam (97 % live on LFW photos, often
-under 10 % on our clean recordings); facenox alone also passes 72 % of a printed photo. **Decision:** neither is
+under 10 % on our clean recordings); facenox alone also passes 72 % of a photo on a phone (corrected 2026-12-17: not a printed photo). **Decision:** neither is
 recommended; no model file or dependency is proposed. A second cue would have to be trained or tuned on webcam
 frames from several people and attack devices, which this project does not have; the backlog item moves down.
+
+**Threshold-free numbers** (added 2026-12-17, E32b, D48). Frame-level AUC, real webcam against replay: `mn3` 0.784,
+facenox 0.924; against phone photos 0.963 and 0.661. Both score our webcam faces far below LFW photos (medians 0.10
+against 1.00, and -1.2 against 9.0), so the published threshold sits inside the real webcam distribution: an offset or
+domain shift, not only a weak cue. **For `mn3` D44 is closed: its frame-level AUC on our webcam clips is below 0.8.**
+For facenox the AUC is above 0.8; a threshold fitted on P0 clips would have to be tested on the friend clips as a
+hold-out before anything is claimed, and it would still have to stop phone photos, which it separates poorly (0.661).
+What was learned: neither model, at any threshold, is a drop-in second cue; facenox is the only one worth a retest.
 
 ## D45. Can YuNet replace the detector modes? (E33, optional)
 
@@ -1588,6 +1596,12 @@ are the pixels the liveness model sees in that frame type, but they are not a re
   share), p from the t approximation, threshold 0.05 / 20 = 0.0025 (the handoff's correction; there are 10 tests, so
   it is conservative). Survivors are named.
 
+**Result D46** ([log 7zy](benchmarks/m0_baseline.md#7zy-does-the-lead-below-the-face-replicate-on-lfw-e34-2026-12-17)).
+`L43`: not testable (0 images with the band inside the frame). `P640`: 12 241 images of 5 411 people, but the lower
+sector is replicated edge pixels in all but 5. (i) +4.2 points between the extreme deciles, not monotonic; (ii) AUC
+0.542; (iii) rank 14 of 18, +0.001. **Not replicated; the E30 lead is treated as a product of many comparisons.** The
+secondary statistics that pass p < 0.0025 have |rho| <= 0.07. The lens clips (D49) remain the only test of a real torso.
+
 ## D47. Several enrolment pictures against the tolerance (E35, offline, no product code)
 
 **Context.** A9 and the evidence for the owner's tolerance decision: with k pictures per person (distance = minimum
@@ -1624,6 +1638,17 @@ more degraded levels below 90 % than the reference. Among acceptable cells I rec
 per-person false match at 30 enrolled. Several pictures per person would change the enrol service (product code):
 this delivers evidence and a one-page proposal, nothing is built. The tolerance default remains the owner's decision.
 
+**Result D47** ([log 7zz](benchmarks/m0_baseline.md#7zz-several-enrolment-pictures-against-the-tolerance-e35-2026-12-17)).
+At a fixed tolerance each extra picture adds look-alikes (0.6, 30 enrolled: 14.0, 25.3 and 32.2 % for k = 1, 3, 5).
+With 5 pictures, 0.55 keeps 99.9 % of clean genuine frames (lowest unit 98.2 %) and no degraded level below 90 %,
+against 98.7 %, 91.3 % and 5 levels for the shipped single picture at 0.6, while the stranger share at 30 enrolled
+falls from 14.0 to 8.1 %. **By the rule fixed before the run, the recommendation is 5 pictures per person at tolerance
+0.55**, as one change: 0.55 with one picture fails the rule (one unit at 66 %), and 5 pictures at 0.6 more than
+double the look-alikes. Nothing is built: the enrol service would change (proposal in
+[docs/proposal_several_pictures.md](proposal_several_pictures.md)), and the default is the owner's decision after the
+friend clips (a second genuine person, strangers at the camera with the vote). Rejected: 0.5 at any k (6 or more
+degraded levels below 90 %); recommending by stranger share alone.
+
 ## D48. Threshold-free numbers for the two E32 candidates (E32b, analysis only)
 
 **Context.** E32 (D44) rejected `anti-spoof-mn3` and `facenox` by rule (c) at their published thresholds. Handoff 26
@@ -1640,6 +1665,9 @@ model run.
 - Rule (handoff): if the frame-level AUC on our webcam clips is below 0.8 for a candidate, D44 is closed for it with
   that sentence. If above, D44 records that a threshold fitted on P0 clips would have to be tested on the friend clips
   as a hold-out.
+
+**Result D48.** See the addition to D44: `mn3` closed (AUC 0.784 < 0.8); facenox 0.924, a hold-out on the friend clips
+is required before any claim.
 
 ## D49. Predictions for the three lens clips, fixed before the clips exist (2026-12-17)
 

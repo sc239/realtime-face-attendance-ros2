@@ -46,6 +46,9 @@ results [depend on the scene](#known-limitation-scene-dependence), [recognition 
 are measured on still photos only, and the [detector input](#detector-input-optional) trades missed faces against
 faster logging of screen replays.
 
+A one-page [evaluation summary](docs/evaluation_summary.md) explains how this was evaluated, what was found and what
+was rejected.
+
 ## Architecture
 
 ```mermaid
