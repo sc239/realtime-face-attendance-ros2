@@ -2837,7 +2837,7 @@ one random image of X, mean of 5 draws):
 | 0.55 | 0.00 | 0.00 | 1.12 | 74.08 | | 13.01 (99.76) |
 | 0.5 | 0.00 | 0.00 | 0.00 | 15.11 | | 0.12 (99.76) |
 
-Readings: E40 by the fixed rule "ordinary pair" (P1 to P0 0.1 points under the 99th percentile); D73's fixed rule is
+Readings: E40 a near look-alike pair (P1 to P0 0.1 point under the 99th percentile, so formally the fixed rule's second branch, whose label is misleading here; wording corrected in D63); D73's fixed rule is
 degenerate (both medians 0); on the means webcam frames are not closer to strangers, and P1 ranks above 99.76 % of LFW
 people as a match for P0: a near look-alike pair.
 
@@ -2988,3 +2988,110 @@ frames as the dlib numbers. Private script `h30_s3.py`, about 25 min of CPU for 
 | P0 lowest unit | 93.2 % | 74.0 % |
 | P1 pooled pass (service picture; 2 741 frames) | 96.3 % | 95.2 % |
 | time per 200 px face (median of 50) | 241.0 ms | 19.9 ms (with the landmarks) |
+
+## 7zzs. The streak distance cap under stress (E49, 2026-12-18)
+
+Method D74, fixed in commit `0687d0f` before the run. Streak mean match distance at firing, shipped vote, cooldown 0,
+3 fps, 10 fps and every frame; each person's material against a set holding only the picture; a picture is not tested on
+its source clip. Private script `h31_e49.py` (the reimplemented voter is checked against `ev.simulate_voter`).
+| person | picture | genuine streaks | max genuine mean | min false mean | false below genuine |
+|---|---|---|---|---|---|
+| P0 | shipped enrolment | 20 400 | 0.505 | 0.573 | no |
+| P0 | `far_upright_P0` 0.00 s | 18 311 | 0.490 | 0.562 | no |
+| P0 | `sweep_lossless` 0.00 s | 18 934 | 0.566 | 0.504 | **yes** |
+| P0 | `pose_grid_P0` 0.00 s | 18 923 | 0.521 | 0.544 | no |
+| P0 | `accessories_P0` 0.63 s | 18 547 | 0.568 | 0.569 | no |
+| P1 | service 2.50 s | 1 488 | 0.394 | 0.518 | no |
+| P1 | E40 min 3.57 s | 1 480 | 0.452 | 0.513 | no |
+| P1 | E40 median 4.53 s | 1 488 | 0.412 | 0.515 | no |
+| P1 | E40 max 2.20 s | 1 507 | 0.449 | 0.554 | no |
+| P1 | random 0.97 s | 1 487 | 0.397 | 0.546 | no |
+
+Genuine means above 0.45 (shipped picture): `accessories_P0` 161 streaks (26.5 to 32.4 s), `tilt_nolamp_glasses_P0` 446
+(23.2 to 38.1 s), `pose_grid_P0` 17 (41.8 to 42.3 s); none for any P1 picture. LFW (152 people, 22 952 ordered pairs,
+99th percentile of the pair share 20.0 %, 225 look-alike pairs; 200 streaks of 8 per pair and draw): share of streaks
+with mean at most 0.45 / 0.50 / 0.55: look-alike pairs 0.48 / 3.01 / 21.10 % (198 000 streaks), all pairs 0.19 / 1.30 /
+8.87 % (628 000). Rule: (i) P0 1 of 5, P1 5 of 5; (ii) fails for the `sweep_lossless` picture; (iii) 3.01 % against 2 %.
+(i) needs a cap of at least 0.570, (iii) at most 0.485: no cap passes.
+
+## 7zzt. Enrolment look-alike warning (E48, 2026-12-18)
+
+Method D75, fixed in commit `0687d0f` before the run. 152 LFW people, 22 952 ordered pairs, 245 confusable (pair share
+at 0.6 at least 20 %); distance between one random image of each, 5 draws. Private script `h31_e49.py`.
+| t | 0.55 | 0.58 | 0.60 | 0.62 | 0.64 | 0.65 | 0.66 | 0.67 | 0.68 | 0.70 | 0.72 | 0.75 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| sensitivity % | 12.9 | 26.3 | 38.4 | 50.6 | 63.8 | 70.2 | 75.9 | 79.9 | 84.0 | 90.7 | 94.4 | 97.9 |
+| all pairs flagged % | 0.17 | 0.41 | 0.72 | 1.30 | 2.26 | 2.94 | 3.78 | 4.80 | 6.07 | 9.50 | 14.00 | 23.03 |
+
+No t reaches 90 % at 5 % flagged; best point 0.67. P0 and P1 (0.599) are flagged from t 0.60.
+
+## 7zzu. What the E43 counts hide (E43b, 2026-12-18)
+
+Method D76, fixed in commit `0687d0f` before the run. Stored E43 material. Private script `h31_e43b.py`.
+| replay, cell | first log s, 3 / 10 fps / every (cooldown 300 s) | events, cooldown 0, 3 / 10 / every |
+|---|---|---|
+| dark close, `small` or `small_then_full` shipped | 10.67 / 10.40 / 10.40 | 3 / 15 / 38 |
+| dark close, mean 0.85 (either input) | none | 0 / 0 / 0 |
+| dark close, strict (either input) | none / none / 21.60 | 0 / 0 / 3 |
+| full frame, `small` shipped | 12.67 / 11.60 / 11.53 | 15 / 31 / 37 |
+| full frame, `small_then_full` shipped | 12.00 / 5.60 / 11.53 | 22 / 47 / 36 |
+| full frame, 0.85 or strict (either input) | none | 0 / 0 / 0 |
+
+Faster by more than 1.0 s against shipped-`small` (`small_then_full` shipped): `sweep_dim` 6.33 to 2.33 s (3 fps) and
+5.50 to 1.80 s (10 fps), `accessories_P0` 3.33 to 1.67 s (3 fps), `tilt_lamp_glasses_P0` 4.67 to 2.67 s (3 fps),
+`real_dark_P0` 4.30 to 1.50 s (10 fps); gained `real_dark_P0` at 3 fps (1.67 s). The other cells: see the private
+report. 4.8 fps, five phase offsets, first log s (both detector inputs give the same unless noted): `walk_in_P1` 10.43 /
+7.97 / 5.30 / 5.13 / 6.00 (spread 5.30, flagged); `sweep_lossless` and `sweep_stream` 1.67 to 1.83 (0.17);
+`tilt_lamp_glasses_P0` 3.77 / 1.73 / 2.40 (2.17 with `small_then_full`) / 2.23 / 3.73 (3.50) (2.03).
+
+## 7zzv. The 2.7 V2 model alone (E44b, 2026-12-18)
+
+Method D77, fixed in commit `0687d0f` before the run. V2 live share per second from the stored E44 rows; pooled table
+rescored on the E43 boxes (both models). Private script `h31_e44b.py`, about 10 min of CPU.
+| covariate | teal 0 to 15 s (raw / diff) | `walk_in_P1` 4 to 12 s | `sweep_dim` 5 to 30 s |
+|---|---|---|---|
+| frame R over B | -0.77 / -0.40 | -0.51 / -0.71 | +0.19 / +0.13 |
+| frame luma | -0.70 / +0.13 | +0.02 / -0.32 | -0.09 / -0.33 |
+| face luma | +0.19 / -0.61 | +0.32 / +0.32 | -0.51 / -0.36 |
+| face R over B | -0.15 / -0.20 | -0.63 / -0.79 | +0.51 / +0.03 |
+| face sharpness | -0.39 / -0.03 | +0.37 / +0.46 | +0.40 / +0.23 |
+| background sharpness | -0.01 / +0.09 | -0.24 / -0.32 | -0.10 / -0.36 |
+| face width | +0.17 / +0.13 | +0.41 / +0.75 | -0.01 / +0.35 |
+| box centre y | +0.20 / +0.58 | -0.34 / -0.14 | +0.53 / +0.14 |
+
+No covariate passes the reading (all 16 in the private report). Pooled V2 / V1SE live share by face luma, faces of 85 px
+or more (n):
+| group | 30 to 40 | 40 to 50 | 50 to 60 | 60 to 70 | 70 to 80 | 80 to 90 | 90 to 100 |
+|---|---|---|---|---|---|---|---|
+| P0 real | 100 / 98 (425) | 96 / 98 (85) | 81 / 94 (1 626) | 70 / 89 (3 251) | 75 / 80 (1 945) | 46 / 69 (380) | (1) |
+| P1 | 41 / 100 (305) | 38 / 98 (695) | 78 / 96 (746) | 86 / 100 (350) | (5) | (4) | (2) |
+| replay fakes | (0) | (4) | 67 / 22 (81) | 53 / 11 (228) | 42 / 11 (651) | 23 / 3 (358) | 19 / 11 (188) |
+
+Replay fakes brighter than 100: 1 601. Luma reading not reached (P0 40 to 50 and P1 70 to 80 under 100 faces).
+
+## 7zzw. Which BLAS dlib uses (S2b, 2026-12-18)
+
+Method D78, fixed in commit `0687d0f` before the run. `ldd` on `_dlib_pybind11` in fa-dev: `libblas.so.3` and
+`liblapack.so.3`, alternatives pointing to the reference BLAS (`blas/libblas.so.3.12.0`). Throwaway container from the
+same image, removed after the run; private scripts `h31_s2b.py`, `s2b.sh`. One 200 px face of `enroll_P1`, 5 warm-up
+calls, median of 50 (i5-4570, CPU only, 4 CPUs for the container; GNOME Resources and a browser open):
+| BLAS | threads | ms per face (p10 to p90) |
+|---|---|---|
+| reference (shipped image) | 1 | 239.7 (239.2 to 240.5) |
+| OpenBLAS 0.3.26 pthread | 1 | 22.0 (21.7 to 22.6) |
+| OpenBLAS 0.3.26 pthread | 4 | 18.6 (18.1 to 20.8) |
+
+Agreement on 500 faces: largest L2 difference 1.4e-6, median 9.3e-7.
+
+## 7zzx. SFace: lowest unit, cross test and look-alike rank (S3b, 2026-12-18)
+
+Method D79, fixed in commit `0687d0f` before the run. Alignment as S3; every face of the 18 P0 units embedded (about
+15 min of CPU), second LFW pool embedded. Private script `h31_s3b.py`.
+| | SFace at 0.6725 | dlib at 0.6 |
+|---|---|---|
+| lowest P0 unit (E35 draws) | `backlight_P0` 66.2 to 74.0 % (4 draws), `accessories_P0` 94.6 % (1) | 88.6 to 100 % on the same frames |
+| P0 units logged as P1, 3 / 10 fps / every | 4 / 4 / 5 | 14 / 14 / 14 |
+| P1 clips logged as P0 (5 P0 pictures) | 0 for every picture | 0 to 2 |
+| P0 to P1 share [LFW rank] | 0.2 % [92.08] | 72.9 % [99.82] |
+| P1 to P0 share [LFW rank] | 0.0 % [0.00] | 10.8 % [98.19] |
+| LFW 99th percentile | 14.0 % | 20.0 % |

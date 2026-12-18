@@ -384,8 +384,14 @@ full-frame events). So 0.85 is an option for a place where a wrong entry matters
   tolerance and enrolment combination tested kept both of us recognised and separated us
   ([log 7zzl](docs/benchmarks/m0_baseline.md#7zzl-decision-sheet-for-match_tolerance-and-enrolment-e41-2026-12-18)).
   Offline, an optional cap on the mean match distance of the whole streak (0.50) removed every wrong log of this pair
-  and delayed no real one; it is a proposal for the owner, not shipped
-  ([log 7zzk](docs/benchmarks/m0_baseline.md#7zzk-a-cap-on-the-mean-match-distance-of-a-streak-e42-2026-12-18)).
+  and delayed no real one ([log 7zzk](docs/benchmarks/m0_baseline.md#7zzk-a-cap-on-the-mean-match-distance-of-a-streak-e42-2026-12-18)),
+  but it did not hold up under stress: with other enrolment pictures of me, real streaks reached 0.57 and in one case
+  came closer than the wrong ones, and 3 % of simulated look-alike streaks from LFW stayed under 0.50, so no single cap
+  value passed. It is not shipped and not recommended as it stands
+  ([log 7zzs](docs/benchmarks/m0_baseline.md#7zzs-the-streak-distance-cap-under-stress-e49-2026-12-18)).
+- **Enrolment has no access control:** anyone who can reach the ROS network can call the enrol service and add a person,
+  or replace a stored picture under an existing name, without any message to the operator. Run the node only on a
+  network you control.
 - **More people enrolled, more look-alikes:** the chance that a stranger photo is within 0.6 of at least one enrolled
   person grows with the roster: 4.9 % with 10 people and 13.7 % with 30 (9.8 to 17.5 % from one random roster to
   another), against 1.0 % and 3.2 % at tolerance 0.55. This describes the shipped default, measured on single LFW
