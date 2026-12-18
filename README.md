@@ -355,7 +355,7 @@ at every frame rate. The price: of 15 recordings of a real person, one was never
 dim light was not logged at 3 frames per second, and one was logged after 21.7 s instead of 4.7 s. It was chosen on the
 same recording it is judged on and is not checked on a second device, so it is not the default. On the dark-room
 replay it also gave 0 wrong entries, and the real person in the dark room was still logged (with
-`detector_input: small_then_full` at every frame rate). With a second real person it cost more: of his three clips, one
+`detector_input: small_then_full` at every frame rate). With a second real person it cost more: of P1's three clips, one
 was never logged at 3 or 10 frames per second and one only after 15.5 to 17 s instead of under 2 s; the strict profile
 of D31 costs the same. `detector_input: small_then_full` with the shipped vote does not help against either replay (more
 full-frame events). So 0.85 is an option for a place where a wrong entry matters more than a slow or missed one
@@ -373,7 +373,7 @@ full-frame events). So 0.85 is an option for a place where a wrong entry matters
   ([log 7zz](docs/benchmarks/m0_baseline.md#7zz-several-enrolment-pictures-against-the-tolerance-e35-2026-12-17)).
 - **Two real people at the camera:** with a second person (P1, three clips) the shipped tolerance 0.6 failed in both
   directions. With only P1 enrolled, I (P0, not enrolled) was logged as P1 in 14 of 18 recordings; with only me
-  enrolled, P1 was logged as me in 2 of his 3 clips. At 0.55 I was still logged as P1 in 9 of 18 recordings, and P1 was
+  enrolled, P1 was logged as me in 2 of P1's 3 clips. At 0.55 I was still logged as P1 in 9 of 18 recordings, and P1 was
   never logged as me; at 0.5 neither happened. With both of us enrolled nobody got the wrong name. This is one pair of
   people, so it does not say how often it happens, but it is the first measurement of real people at the camera
   ([log 7zzf](docs/benchmarks/m0_baseline.md#7zzf-p1-the-second-person-enrolment-genuine-side-cross-test-and-enrolment-sources-2026-12-17)).
@@ -479,6 +479,16 @@ ros2 topic hz /face_attendance/faces_verified
 | Detection + liveness per frame, this package | 2-core cloud CPU | 17.3 ms |
 | Camera image to verified faces, bag replayed at recorded speed (`scripts/bench_latency.sh`, 3 runs, commit `4f0da11`) | i5-4570, CPU only | p50 1365 to 1629 ms, including queue wait; 60 to 69 % of the 10.8 to 12.1 images per second processed |
 | End-to-end pipeline FPS | _your machine_ | _fill in_ |
+
+**Finding: the BLAS library limits the rate (not shipped).** dlib in the development image (`fa-dev`) links the reference BLAS,
+so one embedding takes about 240 ms and the pipeline processes about 4 Hz with one face and under 2 Hz with two
+([D78](docs/decisions.md#d78-which-blas-dlib-uses-and-openblas-in-a-throwaway-container-s2b-method-fixed-2026-12-18-before-any-run)). With OpenBLAS swapped in
+inside a throwaway container (embeddings within 1.4e-6 of the reference ones), the same pipeline processed (anti-spoofing, 30 Hz offered) 15.7 Hz with
+one face and 9.5 to 10.1 Hz with two, end to end p50 46 to 87 ms (reference BLAS, 10 Hz offered: 377 ms with one face, 2624 ms with two; i5-4570, CPU only;
+[log 7zzy](docs/benchmarks/m0_baseline.md#7zzy-openblas-operating-point-e52-2026-12-18)). It is not adopted: the
+attendance vote was validated at about 4 to 5 Hz, and at other rates some first-log times move by more than a second,
+in both directions ([D82](docs/decisions.md#d82-the-operating-point-with-openblas-e52-method-fixed-2026-12-18-before-any-run)).
+The candidate fix is OpenBLAS together with `process_every_n_frames` holding today's rate; it is untested live.
 
 Offline evaluation of a recording, every frame and repeatable: `ros2 run face_attendance eval_clip run <video|bag> <prefix>`
 (see [docs/running-tests.md](docs/running-tests.md)).
