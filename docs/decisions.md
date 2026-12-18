@@ -2646,3 +2646,110 @@ clip, per model (V2, V1SE), and frame luma and R over B per second as in E44.
 - L1 is not a camera artefact if locked black stays at most 20 % live while locked teal is at least 60 %.
 
 **Result D81.** Pending: the locked-camera clips do not exist yet; nothing was opened.
+
+## D82. The operating point with OpenBLAS (E52, method fixed 2026-12-18 before any run)
+
+**Context.** D78: dlib linked the reference BLAS; OpenBLAS makes an embedding 239.7 to 22.0 ms with the same numbers. The
+pipeline was recognition-bound at about 4 Hz, and the vote, the identity cache and the 4.8 fps phase problem (D76) were
+judged at that rate. The user closed the browser and the system monitor before this round.
+- **Prediction (Q10, written before measuring).** Per face: detection about 5 ms, embedding 22 ms, liveness about 20 to
+  25 ms (both models, torch), plus message transport and Python overhead (S1 implies about 10 ms per frame in the
+  recognition node beyond the embedding). Next limit: the anti-spoofing node, and CPU contention between the two model
+  processes, the player and the listener on 4 cores (torch uses several threads). Predicted processed rate at 30 Hz offered:
+  one face 15 to 20 Hz (recognition) and 12 to 18 Hz (anti-spoofing); two faces 10 to 12 Hz and 8 to 10 Hz; at 10 Hz
+  offered both about 10 Hz for one face and 8 to 10 Hz for two.
+- **Measurement.** Main `d87a701`, a scratch copy of `scripts/bench_latency.sh` that installs `libopenblas0-pthread` in
+  the throwaway `fa_bench` container and switches the `libblas.so.3` and `liblapack.so.3` alternatives before the build
+  (nothing in the repo, the image or the Dockerfile changes). Bags of D71: one face (`far_upright_P0` 0 to 10 s, the
+  control bag) and the two-face composite. Offered 10 and 30 Hz, `OPENBLAS_NUM_THREADS` 1 and 2; warm-up 20 s, 40 s, one run
+  each, plus one repeat of the setting with the highest two-face rate; reference-BLAS runs of both bags at 10 Hz on the same
+  commit for comparison. Per run: processed rate of recognition and anti-spoofing, end to end p50 and p95, and mean CPU
+  per process (sampled from `/proc/<pid>/stat` every 2 s inside the container; the window starts 20 s after the player
+  starts and lasts 40 s), per node and in total, in cores.
+- **Vote replay (stored E43 material, shipped-`small` boxes, shipped vote).** At the measured anti-spoofing rate (one face,
+  best setting) and at 3, 4.8, 6, 8, 10, 15 fps and every frame (30), with 10 phase offsets (grid start plus k/10 of the
+  period): first log time (shipped cooldown) of `walk_in_P1`, of the D62 fragile units (`sweep_lossless`, `sweep_stream`,
+  `tilt_lamp_glasses_P0`) and of every other unit logged at 4.8 fps today; first log time and status of the two replays
+  (`spoof_screen_fullframe_P0`, `spoof_screen_close_dark_P0`); events (cooldown 0) of the five attack clips that give 0
+  today. Per cell min, median, max and spread.
+- **Q11 numbers.** For `walk_in_P1` at 3 fps, 10 fps and every frame: the mean liveness of each streak at the moment it
+  first has 5 frames and 1.5 s, the share above 0.6, and their spread over the 10 phases.
+- **Rules (reviewer, fixed; (b) and (c) changed by the reviewer):** OpenBLAS is recommended to the owner if (a) two faces
+  are processed at 10 Hz or more (anti-spoofing, the vote's input); (b) there is a rate at which the `walk_in_P1` phase
+  spread is at most 3 s, his latest first log over the 10 phases at most 10.4 s, and every other unit logged today has its
+  median first log within 1.0 s of its median at 4.8 fps; (c) the five attack clips with 0 events today give 0 events at
+  the measured rate for all 10 phases; the two replays are reported by first log time and status, not judged. If (b) fails
+  at the natural rate, I say whether `process_every_n_frames` can hold about 4.8 Hz with headroom for two faces. If no
+  rate satisfies (b), the vote line is the cause; `min_mean_liveness` stays the owner's, and a report-only column replays
+  0.55, 0.60 and 0.65 at the chosen rate on `walk_in_P1`, `far_upright_P1` and the two replays.
+
+## D83. The OpenBLAS Dockerfile change (a branch with an unmerged pull request, method fixed 2026-12-18)
+
+Approved by the user as optional; built only if D82 recommends OpenBLAS. Both `docker/Dockerfile` and
+`docker/Dockerfile.dev` get `libopenblas-dev` in the first `apt-get install`, before dlib is compiled, so that dlib's
+build finds a BLAS in either base image and the runtime alternatives point to OpenBLAS (a runtime-only package would do
+nothing if the product image's dlib is built without BLAS; `fa-dev` has `libblas-dev`, the product base was not checked
+locally). Rejected: switching the alternatives in a `RUN` line (fragile, and invisible to dlib's build). Checks in a
+throwaway container from `fa-dev`: install the package, confirm the resolved `libblas.so.3` is OpenBLAS, run `pytest -q`
+(191 expected), and compare 500 embeddings with the reference-BLAS ones (at most 1e-5 apart; the repo has no golden-value
+test, and faces cannot go into git). CI builds neither image; the PR says so, and that the product image's `ldd` must be
+checked after the owner's next build. Pull request not merged.
+
+## D84. Two embedders in agreement (E53, method fixed 2026-12-18 before any run)
+
+A frame is named X only if both dlib and SFace put it within their tolerance of X's picture; the name is the nearest by
+dlib among the names that pass both. Cells: dlib {0.50, 0.55, 0.60} times SFace (1 minus cosine) {0.60, 0.6725, 0.75}.
+Enrolment k = 1: P0 the five E35 `pose_grid_P0` draws (median over draws; SFace has no picture of the shipped enrolment,
+so dlib uses the same frames), P1 the 2.50 s service frame. SFace aligned exactly as in S3; the 27 E27 degradation levels
+are embedded with SFace on the E35 frames and boxes (the rest is stored). Columns and the candidate rule are E41's,
+unchanged: P0 clean pass, lowest unit, levels below 90 %; P1 pooled and lowest segment; P0 units as P1 and P1 clips as P0
+at 10 fps and every frame (shipped vote; SFace stored for the largest face of the P1 clips, other faces unknown); strangers
+at 10 and 30 enrolled (E35 rosters, worst of the diverse and similar sets, a stranger counts if some roster person passes
+both). Candidate: P0 clean at least 98.7 %, at most 5 levels below 90 %, lowest unit at least 95 %; P1 pooled at least
+98.7 %, lowest at least 95 %; 0 cross logs both ways; strangers at 30 enrolled at most 4 %. Caveats stated with the
+result: in-sample on P0 and P1, the A clips are the hold-out; cost two models per face, a new model file and dependency;
+adoption is the owner's. Reading: a candidate cell becomes a recommendation; none means no embedder combination
+separates the pair at no genuine cost.
+
+## D85. Does a camera-sized drift flip V2? (E54, method fixed 2026-12-18 before any run; rule by the reviewer)
+
+Clip `lens_teal_weak_P0`, `small_then_full` boxes as stored, faces of 85 px or more; window A 0 to 3 s, B 12 to 15 s.
+Variants applied to the whole frame before the liveness crop (float, then rounded and clipped to uint8): P1 a gain that
+raises frame luma by 1.3 grey levels (factor (L + 1.3) / L, L the mean frame luma of window A); P2 R channel +2; P3 both;
+P4 five times P3 (luma +6.5, R +10); all on window A; P5 the reverse of P3 (luma -1.3, R -2) on window B; P6 null (the
+same conversion with no change) on both windows. Both liveness models rescored. Report per window and variant: V2 live
+share, V2 mean real score, V1SE live share, n faces. **Rule (fixed):** drift of this size is enough to move V2 if P3
+lowers window A's V2 live share by at least 20 points to within 10 points of window B's, or P5 raises window B's by at least
+20 points; not enough if both move by less than 10 points and P4 moves by at least 20 points; if P4 also moves by less than
+20 points, the test has no power. Reading for the user before he records E51: enough means the locked pair is worth
+recording; not enough means colour creep is not the cause and the locked pair would test something else.
+
+## D86. Jitter (E46 as D69, and E46b, method fixed 2026-12-18 before any run)
+
+E46 runs as fixed in D69 (enrolment `num_jitters` 1 and 10; P0 stand-in frame of `pose_grid_P0`, P1 service frame; the
+four genuine clips; 600 LFW strangers, seed 69; accept if the lowest clip gains at least 1 point and the stranger share
+rises by at most 0.5 points). The jitter-1 baseline uses the same frames, so only the enrolment changes. **E46b is not
+run this round:** probe-side jitter 2 and 4 on every frame of the 18 P0 units (the cross test needs them) is about 32 000
+faces times 6 embeddings, about 13 h at the reference BLAS; OpenBLAS is approved for timing only, and the handoff says to
+drop E46b first when short. Its rule stays as written by the reviewer for a later round.
+
+## D87. V2 per frame (E44c, method fixed 2026-12-18 before any run)
+
+All P1 frames (`enroll_P1`, `far_upright_P1`, `walk_in_P1` from 4 s; every frame) and the 18 real P0 units (every 3rd
+frame; CPU cap), largest face of 85 px or more, `small_then_full` boxes of the E43 material; both models rescored.
+Covariates as E44: face luma, face R over B, face width, face centre y, face sharpness (`soft`), background sharpness.
+Per person: the AUC of each covariate for "V2 live" (V2 real score at least 0.5), and the concordance index of each
+covariate with the continuous V2 real score (C = (Kendall tau-b + 1) / 2, the continuous form of the AUC). **Reading
+(reviewer, fixed):** a covariate carries V2 if its AUC is at least 0.80 or at most 0.20 in the same direction for both
+people; if one does, its V2 live share by decile is given; if none, the question is closed (a fix would be a model change,
+closed by E32). Also: P1 faces below face luma 50 per clip, from the E44b rows.
+
+## D88. SFace's weak unit: model or alignment? (S3c, method fixed 2026-12-18 before any run)
+
+`backlight_P0` E35 clean frames, the five E35 `pose_grid_P0` pictures re-embedded with each alignment, SFace at 0.6725:
+(1) as S3 (five points from dlib's 68 landmarks); (2) dlib's 5-point model (`model='small'`): it gives eye corners and the
+nose, no mouth, so a similarity transform is fitted on the two eye centres and the nose to the first three points of the
+standard 112 by 112 template and the face warped with it (a deviation from "five points", stated); (3) no alignment: the
+box with 20 % margin resized to 112 by 112. Pass rate per variant, median over the five pictures. **Reading (reviewer,
+fixed):** alignment is at fault if some variant reaches at least 90 % on that unit; otherwise it is the model on dark
+faces. Caveat: 0.6725 was matched for alignment (1).
