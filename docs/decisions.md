@@ -1309,6 +1309,18 @@ is the same at 0.6, 0.55 and 0.5 on all 14 units that log at 0.6 (one exception:
 numbers are frame-level facts about the shipped default (single LFW photos, random LFW rosters, no vote); the README
 now says so, and "63 per 10,000" is labelled as one enrolled person. The recommendation does not change.
 
+**Additions after the second person** (2026-12-18, handoff 30). E40 (D63): by the fixed rule P0 and P1 read as an
+ordinary pair (P1 to P0 at the 98.9th percentile of 22 952 LFW pairs, 0.1 points under the line; P0 to P1 at the 99.8th);
+D73 shows that webcam frames match LFW strangers no more often than LFW photos match each other (0.76 % both) and that P1
+outranks 99.76 % of 415 LFW people as a match for P0, so the pair is a near look-alike and the LFW per-photo numbers are
+not shown to understate webcam use for strangers in general. E41 (D65): no cell of tolerance and enrolment keeps both
+people recognised and separates them; the nearest (5 spread pictures, minimum at 0.525) still logs P0 as P1 in 5 to 7 of
+18 units. E42 (D64): a cap of 0.50 on the mean match distance of the streak removes every false-name log of the pair at
+no measured genuine cost (pull request #41, default off, not merged). **Recommendation to the owner, updated:** keep
+`match_tolerance` 0.6 for now and decide on the streak cap (D64) instead of a lower tolerance: 0.55 still fails this pair
+in one direction and costs genuine recognition, while the cap separates the pair offline at no measured cost. Both wait
+for the A hold-out; c is frozen at 0.50 before A is scored.
+
 ## D39. Do the weak recordings have the brightest surroundings? (E28, between-clip test of H1)
 
 **Context.** E26 (D36) showed in simulation that brighter surroundings lower the live share of the weak clips and
@@ -2117,6 +2129,21 @@ showed that strict votes cost real check-ins, so the question is the price list,
 - **Hold-out.** `spoof_screen_close_dark_phone_P0`, `spoof_screen_close_dark_dim_P0` and `spoof_screen_fullframe_P1`
   are not looked for before the next report; when the user says they are copied, this rule is applied once, unchanged.
 
+**Result D62** ([log 7zzi](benchmarks/m0_baseline.md#7zzi-vote-profile-and-detector-input-the-price-list-e43-2026-12-18)). **No cell beats
+shipped-`small`.** The `small_then_full` runs are rebuilt from the stored `small` runs; on the five clips with a real
+`small_then_full` run on main the rebuild matches face for face (embedding difference 0). `small_then_full` with the
+shipped vote fails (i): the full-frame replay gets more events (22 / 32 / 47 / 64 / 36 against 15 / 27 / 31 / 57 / 37),
+the dark close replay the same (3 / 7 / 15 / 18 / 38); it costs no real unit and gains `real_dark_P0` at 3 fps. All four
+cells with `min_mean_liveness` 0.85 (alone or in the D31 strict profile) stop both replays (0 or 1 event) and fail (ii)
+and (iii) on the **second real person**: `walk_in_P1` is never logged at 3 or 10 fps, `enroll_P1` not at 10 fps, and
+`far_upright_P1` only after 15.5 to 17.0 s instead of 1.7 to 1.9 s; also `tilt_lamp_glasses_P0` moves from 2.3 to 4.7 s to
+13.7 to 21.7 s, and with 0.85 alone `far_upright_2_P0` is lost at 3 and 10 fps (and `sweep_dim` at 3 fps with `small`).
+**Margins:** with the shipped vote 4 of 19 logging units are fragile (more than 25 % of judged streaks within 0.05 of
+0.6): `sweep_lossless`, `sweep_stream`, `tilt_lamp_glasses_P0`, `walk_in_P1`; with 0.85, 7 to 8 of 17. **Decision:** no
+recommendation and no `vote_profile` preset is built (the rule does not support it). The README price list says what
+the 0.85 setting and the strict profile cost, now including the second person. D26 stands (no cell passes (i) at no
+cost). The hold-out rule stays frozen for the three new clips.
+
 ## D63. Look-alike pair or domain effect? (E40, method fixed 2026-12-18 before any run)
 
 **Context.** At 0.6, P0 and P1 are each logged as the other when only the other is enrolled (D58). LFW gave 0.63 % per
@@ -2138,6 +2165,15 @@ picture. A fourth reading of mine is D73.
   otherwise "ordinary pair, the LFW per-photo numbers understate webcam use". Either reading goes into the tolerance
   memo (D38) in one sentence. Caveat fixed now: Y has 10 images, so an LFW share moves in steps of 10 points.
 
+**Result D63** ([log 7zzj](benchmarks/m0_baseline.md#7zzj-look-alike-pair-or-domain-effect-e40-and-d73-2026-12-18)). (a) Every P1 picture
+gives the same count at 0.6: 14 of 18 P0 units logged as P1 (range 0), so the cross test is **not** a property of the
+enrolment picture; at 0.55 the count moves from 7 to 13 units between pictures, at 0.5 from 0 to 4. (b) LFW, 152 people,
+22 952 ordered pairs: at 0.6 the pair share has median 0.0 %, 90th percentile 0.0, 99th 20.0, 99.9th 86.2, maximum 100.
+P0 to P1 is 72.9 % (above 99.82 % of the pairs), P1 to P0 19.9 % (above 98.92 %). **By the fixed rule the reading is
+"ordinary pair, the LFW per-photo numbers understate webcam use"**, because P1 to P0 lies 0.1 points under the 99th
+percentile, in a distribution whose values move in steps of 2 points. D73 (below) does not support a webcam-wide effect,
+so the honest summary is: a near look-alike pair, at the edge of the fixed line. Sentence for D38 (added there).
+
 ## D64. A cap on the mean match distance of a streak (E42, method fixed 2026-12-18 before any run)
 
 **Context.** The frame tolerance decides each frame; the vote never looks at how close the matches are. Idea: keep the
@@ -2156,6 +2192,16 @@ frame tolerance and also require the mean match distance over the streak to be a
   logs within 1.0 s. Also printed: the units that fail and the smallest c (grid 0.005) that removes all false names.
 - **Reading.** A pass becomes a default-off parameter idea for the owner, built on a branch with an unmerged pull request
   if I agree. A fail is recorded with the units it costs.
+
+**Result D64** ([log 7zzk](benchmarks/m0_baseline.md#7zzk-a-cap-on-the-mean-match-distance-of-a-streak-e42-2026-12-18)). **c = 0.50 and
+c = 0.45 pass**; 0.55 fails (4 P0 units still logged as P1). The reimplemented voter reproduces the shipped simulation
+event for event. Genuine firing means (every frame, cooldown 0; 15 248 events on 19 logging units): median 0.348, 99th
+percentile 0.456, maximum 0.497 (`accessories_P0`); none above 0.50. False-name firing means: 8 268 events, minimum
+0.537, median 0.571. Today 48 (unit or clip, rate) cases log a false name; at 0.50 none, and no genuine unit is lost or
+delayed. The loosest passing cap is 0.515. **Decision:** built as a default-off parameter (`max_mean_match_distance`,
+0 = off) on branch `h30-streak-distance-cap`, pull request #41, not merged; the owner decides. c is frozen at 0.50 for the
+A hold-out. Cautions: one look-alike pair, in-sample; the genuine maximum 0.497 is close to 0.50 (sunglasses, cap and
+scarf); no stranger number (LFW has no streaks).
 
 ## D65. A decision sheet for `match_tolerance` and enrolment (E41, method fixed 2026-12-18 before any run)
 
@@ -2178,6 +2224,18 @@ from `walk_in_P1` 12 to 30 s, at least 3 s apart); medians over the 5 draws.
 - **Stated with the result.** The cells were chosen with P0 and P1; A is the hold-out and nothing is retuned after A.
   k = 5 spread needs a guided capture of about 15 to 20 s, a product change for the owner; D56 and D57 (5 alike pictures
   in 5 s) stand.
+
+**Result D65** ([log 7zzl](benchmarks/m0_baseline.md#7zzl-decision-sheet-for-match_tolerance-and-enrolment-e41-2026-12-18)). **No cell
+qualifies.** Today's cell (one picture, 0.6) breaks five constraints. The nearest cells break only the cross test: 5
+spread pictures with the minimum at 0.525 (P0 clean 99.5 %, lowest unit 96.8 %, 3 levels below 90 %; P1 100.0 / 99.7 %;
+strangers at 30 enrolled 3.71 %; but 5 and 7 of 18 P0 units logged as P1 at 10 fps and every frame) and the centroid of
+5 at 0.5 (99.6 / 95.7 / 1; 100.0 / 100.0; 2.80 %; 9 and 11 units). One picture at 0.5 has no cross log but fails the
+genuine side (P0 clean 93.6 %, lowest 65.8 %; P1 92.4 / 61.8 %). More pictures of P1 give P0 more chances to land near
+one of them, so spread enrolment makes the look-alike problem worse, not better. Pareto frontier: one picture at 0.5,
+all three minimum-of-5 cells and all three centroid cells. The cells were chosen with P0 and P1; A is the hold-out and
+nothing is retuned after A. k = 5 spread needs a guided capture of about 15 to 20 s (owner); D56 and D57 stand.
+**Reading:** with this pair, no tolerance and enrolment combination separates them without losing genuine
+recognition; the streak-level cap (D64) does, at no measured cost.
 
 ## D66. Time-resolved diagnostics of the live-share drift (E44, method fixed 2026-12-18 before any run)
 
@@ -2202,6 +2260,14 @@ lower region below the face.
   locked-camera pair; under B nothing is recorded and the drift stays open. Caveat fixed now: about 20 covariates on 15
   bins; one chance hit is possible, so a reading A names the covariate and asks for the locked pair, not a cause.
 
+**Result D66** ([log 7zzm](benchmarks/m0_baseline.md#7zzm-time-resolved-diagnostics-of-the-drift-e44-2026-12-18)). **Reading B:** no
+covariate reaches |rho| 0.7 on the teal clip in the raw series and in first differences. Frame brightness and frame
+colour creep up by about one grey level over the teal clip and correlate with the falling live share in the raw series
+(rho -0.74 to -0.81), but not in first differences (-0.08 to -0.43), so they cannot be told apart from time itself. On
+the teal clip the fall is carried by `2.7 V2` (53 % live in the first second, 3 to 20 % from 8 s) while `4 V1SE` stays at
+90 to 100 %; in the `sweep_dim` swing both models fall together (11 to 25 s). Nothing is recorded; the drift stays an
+open observation and no locked-camera pair is asked for.
+
 ## D67. Can the 85 px liveness gate go lower? (E47, method fixed 2026-12-18 before any run)
 
 - Material: `far_upright_P1` (primary boxes, set P0 plus P1) and `far_upright_2_P0` (stored run, set P0), real; the attack
@@ -2213,6 +2279,11 @@ lower region below the face.
   [W, 85) is at least 90 % for both people, and the attacks with gate W give 0 events (cooldown 0) at 3, 6, 10, 15 fps
   and every frame. The lowest such W is reported; none is expected for P0 (log 7j: 25 % below 75 px).
 - A pass is a proposal for the owner (`min_liveness_face_px` is security-relevant); nothing is changed.
+
+**Result D67** ([log 7zzn](benchmarks/m0_baseline.md#7zzn-can-the-85-px-liveness-gate-go-lower-e47-2026-12-18)). **No lower gate
+passes.** P1 stays 93 to 100 % live in every 5 px bin from 55 px (96.9 % over 60 to 85 px), but P0 is 83.0 to 85.9 % over
+[W, 85) for W from 80 to 65 and 33 % or less below 65 px. The two attacks give 0 events at every gate down to 55 px.
+`min_liveness_face_px` stays 85.
 
 ## D68. Lower-region luminance normalisation (E45, method fixed 2026-12-18 before any run)
 
@@ -2231,6 +2302,16 @@ leaves in software, and a clean fail closes the surroundings question for the D3
   faces is not more than 2 points higher. A pass becomes a default-off flag idea and goes into the D36 list; a fail is
   one line.
 
+**Result D68** ([log 7zzo](benchmarks/m0_baseline.md#7zzo-lower-region-luminance-normalisation-e45-2026-12-18)). **Fails.** T = 120
+was chosen on the four old weak clips (mean live share 68.5 % against 63.3 % at 90; it lifts `real_cardigan_P0` from
+27.2 to 100.0 %, `real_nocardigan_P0` from 0.7 to 90.7 % and the `swap_photo_P0` real part from 38.2 to 83.1 %, but drops
+`sweep_tilt` from 15.8 to 0.0 %). On the hold-out it breaks the strong real units: 8 of the first 11 units at 95 % live or
+more lose 4.1 to 69.4 points (`far_upright_P0` 100.0 to 58.4 %, `far_upright_2_P0` 96.3 to 26.9 %, `sweep_lossless` 95.8 to
+35.6 %). I stopped the pass there, because the rule had failed beyond repair; the lens clips, the P1 clips, the dark clip
+and the attack phase were not run (about 20 min of CPU saved). Brightening the region below the face helps the scenes
+where it is dark and hurts the many where it is not: one more property of the surroundings that the shipped models
+react to (D36 list), and no flag idea. As expected (D21 rejected brightening the crop for the same kind of reason).
+
 ## D69. Enrolment-time jitter (E46, optional, method fixed 2026-12-18 before any run)
 
 - Enrolment embeddings with the dlib jitter setting 1 and 10 (enrolment only). P1: the service frame of `enroll_P1`.
@@ -2241,6 +2322,9 @@ leaves in software, and a clean fail closes the surroundings question for the D3
   CPU time stated.
 - **Accept (handoff, fixed)** if the lowest of the four clips gains at least 1 point and the stranger share does not rise
   by more than 0.5 points. Run only if CPU time remains.
+
+**Result D69**. Not run: the optional E46 was skipped to stay inside the CPU cap of handoff 30 (about 3 h); the method
+stays for a later round.
 
 ## D70. How dlib is built and how fast one embedding can be (S2, method fixed 2026-12-18 before any run)
 
@@ -2255,6 +2339,15 @@ leaves in software, and a clean fail closes the surroundings question for the D3
   genuine recognition on the 18 P0 units and the three P1 clips changes by at most 0.3 points. A pass is a proposal; no
   default changes.
 
+**Result D70** ([log 7zzp](benchmarks/m0_baseline.md#7zzp-dlib-build-threads-and-landmark-model-s2-2026-12-18)). **Fails on time
+alone; no change.** dlib 20.0.1 is built with AVX, BLAS and LAPACK, without CUDA; `OMP_NUM_THREADS` and
+`OPENBLAS_NUM_THREADS` are unset in the container. The node calls `face_recognition.face_encodings` (1.2.3) without
+`model`, so the 5-point landmark model (`model='small'`) is used. One embedding of a 200 px face, median of 50 (i5-4570,
+CPU only, none of my jobs running): 240.9 ms with the threads unset, 241.6 / 239.6 / 240.0 ms at 1 / 2 / 4 threads; the
+68-point model 240.8 to 242.3 ms. The landmarks themselves take 0.9 ms (5-point) and 1.8 ms (68-point): the time is in
+the ResNet, which does not use more threads here. Best change 0.5 %, the rule needs 20 %; the distance and recognition
+checks were therefore not run.
+
 ## D71. `identity_reuse_s` with two faces in view (S1, method fixed 2026-12-18 before any run)
 
 - A private composite clip (approved by the user, kept in the private folder, deleted on request, never in git or a
@@ -2264,6 +2357,20 @@ leaves in software, and a clean fail closes the surroundings question for the D3
 - Both people enrolled (private set P0 plus P1). Through the bag benchmark (the composite written to a private bag),
   `identity_reuse_s` at 0, 0.75 and 1.5 s: processed rate for one and two faces, and every wrong or swapped name
   (`eval_clip` reuse statistics on the same frames). Latency numbers state i5-4570, CPU only; nothing else runs.
+
+**Result D71** ([log 7zzq](benchmarks/m0_baseline.md#7zzq-identity_reuse_s-with-two-faces-s1-2026-12-18)). **With these two
+faces side by side the reuse never starts, so it neither helps nor names anybody wrongly.** Bag benchmark on main
+`c2343f1` (i5-4570, CPU only, 10 Hz offered, one run of 40 s each, nothing else running): one face 4.0 Hz processed; two
+faces 1.9 / 1.9 / 2.0 Hz at `identity_reuse_s` 0 / 0.75 / 1.5 s, with 0 of 150, 156 and 158 faces given a reused name.
+The cause is the cache's own rule: no reuse while another face's centre is closer than 2 widths of the wider box, and
+here the faces are 167 to 190 px wide with centres about 320 px apart. The end-to-end medians (4559, 3433, 3161 ms; one
+face 3201 ms) are therefore spread between single runs, not an effect of reuse. Offline (`eval_clip` on the same bag,
+300 frames): all 600 faces named correctly (match median 0.281, max 0.437); wrong person 0 and unknown shown as known 0
+at 0, 0.75 and 1.5 s. Side finding: P1 is judged live in 79.0 % of the composite frames against 97.3 % in the same 10 s
+of the original clip (P0 100 %), so the shipped vote logs P1 within the 10 s only at 3 fps. The likely cause is the
+composite: the 2.7x and 4x liveness crops (about 486 and 720 px around a 180 px face) reach past the 320 px window into
+the neighbour's half. Not a room, so not counted as a hole; a recorded test of two people close together is proposed as
+E48b. Reuse with two smaller (farther) faces is untested.
 
 ## D72. OpenCV SFace against dlib, offline (S3, method fixed 2026-12-18 before any run)
 
@@ -2282,6 +2389,16 @@ leaves in software, and a clean fail closes the surroundings question for the D3
   within 1 point of dlib's and its time per face is at most one third of dlib's on this machine. Every tolerance and
   roster number would need redoing, so adoption would be the owner's decision.
 
+**Result D72** ([log 7zzr](benchmarks/m0_baseline.md#7zzr-opencv-sface-against-dlib-offline-s3-2026-12-18)). **Not interesting by the
+fixed rule: fast enough, not accurate enough.** At the SFace tolerance that gives dlib's stranger share at 30 enrolled
+(1 minus cosine 0.6725: 13.16 % against 13.66 %), P0 clean pass is 97.6 % against 99.5 % (median of the five E35
+pictures; lowest unit 74.0 % against 93.2 %) and P1 pooled pass 95.2 % against 96.3 %: 1.9 and 1.1 points below dlib,
+the rule allows 1. Time per face (200 px, median of 50, i5-4570, CPU only): SFace 19.9 ms including the 68 landmarks used
+for its alignment, dlib 241.0 ms, so the time part (at most a third) passes by far. Caveat: SFace was aligned with points
+from dlib's landmarks instead of YuNet's (not approved), which may cost it accuracy; a fair test needs YuNet, a new
+download for the owner to approve. Model file: private folder outside the repo, SHA-256
+`0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79`; nothing shipped or committed.
+
 ## D73. Are webcam frames closer to everybody? A fourth reading of the cross test (mine, method fixed 2026-12-18)
 
 **Context.** E40 (D63) compares the P0 and P1 pair with LFW pairs, but its two sides differ in more than the people:
@@ -2294,3 +2411,12 @@ close to many LFW strangers, not only to P1.
   LFW-pair share of E40 (b) at 0.6. Separately, P1 is "a look-alike for P0" if P1's share lies above the 99th percentile
   of the 415. Both can hold. Reported next to E40; if (d) holds, the tolerance memo says that LFW per-photo numbers
   understate webcam use for this reason.
+
+**Result D73** ([log 7zzj](benchmarks/m0_baseline.md#7zzj-look-alike-pair-or-domain-effect-e40-and-d73-2026-12-18)). The fixed rule is
+**degenerate**: both medians are 0 (most LFW people match none of P0's frames, and most LFW pairs none of their images),
+so "at least 3 times the median" holds trivially; I report it as not informative rather than as support. On the means,
+P0's webcam frames match an LFW stranger's single picture in 0.76 % of frames, the same as LFW photos match each other
+(0.76 %): **webcam frames are not closer to everybody.** P1 matches 60.3 % of P0's frames and ranks above 99.76 % of the
+415 LFW people (99th percentile 18.4 %): **P1 is a look-alike for P0.** Together with E40 this points to reading (a),
+not (b): the pair is unusual, and the LFW per-photo numbers are not shown to understate webcam use for strangers in
+general.

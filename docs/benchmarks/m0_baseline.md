@@ -2767,3 +2767,224 @@ F and G raise the black clips and add full-frame replay events: **a hole, not a 
 influences both models' verdicts in both directions; flattening it makes real and replayed faces look live alike.
 Brightening it (x1.5, x2.5) lifts the black clips and lowers the full-frame replay in this synthetic test; with H-dark
 failed on the teal clip, that is recorded and not turned into advice.
+
+## 7zzi. Vote profile and detector input: the price list (E43, 2026-12-18)
+
+Method D62, fixed in commit `c21ce6a` before any run. `small_then_full` runs are the stored `small` runs with a full-frame
+pass on the frames where `small` finds no box at 0.6 (shipped `FrameEvaluator`, about 6 700 frames, about 15 min on 3
+cores, i5-4570, CPU only); stored full-mode runs for the lens clips and the two cardigan clips. Check: on `enroll_P1`,
+`far_upright_P1`, `walk_in_P1`, `real_dark_P0` and `spoof_screen_close_dark_P0` the rebuild matches the real
+`small_then_full` runs of main face for face (box, score, liveness; embedding difference 0). Private scripts
+`h30_fill.py`, `h30_e43.py`.
+
+**Attack clips** (fake parts; events with cooldown 0 at 3 / 6 / 10 / 15 fps / every frame). The other five attack clips
+give 0 in every cell.
+| cell | `spoof_screen_fullframe_P0` | `spoof_screen_close_dark_P0` |
+|---|---|---|
+| `small`, shipped | 15/27/31/57/37 | 3/7/15/18/38 |
+| `small`, `min_mean_liveness` 0.85 | 0/0/0/0/0 | 0/0/0/0/0 |
+| `small`, strict (D31) | 0/1/0/0/0 | 0/0/0/1/3 |
+| `small_then_full`, shipped | 22/32/47/64/36 | 3/7/15/18/38 |
+| `small_then_full`, 0.85 | 0/0/0/0/0 | 0/0/0/0/0 |
+| `small_then_full`, strict | 0/1/0/0/0 | 0/0/0/1/3 |
+
+**Price list** (shipped cooldown, first event in s at 3 / 10 fps; - = not logged; only units that change):
+| unit | `small` shipped | `small` 0.85 | `small` strict | `small_then_full` shipped | `small_then_full` 0.85 | `small_then_full` strict |
+|---|---|---|---|---|---|---|
+| `walk_in_P1` | 5.33 / 5.80 | - / - | - / - | 5.33 / 5.80 | - / - | - / - |
+| `enroll_P1` | 1.67 / 1.50 | 2.67 / - | 2.67 / - | 1.67 / 1.50 | 2.67 / - | 2.67 / - |
+| `far_upright_P1` | 1.67 / 1.90 | 17.00 / 15.50 | 17.00 / 15.50 | 1.67 / 1.90 | 17.00 / 15.50 | 17.00 / 15.50 |
+| `tilt_lamp_glasses_P0` | 4.67 / 2.30 | 21.67 / 15.70 | 2.33 / 15.70 | 2.67 / 2.20 | 13.67 / 15.70 | 13.67 / 15.70 |
+| `far_upright_2_P0` | 1.67 / 1.50 | - / - | 1.00 / 1.00 | 1.67 / 1.50 | - / - | 1.00 / 1.00 |
+| `sweep_dim` | 6.33 / 5.50 | - / 5.50 | 2.33 / 2.00 | 2.33 / 1.80 | 2.33 / 1.80 | 1.67 / 1.30 |
+| `accessories_P0` | 3.33 / 2.40 | 3.33 / 2.40 | 2.67 / 1.90 | 1.67 / 1.50 | 1.67 / 1.50 | 1.00 / 1.00 |
+| `real_dark_P0` | - / 4.30 | - / 4.30 | 6.33 / 3.50 | 1.67 / 1.50 | 1.67 / 1.50 | 1.00 / 1.00 |
+
+Never logged in any cell: `sweep_tilt`, `real_cardigan_P0`, `real_nocardigan_P0`, `swap_photo_P0` real part, and the
+three lens clips. Rule D62: no cell passes. `small_then_full` shipped fails (i) on the full-frame replay; every 0.85 or
+strict cell fails (ii) and (iii) on the P1 clips.
+
+**Margins** (judged streaks = streaks of the unit's own name that reach the frame count and the duration; share whose
+mean liveness is within 0.05 of the line; fragile above 25 % at 3, 10 fps or every frame): shipped vote, either detector:
+4 of 19 or 20 logging units fragile (`sweep_lossless` 50 to 75 %, `sweep_stream` 50 to 67 %, `tilt_lamp_glasses_P0` 33 %,
+`walk_in_P1` 20 to 33 %, 60 % at 4.8 fps); with 0.85: 7 to 8 of 17 (`enroll_P1` and `far_upright_P1` up to 100 %).
+
+## 7zzj. Look-alike pair or domain effect? (E40 and D73, 2026-12-18)
+
+Method D63 and D73, fixed in commit `c21ce6a` before any run. Stored embeddings only. Private script `h30_e40.py`.
+
+**(a) Enrolment picture of P1** (P0's 18 units, every frame, against a set holding only that picture; units logged as P1
+with the shipped cooldown at 3 / 10 fps / every frame):
+| P1 picture (pooled genuine pass) | 0.6 | 0.55 | 0.5 |
+|---|---|---|---|
+| lowest (3.57 s, 95.4 %) | 14/14/14 | 5/8/10 | 0/0/1 |
+| median (4.53 s, 96.3 %) | 14/14/14 | 9/12/13 | 0/1/4 |
+| highest (2.20 s, 98.5 %) | 13/14/14 | 0/4/7 | 0/0/0 |
+| service frame (2.50 s, 96.3 %) | 14/14/14 | 4/6/9 | 0/0/0 |
+
+**(b) LFW pairs** (152 people with 10 embedded images, 22 952 ordered pairs; share of Y's images within the tolerance of
+one random image of X, mean of 5 draws):
+| tolerance | median | 90th | 99th | 99.9th | maximum | P0 to P1 (rank) | P1 to P0 (rank) |
+|---|---|---|---|---|---|---|---|
+| 0.6 | 0.0 | 0.0 | 20.0 | 86.2 | 100.0 | 72.9 (99.82) | 19.9 (98.92) |
+| 0.55 | 0.0 | 0.0 | 2.0 | 56.0 | 98.0 | 6.5 (99.44) | 0.0 |
+| 0.5 | 0.0 | 0.0 | 0.0 | 16.0 | 82.0 | 0.0 | 0.0 |
+
+**D73** (P0's 4 228 E35 clean frames against each of 415 LFW people's first image, and against P1's service picture):
+| tolerance | median share | 90th | 99th | maximum | mean | P1 (rank among 415) |
+|---|---|---|---|---|---|---|
+| 0.6 | 0.00 | 0.12 | 18.37 | 97.78 | 0.76 (LFW pairs 0.76) | 60.31 (99.76) |
+| 0.55 | 0.00 | 0.00 | 1.12 | 74.08 | | 13.01 (99.76) |
+| 0.5 | 0.00 | 0.00 | 0.00 | 15.11 | | 0.12 (99.76) |
+
+Readings: E40 by the fixed rule "ordinary pair" (P1 to P0 0.1 points under the 99th percentile); D73's fixed rule is
+degenerate (both medians 0); on the means webcam frames are not closer to strangers, and P1 ranks above 99.76 % of LFW
+people as a match for P0: a near look-alike pair.
+
+## 7zzk. A cap on the mean match distance of a streak (E42, 2026-12-18)
+
+Method D64, fixed in commit `c21ce6a` before any run. The voter is reimplemented with one more running sum (match
+distance of the frames entering the streak) and one more condition when it would fire; with the cap off it reproduces
+the shipped simulation event for event on all material (3, 10 fps, every frame; cooldown 0 and 300 s). Private script
+`h30_e42.py`. "Events" are firing frames with cooldown 0, as in the cross tests of 7zzf.
+
+| | events | median | 90th | 99th | maximum |
+|---|---|---|---|---|---|
+| genuine (18 P0 units, 3 P1 clips, `real_dark_P0` with `small_then_full`; 19 logging units) | 15 248 | 0.348 | 0.423 | 0.456 | 0.497 |
+| false name (P0 units against P1 only, P1 clips against P0 only, at 0.6) | 8 268 | 0.571 | | | 0.592 (minimum 0.537) |
+
+Highest genuine unit medians: `tilt_nolamp_glasses_P0` 0.450, `tilt_nolamp_noglasses_P0` 0.422, `real_dark_P0` 0.407;
+maximum `accessories_P0` 0.497. Shipped cooldown, at 3 fps, 10 fps and every frame, both directions: today 48 (unit or
+clip, rate) cases with a false-name log.
+| cap c | false-name logs left | genuine units lost or delayed by more than 1.0 s | rule |
+|---|---|---|---|
+| 0.45 | 0 | none | passes |
+| 0.50 | 0 | none | passes |
+| 0.55 | 11 cases (4 P0 units as P1) | none | fails |
+| loosest passing value (grid 0.005) | 0.515 | none | |
+
+## 7zzl. Decision sheet for `match_tolerance` and enrolment (E41, 2026-12-18)
+
+Method D65, fixed in commit `c21ce6a` before any run. Stored embeddings; strangers recomputed with the E35 rosters (the
+larger of the two picture sets). k = 5: medians over 5 draws. Cross: shipped cooldown, units or clips logged at 10 fps /
+every frame against a set holding only the other person's pictures. Private script `h30_e41.py`.
+| cell | P0 clean | P0 lowest | P0 levels < 90 | P1 pooled | P1 lowest | P0 units as P1 | P1 clips as P0 | strangers @10 / @30 | candidate |
+|---|---|---|---|---|---|---|---|---|---|
+| k1 min 0.5 | 93.6 | 65.8 | 7 | 92.4 | 61.8 | 0/0 | 0/0 | 0.11 / 0.86 | no |
+| k1 min 0.55 | 97.1 | 80.4 | 6 | 94.9 | 69.1 | 6/9 | 0/0 | 0.84 / 3.62 | no |
+| k1 min 0.6 (today) | 98.7 | 91.3 | 5 | 96.3 | 76.5 | 14/14 | 2/2 | 5.04 / 13.71 | no |
+| k5 min 0.5 | 98.8 | 92.3 | 6 | 99.9 | 99.0 | 3/3 | 0/0 | 0.39 / 1.81 | no |
+| k5 min 0.525 | 99.5 | 96.8 | 3 | 100.0 | 99.7 | 5/7 | 0/0 | 0.97 / 3.71 | no |
+| k5 min 0.55 | 99.9 | 98.2 | 0 | 100.0 | 100.0 | 9/11 | 1/2 | 2.76 / 7.96 | no |
+| k5 centroid 0.5 | 99.6 | 95.7 | 1 | 100.0 | 100.0 | 9/11 | 0/0 | 0.70 / 2.80 | no |
+| k5 centroid 0.51 | 99.7 | 97.1 | 1 | 100.0 | 100.0 | 12/14 | 1/1 | 1.07 / 3.85 | no |
+| k5 centroid 0.55 | 99.9 | 98.9 | 1 | 100.0 | 100.0 | 14/14 | 3/3 | 4.63 / 12.60 | no |
+
+The P1 lowest segment of the one-picture cells is `walk_in_P1` 12 to 30 s (looking around). Median first log at 10 fps:
+1.50 s for P0 (14 units) and 1.90 s for P1 (3 clips) in every cell. No candidate; the nearest cells (k5 min 0.525, k5
+centroid 0.5) break only the cross test.
+
+## 7zzm. Time-resolved diagnostics of the drift (E44, 2026-12-18)
+
+Method D66, fixed in commit `c21ce6a` before any run. `small_then_full` boxes, every frame, 1 s bins; per-model scores
+recomputed (shipped models). Private script `h30_e44.py`.
+
+Spearman rho with the live share, raw / first differences (16 covariates; selected rows):
+| covariate | `lens_teal_weak_P0` | `sweep_dim` 5 to 30 s | `walk_in_P1` 4 to 12 s |
+|---|---|---|---|
+| frame luma | -0.75 / -0.23 | -0.13 / -0.27 | +0.32 / +0.74 |
+| frame G | -0.81 / -0.29 | -0.14 / -0.25 | +0.47 / +0.74 |
+| frame R over B | -0.73 / +0.03 | +0.22 / +0.30 | +0.43 / +0.34 |
+| face luma | +0.24 / -0.31 | -0.62 / -0.27 | +0.09 / -0.20 |
+| face R over B | -0.09 / +0.22 | +0.75 / +0.12 | +0.33 / +0.61 |
+| background sharpness | -0.13 / -0.69 | +0.19 / -0.41 | +0.80 / +0.88 |
+| face sharpness (`soft`) | -0.53 / -0.17 | +0.58 / +0.27 | -0.04 / -0.34 |
+| edge density below the face | -0.32 / -0.32 | -0.34 / -0.42 | +0.24 / +0.36 |
+| box width | +0.16 / -0.31 | +0.13 / +0.40 | -0.46 / -0.61 |
+
+Reading B. On the teal clip frame brightness rises by about 1 grey level (123 to 124) and frame R from 117 to 119 over 15
+s; that slow creep is what the raw correlations pick up. The teal fall is in `2.7 V2` (53, 47, 17 % live in seconds 0 to
+2; 3 to 23 % from 8 s) while `4 V1SE` stays at 90 to 100 %; in `sweep_dim` both models fall together between 11 and 25 s.
+
+## 7zzn. Can the 85 px liveness gate go lower? (E47, 2026-12-18)
+
+Method D67, fixed in commit `c21ce6a` before any run. Stored runs (liveness is stored at every width). Private script
+`h30_e47.py`.
+| width (px) | `far_upright_P1` frames / live % | `far_upright_2_P0` | `spoof_photo_small_P0` | `spoof_photo_held_by_P0` |
+|---|---|---|---|---|
+| 55 to 60 | 240 / 93 | 317 / 33 | 9 / 0 | 73 / 8 |
+| 60 to 65 | 137 / 94 | 101 / 6 | 26 / 0 | 23 / 0 |
+| 65 to 70 | 35 / 97 | 12 / 8 | 18 / 0 | 5 / 0 |
+| 70 to 75 | 132 / 97 | 11 / 91 | 74 / 0 | 7 / 0 |
+| 75 to 80 | 36 / 100 | 123 / 88 | 147 / 0 | 49 / 0 |
+| 80 to 85 | 73 / 100 | 100 / 83 | 222 / 0 | 89 / 0 |
+
+Over [W, 85): P0 83.0 % (W 80), 85.7 (75), 85.9 (70), 82.1 (65), 59.9 (60), 47.3 (55); P1 95.6 to 100 %. Attack events 0
+at every gate and rate. No W passes.
+
+## 7zzo. Lower-region luminance normalisation (E45, 2026-12-18)
+
+Method D68, fixed in commit `c21ce6a` before any run. E39's lower mask; masked pixels scaled by clip(T / mask mean grey,
+1, 3), hue kept; liveness rescored on stored boxes, every 3rd frame, largest face 85 px or wider. Private script
+`h30_e45.py`.
+| selection clip | frames | base | T 90 | T 120 |
+|---|---|---|---|---|
+| `sweep_tilt` | 570 | 15.8 | 0.5 | 0.0 |
+| `real_cardigan_P0` (full-size boxes) | 151 | 27.2 | 95.4 | 100.0 |
+| `real_nocardigan_P0` (full-size boxes) | 151 | 0.7 | 74.2 | 90.7 |
+| `swap_photo_P0` real part | 89 | 38.2 | 83.1 | 83.1 |
+
+T = 120 frozen (mean 68.5 against 63.3 %). Hold-out, live share base to N: `sweep_lossless` 95.8 to 35.6, `sweep_stream`
+97.8 to 35.1, `sweep_dim` 69.1 to 22.4, `far_upright_P0` 100.0 to 58.4, `far_upright_2_P0` 96.3 to 26.9,
+`far_upright_3_backlight_P0` 100.0 to 92.0, `backlight_P0` 99.6 to 91.2, `tilt_backlight_P0` 99.7 to 95.6,
+`accessories_P0` 99.6 to 93.9, `tilt_lamp_glasses_P0` 97.3 to 96.5, `tilt_lamp_noglasses_P0` 99.4 to 99.2,
+`tilt_nolamp_glasses_P0` 96.6 to 95.3. Fails (8 strong units lose more than 2 points); stopped there, the remaining
+hold-out units and the attack phase were not run.
+
+
+## 7zzp. dlib build, threads and landmark model (S2, 2026-12-18)
+
+Method D70, fixed in commit `c21ce6a` before the run. In the fa-dev container (4 CPUs), one 200 px face of `enroll_P1`,
+5 warm-up calls, median of 50 (i5-4570, CPU only). Private script `h30_s2.py`.
+| threads | 5-point landmarks (shipped) | 68-point landmarks | landmarks alone 5 / 68 point |
+|---|---|---|---|
+| unset (shipped) | 240.9 ms | 242.3 ms | 0.9 / 1.8 ms |
+| 1 | 241.6 | 241.1 | 0.9 / 1.8 |
+| 2 | 239.6 | 240.8 | 0.8 / 1.8 |
+| 4 | 240.0 | 240.8 | 0.8 / 1.8 |
+
+dlib 20.0.1 (`DLIB_USE_BLAS`, `DLIB_USE_LAPACK`, `USE_AVX_INSTRUCTIONS` true; `DLIB_USE_CUDA` false); `face_recognition`
+1.2.3 with `model='small'` as default. Best change 0.5 % (rule: at least 20 %).
+
+## 7zzq. `identity_reuse_s` with two faces (S1, 2026-12-18)
+
+Method D71, fixed in commit `c21ce6a` before the run. Private composite bag (approved; P0 and P1 `far_upright` 0 to 10 s,
+320 by 480 crops side by side, lossless; never in git or a pack) and a one-face control. `scripts/bench_latency.sh` on
+`c2343f1`, warm-up 20 s, 40 s, 1 run, both people enrolled (private set). i5-4570, CPU only. Private scripts
+`h30_s1_bag.py`, `s1_bench.sh`, `s1_names.sh`.
+| run | processed by recognition | faces with a reused name | end to end with a face p50 / p95 (n) |
+|---|---|---|---|
+| one face, reuse 0 | 4.0 Hz | 0 of 132 | 3201 / 3802 ms (108) |
+| two faces, reuse 0 | 1.9 Hz | 0 of 150 | 4559 / 5220 ms (48) |
+| two faces, reuse 0.75 s | 1.9 Hz | 0 of 156 | 3433 / 3933 ms (47) |
+| two faces, reuse 1.5 s | 2.0 Hz | 0 of 158 | 3161 / 3972 ms (54) |
+
+Faces 167 to 190 px wide, centres about 320 px apart: closer than the cache's 2 widths, so reuse is off by design.
+Offline (`eval_clip`, 300 frames, embedding 503 ms per frame for two faces): 600 of 600 faces named correctly, wrong
+person 0, unknown shown as known 0 at reuse 0, 0.75 and 1.5 s. Judged live: P0 100.0 %, P1 79.0 % (97.3 % in the same
+10 s of the original clip). Shipped vote: P0 logged at 1.50 to 1.67 s at every rate; P1 at 2.00 s at 3 fps, not within
+the 10 s at 10 fps or every frame.
+
+## 7zzr. OpenCV SFace against dlib, offline (S3, 2026-12-18)
+
+Method D72, fixed in commit `c21ce6a` before the run. SFace 2021dec (OpenCV Zoo, SHA-256 `0ba9fbfa…4e79`), aligned with
+five points from dlib's 68 landmarks on the shipped detector's boxes; 1 minus cosine. Same LFW images, E35 frames and P1
+frames as the dlib numbers. Private script `h30_s3.py`, about 25 min of CPU for the embeddings.
+| | dlib (L2) | SFace (1 minus cosine) |
+|---|---|---|
+| tolerance | 0.6 | 0.6725 |
+| strangers per photo at 30 enrolled (E35 rosters, first image) | 13.66 % | 13.16 % |
+| P0 clean pass, 17 units (median of 5 E35 pictures; range) | 99.5 % (97.9 to 99.9) | 97.6 % (95.6 to 99.4) |
+| P0 lowest unit | 93.2 % | 74.0 % |
+| P1 pooled pass (service picture; 2 741 frames) | 96.3 % | 95.2 % |
+| time per 200 px face (median of 50) | 241.0 ms | 19.9 ms (with the landmarks) |
