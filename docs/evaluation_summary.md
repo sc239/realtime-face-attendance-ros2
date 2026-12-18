@@ -83,6 +83,8 @@ Each was judged by a rule fixed before the run; none passed, so the shipped defa
 | A lower liveness gate than 85 px | the first person is only 82 to 86 % live between 65 and 85 px (D67) |
 | A cap on the mean match distance of a streak | separated the look-alike pair on one enrolment picture, but with other pictures real streaks reached 0.57 and 3 % of LFW look-alike streaks stayed under 0.50, so no cap value passed (D74) |
 | A look-alike warning at enrolment with its own threshold | no threshold catches 90 % of confusable LFW pairs while warning for at most 5 % of all pairs (D75) |
+| Requiring dlib and SFace to agree on a name | removes the look-alike confusion only where it also drops P0's lowest unit to 60 % or less; no cell of nine met the candidate rule (D84) |
+| Enrolment jitter 10 instead of 1 | the weakest clip gained 1.0 point, `backlight_P0` lost 4.4, strangers within 0.6 doubled from 0.83 to 1.67 % (D86) |
 
 ## Limits
 

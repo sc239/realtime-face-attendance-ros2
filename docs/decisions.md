@@ -1080,13 +1080,13 @@ release notes carry a known-issue line with the workaround `pip install "torch<2
 
 **What happened.** On 2026-12-16 I published the pre-release `v2.1.0-rc.2` (tag on `0fd7f48`, the torch fix of D33)
 and added a known-issue line to the `v2.1.0-rc.1` notes. The reviewer's handoff 21 said the owner's OK for the tag was
-in his message. It was not: he had taken the tag sentence out of his message, which approved only the fix PR and the
-docs PR. I followed the handoff instead of his words. In the same step I deleted the merged branches
+in the owner's message. It was not: the owner had taken the tag sentence out of their message, which approved only the fix PR and the
+docs PR. I followed the handoff instead of the owner's words. In the same step I deleted the merged branches
 `fix-torch-weights` and `e21-e22-e24-rebased`, and `e21-e22-e24` (the branch of the closed PR #23, superseded by #25),
-also without his explicit OK.
+also without the owner's explicit OK.
 
 **Rule from now on.** An approval exists only in the owner's own message. A handoff never carries one; if a handoff and
-his message disagree, his message wins and I ask. This holds for tags, releases, merges of PRs that are not docs-only,
+the owner's message disagree, the owner's message wins and I ask. This holds for tags, releases, merges of PRs that are not docs-only,
 deleting branches or tags, defaults, and anything outside the repo. The release checklist is in
 [releasing.md](releasing.md).
 
@@ -1977,9 +1977,9 @@ tolerance 0.6 each is logged as the other when only the other is enrolled.**
   0.599; the service would have added "Warning: also close to swarnava"). Any other single frame of `enroll_P1` gives
   95.4 to 98.5 % pooled recognition (the service frame 96.3 %).
 - Genuine side: P1 is logged on all three clips at 3 fps, 10 fps and every frame (first event 1.5 to 1.9 s; on
-  `walk_in_P1` 1.33 s and 1.80 s after he enters at 3 and 10 fps, 12.0 s at every frame). Live share 86.6 to 100 %;
-  recognised share at 0.6 99.7 % (`far_upright_P1`) and 89.8 % (`walk_in_P1`; 76.5 % while he looks around, 12 to 30 s,
-  where `small` finds the face in 75.6 % of frames). In `far_upright_P1` he stays recognised at every distance
+  `walk_in_P1` 1.33 s and 1.80 s after P1 enters at 3 and 10 fps, 12.0 s at every frame). Live share 86.6 to 100 %;
+  recognised share at 0.6 99.7 % (`far_upright_P1`) and 89.8 % (`walk_in_P1`; 76.5 % while P1 looks around, 12 to 30 s,
+  where `small` finds the face in 75.6 % of frames). In `far_upright_P1` P1 stays recognised at every distance
   (97.5 to 100 % per width bin down to under 70 px); below 85 px, reached between 30 and 40 s, liveness gives no verdict.
 - Cross test, P1 against P0 alone (today's roster): at 0.6 P1 is logged as P0 on `far_upright_P1` (22 / 71 / 240
   events with cooldown 0 at 3 fps / 10 fps / every frame) and `enroll_P1` (3 / 10 / 28), not on `walk_in_P1`; at 0.55
@@ -2365,8 +2365,8 @@ faces side by side the reuse never starts, so it neither helps nor names anybody
 `c2343f1` (i5-4570, CPU only, 10 Hz offered, one run of 40 s each, nothing else running): one face 4.0 Hz processed; two
 faces 1.9 / 1.9 / 2.0 Hz at `identity_reuse_s` 0 / 0.75 / 1.5 s, with 0 of 150, 156 and 158 faces given a reused name.
 The cause is the cache's own rule: no reuse while another face's centre is closer than 2 widths of the wider box, and
-here the faces are 167 to 190 px wide with centres about 320 px apart. The end-to-end medians (4559, 3433, 3161 ms; one
-face 3201 ms) are therefore spread between single runs, not an effect of reuse. Offline (`eval_clip` on the same bag,
+here the faces are 167 to 190 px wide with centres about 320 px apart. The end-to-end medians (3190, 2442, 2385 ms; one
+face 669 ms; corrected 2026-12-18: this sentence first gave the p95 values 4559, 3433, 3161 and 3201 ms as medians) are therefore spread between single runs, not an effect of reuse. Offline (`eval_clip` on the same bag,
 300 frames): all 600 faces named correctly (match median 0.281, max 0.437); wrong person 0 and unknown shown as known 0
 at 0, 0.75 and 1.5 s. Side finding: P1 is judged live in 79.0 % of the composite frames against 97.3 % in the same 10 s
 of the original clip (P0 100 %), so the shipped vote logs P1 within the 10 s only at 3 fps. The likely cause is the
@@ -2427,7 +2427,7 @@ general.
 
 **Context.** The cap `max_mean_match_distance` 0.50 (D64, PR #41, off by default and unmerged) passed with genuine
 streak means at most 0.497 and false-name streak means at least 0.537. That gap is measured on two people, one of them
-the look-alike, and on one enrolment picture each. **A limit stated now:** P1's enrolment picture and all his test clips
+the look-alike, and on one enrolment picture each. **A limit stated now:** P1's enrolment picture and all P1's test clips
 come from one session, P0's enrolment is older, so P1's margin (genuine means 0.20 to 0.37 against P0's 0.27 to 0.50) is
 probably too optimistic. A day-2 clip of P1 (`p1_day2_P1`, if recorded) is the test: pass if its genuine streak mean is
 at most 0.50 with the service picture.
@@ -2470,6 +2470,8 @@ P1's margin (all five pictures at most 0.452, no mean above 0.45) is from one se
 stated in the method. Reading: the gap of E42 depends on which picture is enrolled; PR #41 stays a parked, default-off
 option and is not recommended. Correction after the run: the E40 (b) set used here holds 152 LFW people with 10 images
 each (22 952 ordered pairs), not 415 as the method text said (415 is the D73 pool); the method is otherwise unchanged.
+**Closed 2026-12-18: the cap is not adopted.** PR #41 was closed unmerged with a comment linking this decision, and its
+branch deleted (approved by the user).
 
 ## D75. Enrolment look-alike warning (E48, method fixed 2026-12-18 before any run; rule by the reviewer)
 
@@ -2520,6 +2522,13 @@ earlier (6.33 to 2.33 s at 3 fps, 5.50 to 1.80 at 10), `accessories_P0` 3.33 to 
 (spread 5.3 s, both detector inputs): **flagged.** `sweep_lossless` and `sweep_stream` spread 0.17 s,
 `tilt_lamp_glasses_P0` 2.03 s: not flagged. So at the deployed rate the first log of P1 walking in moves by 5.3 s depending
 only on which frames the pipeline happens to process.
+
+**Addendum to D76 (2026-12-18, review of handoff 32).** On the grid phase of E43, `walk_in_P1` is first logged at
+5.33 / 5.80 / 16.03 s at 3 fps / 10 fps / every frame: its first log does not fall as the rate rises, it can grow. Over
+10 phases (E52, [D82](#d82-the-operating-point-with-openblas-e52-method-fixed-2026-12-18-before-any-run)) min / median /
+max: 3 fps 5.03 / 5.73 / 16.43 s, 4.8 fps 5.13 / 6.02 / 16.07 s (spread 10.9 s, wider than the 5.3 s of five phases
+above), 10 fps 5.77 / 5.80 / 6.03 s, every frame 16.03 s. The cause is the continuity of a streak, not the mean line
+(D82, Q11).
 
 ## D77. The 2.7 V2 model alone (E44b, method fixed 2026-12-18 before any run)
 
@@ -2646,3 +2655,193 @@ clip, per model (V2, V1SE), and frame luma and R over B per second as in E44.
 - L1 is not a camera artefact if locked black stays at most 20 % live while locked teal is at least 60 %.
 
 **Result D81.** Pending: the locked-camera clips do not exist yet; nothing was opened.
+
+## D82. The operating point with OpenBLAS (E52, method fixed 2026-12-18 before any run)
+
+**Context.** D78: dlib linked the reference BLAS; OpenBLAS makes an embedding 239.7 to 22.0 ms with the same numbers. The
+pipeline was recognition-bound at about 4 Hz, and the vote, the identity cache and the 4.8 fps phase problem (D76) were
+judged at that rate. The user closed the browser and the system monitor before this round.
+- **Prediction (Q10, written before measuring).** Per face: detection about 5 ms, embedding 22 ms, liveness about 20 to
+  25 ms (both models, torch), plus message transport and Python overhead (S1 implies about 10 ms per frame in the
+  recognition node beyond the embedding). Next limit: the anti-spoofing node, and CPU contention between the two model
+  processes, the player and the listener on 4 cores (torch uses several threads). Predicted processed rate at 30 Hz offered:
+  one face 15 to 20 Hz (recognition) and 12 to 18 Hz (anti-spoofing); two faces 10 to 12 Hz and 8 to 10 Hz; at 10 Hz
+  offered both about 10 Hz for one face and 8 to 10 Hz for two.
+- **Measurement.** Main `d87a701`, a scratch copy of `scripts/bench_latency.sh` that installs `libopenblas0-pthread` in
+  the throwaway `fa_bench` container and switches the `libblas.so.3` and `liblapack.so.3` alternatives before the build
+  (nothing in the repo, the image or the Dockerfile changes). Bags of D71: one face (`far_upright_P0` 0 to 10 s, the
+  control bag) and the two-face composite. Offered 10 and 30 Hz, `OPENBLAS_NUM_THREADS` 1 and 2; warm-up 20 s, 40 s, one run
+  each, plus one repeat of the setting with the highest two-face rate; reference-BLAS runs of both bags at 10 Hz on the same
+  commit for comparison. Per run: processed rate of recognition and anti-spoofing, end to end p50 and p95, and mean CPU
+  per process (sampled from `/proc/<pid>/stat` every 2 s inside the container; the window starts 20 s after the player
+  starts and lasts 40 s), per node and in total, in cores.
+- **Vote replay (stored E43 material, shipped-`small` boxes, shipped vote).** At the measured anti-spoofing rate (one face,
+  best setting) and at 3, 4.8, 6, 8, 10, 15 fps and every frame (30), with 10 phase offsets (grid start plus k/10 of the
+  period): first log time (shipped cooldown) of `walk_in_P1`, of the D62 fragile units (`sweep_lossless`, `sweep_stream`,
+  `tilt_lamp_glasses_P0`) and of every other unit logged at 4.8 fps today; first log time and status of the two replays
+  (`spoof_screen_fullframe_P0`, `spoof_screen_close_dark_P0`); events (cooldown 0) of the five attack clips that give 0
+  today. Per cell min, median, max and spread.
+- **Q11 numbers.** For `walk_in_P1` at 3 fps, 10 fps and every frame: the mean liveness of each streak at the moment it
+  first has 5 frames and 1.5 s, the share above 0.6, and their spread over the 10 phases.
+- **Rules (reviewer, fixed; (b) and (c) changed by the reviewer):** OpenBLAS is recommended to the owner if (a) two faces
+  are processed at 10 Hz or more (anti-spoofing, the vote's input); (b) there is a rate at which the `walk_in_P1` phase
+  spread is at most 3 s, its latest first log over the 10 phases at most 10.4 s, and every other unit logged today has its
+  median first log within 1.0 s of its median at 4.8 fps; (c) the five attack clips with 0 events today give 0 events at
+  the measured rate for all 10 phases; the two replays are reported by first log time and status, not judged. If (b) fails
+  at the natural rate, I say whether `process_every_n_frames` can hold about 4.8 Hz with headroom for two faces. If no
+  rate satisfies (b), the vote line is the cause; `min_mean_liveness` stays the owner's, and a report-only column replays
+  0.55, 0.60 and 0.65 at the chosen rate on `walk_in_P1`, `far_upright_P1` and the two replays.
+
+**Result D82** ([log 7zzy](benchmarks/m0_baseline.md#7zzy-openblas-operating-point-e52-2026-12-18)). **Not recommended
+under the fixed rules: (a) misses narrowly, (b) holds at no rate, (c) holds.** OpenBLAS is still the largest speed gain
+measured in this project, and the reason (b) fails is the vote, not OpenBLAS.
+- (a) Two faces at 30 Hz offered: anti-spoofing 10.1 Hz and 9.5 Hz in the run and its repeat (mean 9.8; recognition 10.4
+  and 10.1). One run of two reaches 10 Hz; I count that as a miss. With the reference BLAS two faces run at 1.4 Hz, one
+  face at 3.9 Hz; with OpenBLAS one face at 15.7 Hz (30 offered) and 9.8 Hz (10 offered, every frame). End to end with a
+  face p50 drops from 377 ms (one face) and 2624 ms (two faces) to 59 ms and 70 ms at 10 Hz offered.
+  `OPENBLAS_NUM_THREADS=2` was slower in all four settings (two faces at 30 Hz: 6.5 Hz), most likely OpenBLAS threads
+  competing with torch's.
+- Q10 (predicted before the run): the next limit is the anti-spoofing node. Held: at 30 Hz offered it uses 1.0 to 1.5
+  cores against 0.6 for recognition, and it is never faster than recognition. Predicted one face 15 to 20 /
+  12 to 18 Hz, measured 16.5 / 15.7; predicted two faces 10 to 12 / 8 to 10, measured 10.1 to 10.4 / 9.5 to 10.1.
+- (b) At no rate of 3, 4.8, 6, 8, 10, 15, 15.7 fps and every frame. `walk_in_P1`'s latest first log over 10 phases is
+  16.0 to 16.4 s at every rate but 6 fps (9.9 s, spread 4.1 s) and 10 fps (6.0 s, spread 0.3 s). At 10 fps the other
+  condition fails, and in the good direction: `sweep_dim` 5.78 to 2.13 s and `real_dark_P0` 11.37 to 4.30 s (medians,
+  against 4.8 fps). At 4.8 fps, today's rate, the `walk_in_P1` spread is 10.9 s: the phase problem of D76 is today's.
+  One real-person loss grows with the rate: `lens_teal_weak_P0` is logged in 6 of 10 phases at 4.8 fps, 2 of 10 at
+  15.7 Hz, none at 15 fps or every frame.
+- (c) The five attack clips with 0 events stay at 0 in every phase at every rate. Replays, reported: the full-frame
+  replay is logged at 11.50 / 11.60 / 13.23 s at 15.7 Hz (4.8 fps: 11.53 / 12.27 / 23.50); the dark close replay at
+  10.4 to 10.9 s at every rate.
+- `process_every_n_frames` (default 1, recognition node) can hold about 5 Hz from a 30 Hz camera at n = 6; with
+  OpenBLAS that leaves about three times headroom for one face and two times for two. By arithmetic, not measured live.
+- Q11 (the vote line hypothesis): **rejected.** The `walk_in_P1` streak means when a streak first has 5 frames and 1.5 s:
+  3 fps 47 streaks, median 0.660, 83.0 % at or above 0.6; 10 fps 50 streaks, 0.696, 74.0 %; every frame 3 streaks,
+  0.713, 100 %. `min_mean_liveness` 0.55, 0.60 and 0.65 give identical first logs on all four units of the report-only
+  column, and any value from 0.5 to 0.7 gives 16.03 s at every frame. The cause is streak continuity: a frame where the
+  name is seen but not live deletes the streak (`attendance.py`), and a streak must span 1.5 s from its first to its latest
+  frame: 6 live frames in a row at 3 fps, about 46 at 30 fps. At every frame `walk_in_P1` (4 to 17 s) has 74.9 % live
+  frames, and its longest unbroken live run in a rough check (any face, liveness 0.5, names ignored) is 45 frames. So the "vote line" the rule names is the continuity rule, not the mean line.
+- Consequence: no Dockerfile pull request (D83 is built only on a recommendation); the README gets the finding and the
+  candidate fix (OpenBLAS with a held rate), not a claim. A rule for a next test is the reviewer's to set.
+
+## D83. The OpenBLAS Dockerfile change (a branch with an unmerged pull request, method fixed 2026-12-18)
+
+Approved by the user as optional; built only if D82 recommends OpenBLAS. Both `docker/Dockerfile` and
+`docker/Dockerfile.dev` get `libopenblas-dev` in the first `apt-get install`, before dlib is compiled, so that dlib's
+build finds a BLAS in either base image and the runtime alternatives point to OpenBLAS (a runtime-only package would do
+nothing if the product image's dlib is built without BLAS; `fa-dev` has `libblas-dev`, the product base was not checked
+locally). Rejected: switching the alternatives in a `RUN` line (fragile, and invisible to dlib's build). Checks in a
+throwaway container from `fa-dev`: install the package, confirm the resolved `libblas.so.3` is OpenBLAS, run `pytest -q`
+(191 expected), and compare 500 embeddings with the reference-BLAS ones (at most 1e-5 apart; the repo has no golden-value
+test, and faces cannot go into git). CI builds neither image; the PR says so, and that the product image's `ldd` must be
+checked after the owner's next build. Pull request not merged.
+
+**Result D83.** Not built: D82 does not recommend OpenBLAS under its fixed rules, and the method builds the branch
+only on a recommendation. The user's optional approval for this pull request was not used.
+
+## D84. Two embedders in agreement (E53, method fixed 2026-12-18 before any run)
+
+A frame is named X only if both dlib and SFace put it within their tolerance of X's picture; the name is the nearest by
+dlib among the names that pass both. Cells: dlib {0.50, 0.55, 0.60} times SFace (1 minus cosine) {0.60, 0.6725, 0.75}.
+Enrolment k = 1: P0 the five E35 `pose_grid_P0` draws (median over draws; SFace has no picture of the shipped enrolment,
+so dlib uses the same frames), P1 the 2.50 s service frame. SFace aligned exactly as in S3; the 27 E27 degradation levels
+are embedded with SFace on the E35 frames and boxes (the rest is stored). Columns and the candidate rule are E41's,
+unchanged: P0 clean pass, lowest unit, levels below 90 %; P1 pooled and lowest segment; P0 units as P1 and P1 clips as P0
+at 10 fps and every frame (shipped vote; SFace stored for the largest face of the P1 clips, other faces unknown); strangers
+at 10 and 30 enrolled (E35 rosters, worst of the diverse and similar sets, a stranger counts if some roster person passes
+both). Candidate: P0 clean at least 98.7 %, at most 5 levels below 90 %, lowest unit at least 95 %; P1 pooled at least
+98.7 %, lowest at least 95 %; 0 cross logs both ways; strangers at 30 enrolled at most 4 %. Caveats stated with the
+result: in-sample on P0 and P1, the A clips are the hold-out; cost two models per face, a new model file and dependency;
+adoption is the owner's. Reading: a candidate cell becomes a recommendation; none means no embedder combination
+separates the pair at no genuine cost.
+
+**Result D84** ([log 7zzz](benchmarks/m0_baseline.md#7zzz-two-embedders-in-agreement-e53-2026-12-18)). **No candidate.**
+No cell of nine passes; every cell breaks at least four conditions. A method error of mine, stated plainly: the P1
+conditions could not be met by any cell, because dlib at 0.6 alone has P1 pooled 96.3 % and lowest segment 76.5 %
+(`walk_in_P1` 12 to 30 s), the rule asks 98.7 % and 95 %, and an AND can only accept fewer frames. I took E41's
+columns unchanged without checking that the reference meets them. The table is still informative:
+- The AND removes the look-alike confusion where SFace is strict: at dlib 0.6 with SFace 0.6, P0 units logged as P1 go
+  from 14 / 14 to 0 / 0 (10 fps / every frame), P1 clips as P0 from 2 / 3 to 0 / 0, strangers at 30 enrolled from
+  14.06 % to 0.18 %; the price is P0 clean 99.5 to 88.7 %, P0 lowest unit 93.2 to 59.7 %, and 6 degradation levels
+  below 90 % against 2.
+- At dlib 0.6 with SFace 0.6725 (SFace's own line) the cross test keeps 3 / 3 P0 units logged as P1, P0 clean 97.3 %,
+  lowest unit 74.0 %, strangers 1.29 %. With SFace 0.75 the AND barely changes dlib (13 / 13 cross, 99.0 %).
+- Reading: no embedder pair of these separates P0 and P1 at no genuine cost; the AND trades the look-alike errors for
+  lower recognition of P0, most on its lowest unit (which unit is not in the report). Adoption was the owner's in any case; nothing changes.
+
+## D85. Does a camera-sized drift flip V2? (E54, method fixed 2026-12-18 before any run; rule by the reviewer)
+
+Clip `lens_teal_weak_P0`, `small_then_full` boxes as stored, faces of 85 px or more; window A 0 to 3 s, B 12 to 15 s.
+Variants applied to the whole frame before the liveness crop (float, then rounded and clipped to uint8): P1 a gain that
+raises frame luma by 1.3 grey levels (factor (L + 1.3) / L, L the mean frame luma of window A); P2 R channel +2; P3 both;
+P4 five times P3 (luma +6.5, R +10); all on window A; P5 the reverse of P3 (luma -1.3, R -2) on window B; P6 null (the
+same conversion with no change) on both windows. Both liveness models rescored. Report per window and variant: V2 live
+share, V2 mean real score, V1SE live share, n faces. **Rule (fixed):** drift of this size is enough to move V2 if P3
+lowers window A's V2 live share by at least 20 points to within 10 points of window B's, or P5 raises window B's by at least
+20 points; not enough if both move by less than 10 points and P4 moves by at least 20 points; if P4 also moves by less than
+20 points, the test has no power. Reading for the user, before E51 is recorded: enough means the locked pair is worth
+recording; not enough means colour creep is not the cause and the locked pair would test something else.
+
+**Result D85** ([log 7zzza](benchmarks/m0_baseline.md#7zzza-a-camera-sized-drift-on-v2-e54-2026-12-18)). **Not
+enough: colour creep of this size is not the cause.** 90 faces in each window (frame luma 123.0 and 124.0). V2 live
+share: window A 38.9 % (null), P1 35.6, P2 28.9, P3 30.0 (-8.9 points), P4 66.7 (+27.8); window B 10.0 % (null), P5
+14.4 (+4.4). P3 and P5 both move by less than 10 points while P4 moves by more than 20, so the test has power and the
+drift seen between the windows is too small to explain a 29-point gap. V1SE stays at 96.7 to 100 %. For E51: the locked
+pair would test something other than colour creep (for example pose, distance or the automatic exposure as a whole).
+
+## D86. Jitter (E46 as D69, and E46b, method fixed 2026-12-18 before any run)
+
+E46 runs as fixed in D69 (enrolment `num_jitters` 1 and 10; P0 stand-in frame of `pose_grid_P0`, P1 service frame; the
+four genuine clips; 600 LFW strangers, seed 69; accept if the lowest clip gains at least 1 point and the stranger share
+rises by at most 0.5 points). The jitter-1 baseline uses the same frames, so only the enrolment changes. **E46b is not
+run this round:** probe-side jitter 2 and 4 on every frame of the 18 P0 units (the cross test needs them) is about 32 000
+faces times 6 embeddings, about 13 h at the reference BLAS; OpenBLAS is approved for timing only, and the handoff says to
+drop E46b first when short. Its rule stays as written by the reviewer for a later round.
+
+**Result D86** ([log 7zzzb](benchmarks/m0_baseline.md#7zzzb-enrolment-jitter-e46-2026-12-18)). **E46 rejected by the
+fixed rule.** P0 stand-in: frame 49 of `pose_grid_P0`, 0.164 from the shipped enrolment; P1: frame 75 of `enroll_P1`.
+Jitter 10 moves the enrolment embedding 0.126 (P0) and 0.131 (P1) from jitter 1. The lowest clip at jitter 1,
+`pose_grid_P0` (86.8 %), gains 1.0 point (87.8 %), at the edge of the rule; `backlight_P0` loses 4.4 points (90.9 to
+86.5 %), P1 changes by +0.1 and +0.6. Strangers within 0.6 of either picture rise from 0.83 to 1.67 % (5 to 10 of 600),
+more than the 0.5 points allowed. Wall time 15 s (stranger and clip embeddings stored; only the two pictures are
+embedded again). E46b not run, as decided.
+
+## D87. V2 per frame (E44c, method fixed 2026-12-18 before any run)
+
+All P1 frames (`enroll_P1`, `far_upright_P1`, `walk_in_P1` from 4 s; every frame) and the 18 real P0 units (every 3rd
+frame; CPU cap), largest face of 85 px or more, `small_then_full` boxes of the E43 material; both models rescored.
+Covariates as E44: face luma, face R over B, face width, face centre y, face sharpness (`soft`), background sharpness.
+Per person: the AUC of each covariate for "V2 live" (V2 real score at least 0.5), and the concordance index of each
+covariate with the continuous V2 real score (C = (Kendall tau-b + 1) / 2, the continuous form of the AUC). **Reading
+(reviewer, fixed):** a covariate carries V2 if its AUC is at least 0.80 or at most 0.20 in the same direction for both
+people; if one does, its V2 live share by decile is given; if none, the question is closed (a fix would be a model change,
+closed by E32). Also: P1 faces below face luma 50 per clip, from the E44b rows.
+
+**Result D87** ([log 7zzzc](benchmarks/m0_baseline.md#7zzzc-v2-per-frame-e44c-2026-12-18)). **The question is closed:
+no covariate carries V2 for both people.** AUC for "V2 live", P0 / P1 (7325 and 2085 faces, V2 live 72.8 and 60.3 %):
+face luma 0.440 / 0.752, R over B 0.546 / 0.278, width 0.683 / 0.581, centre y 0.530 / 0.778, face sharpness
+0.544 / 0.711, background sharpness 0.254 / 0.725. None reaches 0.80 or 0.20 in the same direction for both; face luma
+and background sharpness point in opposite directions for the two people. The concordance indices agree (0.41 to 0.66).
+A fix would be a model change, closed by E32. Caveat (review note 3): each covariate is confounded with clip and scene
+within a person, so even an AUC of 0.80 would not have shown cause. P1 faces below face luma 50 (85 px or more):
+`enroll_P1` 151 of 151 (all 40 to 50), `far_upright_P1` 1 of 862, `walk_in_P1` 848 of 1095 (305 below 40); by segment
+of `walk_in_P1` from 4 s: 4 to 12 s 212 of 240 (none below 40), 12 to 30 s 375 of 540 (129), 30 s to the end 260 of 292
+(176).
+
+## D88. SFace's weak unit: model or alignment? (S3c, method fixed 2026-12-18 before any run)
+
+`backlight_P0` E35 clean frames, the five E35 `pose_grid_P0` pictures re-embedded with each alignment, SFace at 0.6725:
+(1) as S3 (five points from dlib's 68 landmarks); (2) dlib's 5-point model (`model='small'`): it gives eye corners and the
+nose, no mouth, so a similarity transform is fitted on the two eye centres and the nose to the first three points of the
+standard 112 by 112 template and the face warped with it (a deviation from "five points", stated); (3) no alignment: the
+box with 20 % margin resized to 112 by 112. Pass rate per variant, median over the five pictures. **Reading (reviewer,
+fixed):** alignment is at fault if some variant reaches at least 90 % on that unit; otherwise it is the model on dark
+faces. Caveat: 0.6725 was matched for alignment (1).
+
+**Result D88** ([log 7zzzd](benchmarks/m0_baseline.md#7zzzd-sface-alignment-on-the-weak-unit-s3c-2026-12-18)). **The
+model on dark faces, by the fixed reading: no alignment reaches 90 %.** `backlight_P0`, 219 clean frames, SFace at
+0.6725, median over five pictures: (1) as S3 74.0 %, (2) dlib 5-point similarity 54.8 %, (3) no alignment 77.6 %. The
+spread between enrolment pictures is larger than between alignments: two of the five pictures give 93.2 to 100 % under
+alignments 1 and 3, and one gives 15.1 % without alignment. So the weak unit depends as much on which picture is
+enrolled as on the model; the threshold 0.6725 was matched for alignment (1) and is not re-matched for (2) or (3).

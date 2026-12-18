@@ -2962,14 +2962,15 @@ Method D71, fixed in commit `c21ce6a` before the run. Private composite bag (app
 320 by 480 crops side by side, lossless; never in git or a pack) and a one-face control. `scripts/bench_latency.sh` on
 `c2343f1`, warm-up 20 s, 40 s, 1 run, both people enrolled (private set). i5-4570, CPU only. Private scripts
 `h30_s1_bag.py`, `s1_bench.sh`, `s1_names.sh`.
-| run | processed by recognition | faces with a reused name | end to end with a face p50 / p95 (n) |
+| run | processed by recognition | faces with a reused name | end to end with a face p50 / p95 / max (n) |
 |---|---|---|---|
-| one face, reuse 0 | 4.0 Hz | 0 of 132 | 3201 / 3802 ms (108) |
-| two faces, reuse 0 | 1.9 Hz | 0 of 150 | 4559 / 5220 ms (48) |
-| two faces, reuse 0.75 s | 1.9 Hz | 0 of 156 | 3433 / 3933 ms (47) |
-| two faces, reuse 1.5 s | 2.0 Hz | 0 of 158 | 3161 / 3972 ms (54) |
+| one face, reuse 0 | 4.0 Hz | 0 of 132 | 669 / 3201 / 3802 ms (108) |
+| two faces, reuse 0 | 1.9 Hz | 0 of 150 | 3190 / 4559 / 5220 ms (48) |
+| two faces, reuse 0.75 s | 1.9 Hz | 0 of 156 | 2442 / 3433 / 3933 ms (47) |
+| two faces, reuse 1.5 s | 2.0 Hz | 0 of 158 | 2385 / 3161 / 3972 ms (54) |
 
-Faces 167 to 190 px wide, centres about 320 px apart: closer than the cache's 2 widths, so reuse is off by design.
+Correction (2026-12-18, D82 round): this table first showed p95 / max under the heading p50 / p95; the p50 column is
+added from the same summary files. Faces 167 to 190 px wide, centres about 320 px apart: closer than the cache's 2 widths, so reuse is off by design.
 Offline (`eval_clip`, 300 frames, embedding 503 ms per frame for two faces): 600 of 600 faces named correctly, wrong
 person 0, unknown shown as known 0 at reuse 0, 0.75 and 1.5 s. Judged live: P0 100.0 %, P1 79.0 % (97.3 % in the same
 10 s of the original clip). Shipped vote: P0 logged at 1.50 to 1.67 s at every rate; P1 at 2.00 s at 3 fps, not within
@@ -3095,3 +3096,132 @@ Method D79, fixed in commit `0687d0f` before the run. Alignment as S3; every fac
 | P0 to P1 share [LFW rank] | 0.2 % [92.08] | 72.9 % [99.82] |
 | P1 to P0 share [LFW rank] | 0.0 % [0.00] | 10.8 % [98.19] |
 | LFW 99th percentile | 14.0 % | 20.0 % |
+
+## 7zzy. OpenBLAS operating point (E52, 2026-12-18)
+
+Method D82, fixed in commit `a085580` before the run. Main `d87a701`; a private scratch copy of `scripts/bench_latency.sh`
+(`bench_ob.sh`) installs `libopenblas0-pthread` in the throwaway `fa_bench` container and switches the `libblas.so.3`
+and `liblapack.so.3` alternatives before the build; the resolved BLAS is written per run. Bags of D71 (one face, and the
+two-face composite; private, never in git or a pack). Warm-up 20 s, 40 s, one run each; summaries written 15:14 to
+15:37. CPU per process sampled from `/proc` every 2 s inside the container (private `cpu_sampler.py`, `e52_cpu.py`).
+i5-4570, CPU only; browser and system monitor closed by the user.
+| run (BLAS, threads, faces, offered) | recognition / anti-spoofing Hz | end to end with a face p50 / p95 / max ms (n) | CPU cores anti-spoofing / recognition / all |
+|---|---|---|---|
+| reference, 1 face, 10 Hz | 3.9 / 3.9 | 377 / 1211 / 1974 (124) | 1.18 / 0.83 / 2.07 |
+| reference, 2 faces, 10 Hz | 1.9 / 1.4 | 2624 / 3696 / 4294 (54) | 2.45 / 0.97 / 3.47 |
+| OpenBLAS 1, 1 face, 10 Hz | 9.8 / 9.8 | 59 / 78 / 108 (343) | 0.74 / 0.50 / 1.37 |
+| OpenBLAS 1, 1 face, 30 Hz | 16.5 / 15.7 | 46 / 81 / 152 (536) | 1.03 / 0.63 / 1.82 |
+| OpenBLAS 1, 2 faces, 10 Hz | 9.4 / 9.4 | 70 / 76 / 218 (374) | 0.84 / 0.55 / 1.49 |
+| OpenBLAS 1, 2 faces, 30 Hz | 10.4 / 10.1 | 72 / 180 / 537 (400) | 1.18 / 0.62 / 1.92 |
+| OpenBLAS 1, 2 faces, 30 Hz, repeat | 10.1 / 9.5 | 87 / 332 / 895 (366) | 1.46 / 0.61 / 2.19 |
+| OpenBLAS 2, 1 face, 10 Hz | 5.7 / 5.6 | 121 / 137 / 340 (187) | 1.32 / 0.66 / 2.05 |
+| OpenBLAS 2, 1 face, 30 Hz | 9.8 / 9.4 | 120 / 378 / 728 (307) | 1.89 / 0.96 / 2.95 |
+| OpenBLAS 2, 2 faces, 10 Hz | 5.2 / 5.1 | 144 / 622 / 1062 (201) | 1.57 / 0.86 / 2.50 |
+| OpenBLAS 2, 2 faces, 30 Hz | 8.5 / 6.5 | 212 / 962 / 1784 (257) | 2.26 / 1.08 / 3.43 |
+
+Vote replay (private `h32_e52v.py`; stored E43 material, shipped-`small` boxes, shipped vote, 10 phases; every frame has
+one phase). First log min / median / max, seconds:
+| unit | 4.8 fps (today) | 10 fps | 15.7 Hz (measured) | every frame |
+|---|---|---|---|---|
+| `walk_in_P1` | 5.13 / 6.02 / 16.07 | 5.77 / 5.80 / 6.03 | 5.80 / 11.02 / 16.07 | 16.03 |
+| `sweep_dim` | 2.23 / 5.78 / 27.70 | 1.87 / 2.13 / 5.50 | 1.87 / 2.00 / 2.23 | 1.87 |
+| `real_dark_P0` (phases logged) | 11.37 (1 of 10) | 4.03 / 4.30 / 9.97 (10) | 4.03 / 4.30 / 4.40 (10) | 4.03 |
+| `lens_teal_weak_P0` (phases logged) | 1.70 / 1.85 / 4.97 (6 of 10) | 1.57 / 2.85 / 4.13 (6) | 4.70 / 4.98 / 5.27 (2) | not logged |
+| `spoof_screen_fullframe_P0` (replay) | 11.53 / 12.27 / 23.50 | 11.37 / 11.53 / 11.60 | 11.50 / 11.60 / 13.23 | 11.53 |
+| `spoof_screen_close_dark_P0` (replay) | 10.57 / 10.65 / 10.73 | 10.40 / 10.43 / 10.47 | 10.43 / 10.43 / 10.47 | 10.40 |
+
+`walk_in_P1` latest first log and spread at 3 / 6 / 8 / 15 fps: 16.43 (11.40), 9.93 (4.13), 16.07 (10.30), 16.03
+(10.23) s. Every other unit logged at 4.8 fps, the fragile units of D62 included, stays within 1.0 s of its 4.8 fps median at
+every rate.
+The five attack clips with 0 events give 0 in every phase at every rate. `walk_in_P1` streak means when a streak first
+has 5 frames and 1.5 s: 3 fps 0.660 median (83.0 % at or above 0.6, 47 streaks), 10 fps 0.696 (74.0 %, 50), every
+frame 0.713 (100 %, 3). `min_mean_liveness` 0.55, 0.60 and 0.65 at 15.7 Hz: identical first logs on `walk_in_P1`,
+`far_upright_P1` and both replays (report only).
+
+## 7zzz. Two embedders in agreement (E53, 2026-12-18)
+
+Method D84, fixed in commit `a085580` before the run. A frame is named X only if dlib and SFace both put it within
+tolerance of X's picture. SFace aligned as S3; the 27 E27 degradation levels of `far_upright_P0` and `sweep_lossless`
+embedded with SFace on the E35 frames and boxes (1 CPU, 15:39 to 15:46), the analysis 15:46 to 16:24. Private script
+`h32_e53.py`. In-sample on P0 and P1. Cross columns: units or clips logged as the other person at 10 fps / every frame,
+median over P0 pictures [max].
+| dlib / SFace | P0 clean % | P0 lowest unit % | levels below 90 % | P1 pooled % | P1 lowest segment % | P0 units as P1 | P1 clips as P0 | strangers at 10 / 30 enrolled % |
+|---|---|---|---|---|---|---|---|---|
+| 0.6 / none (shipped) | 99.5 | 93.2 | 2 | 96.3 | 76.5 | 14 / 14 | 2 / 3 [3 / 3] | 5.22 / 14.06 |
+| 0.55 / none | 94.2 | 66.1 | 7 | 94.9 | 69.1 | 6 / 9 | 0 / 0 [1 / 1] | 0.87 / 3.55 |
+| 0.5 / none | 68.4 | 8.2 | 27 | 92.4 | 61.8 | 0 / 0 | 0 / 0 | 0.11 / 0.82 |
+| none / 0.6725 | 97.6 | 74.0 | 5 | 95.2 | 68.1 | 4 / 5 | 0 / 0 | 4.58 / 13.16 |
+| 0.5 / 0.6 | 63.6 | 7.0 | 27 | 92.0 | 59.6 | 0 / 0 | 0 / 0 | 0.00 / 0.02 |
+| 0.5 / 0.6725 | 67.5 | 7.8 | 27 | 92.3 | 61.0 | 0 / 0 | 0 / 0 | 0.02 / 0.07 |
+| 0.5 / 0.75 | 68.3 | 8.2 | 27 | 92.3 | 61.0 | 0 / 0 | 0 / 0 | 0.05 / 0.20 |
+| 0.55 / 0.6 | 83.6 | 37.4 | 9 | 93.9 | 63.0 | 0 / 0 | 0 / 0 | 0.02 / 0.05 |
+| 0.55 / 0.6725 | 93.1 | 63.6 | 9 | 94.3 | 65.4 | 0 / 1 | 0 / 0 | 0.10 / 0.33 |
+| 0.55 / 0.75 | 94.2 | 65.7 | 7 | 94.4 | 65.9 | 4 / 5 | 0 / 0 [1 / 1] | 0.33 / 1.04 |
+| 0.6 / 0.6 | 88.7 | 59.7 | 6 | 94.3 | 64.0 | 0 / 0 | 0 / 0 | 0.05 / 0.18 |
+| 0.6 / 0.6725 | 97.3 | 74.0 | 5 | 94.9 | 66.9 | 3 / 3 | 0 / 0 | 0.43 / 1.29 |
+| 0.6 / 0.75 | 99.0 | 91.8 | 4 | 95.1 | 68.4 | 13 / 13 | 0 / 0 [3 / 3] | 1.54 / 4.53 |
+
+The lowest P1 segment is `walk_in_P1` 12 to 30 s in every row. Candidate rule of E41 (P0 clean 98.7 %, at most 5
+levels, lowest 95 %; P1 pooled 98.7 %, lowest 95 %; 0 cross logs; strangers at 30 at most 4 %): no cell passes; the
+shipped row itself fails the P1 conditions.
+
+## 7zzza. A camera-sized drift on V2 (E54, 2026-12-18)
+
+Method D85, fixed in commit `a085580` before the run. `lens_teal_weak_P0`, `small_then_full` boxes, faces of 85 px or
+more; window A 0 to 3 s, B 12 to 15 s, 90 faces each. Changes applied to the whole frame before the liveness crop; both
+models rescored (1 CPU, under 1 min). Private script `h32_e54.py`.
+| window | variant | V2 live % | V2 mean real score | V1SE live % | frame luma after |
+|---|---|---|---|---|---|
+| A | null | 38.9 | 0.431 | 100.0 | 123.02 |
+| A | luma +1.3 | 35.6 | 0.419 | 100.0 | 124.23 |
+| A | R +2 | 28.9 | 0.415 | 100.0 | 123.65 |
+| A | both | 30.0 | 0.405 | 100.0 | 124.86 |
+| A | 5 times both | 66.7 | 0.540 | 100.0 | 132.50 |
+| B | null | 10.0 | 0.307 | 98.9 | 124.02 |
+| B | reverse of both | 14.4 | 0.326 | 96.7 | 122.24 |
+
+Fixed rule: both on A -8.9 points, reverse on B +4.4 (both under 10), 5 times both +27.8 (over 20): not enough.
+
+## 7zzzb. Enrolment jitter (E46, 2026-12-18)
+
+Method D69 (as D86), fixed before the run. Enrolment `num_jitters` 1 and 10; P0 stand-in frame 49 of `pose_grid_P0`
+(0.164 from the shipped enrolment), P1 frame 75 of `enroll_P1`; tolerance 0.6. Wall time 15 s (stored embeddings).
+Private script `h32_e46.py`.
+| clip | faces | jitter 1 % | jitter 10 % | change |
+|---|---|---|---|---|
+| `backlight_P0` | 362 | 90.9 | 86.5 | -4.4 |
+| `pose_grid_P0` | 477 | 86.8 | 87.8 | +1.0 |
+| `far_upright_P1` | 1801 | 99.7 | 99.7 | +0.1 |
+| `walk_in_P1` | 940 | 89.8 | 90.4 | +0.6 |
+| strangers (600 LFW, seed 69) | 600 | 0.83 | 1.67 | +0.83 |
+
+Rule: lowest clip gains 1.0 point (need at least 1), strangers +0.83 (allowed 0.5): rejected.
+
+## 7zzzc. V2 per frame (E44c, 2026-12-18)
+
+Method D87, fixed in commit `a085580` before the run. Largest face of 85 px or more, `small_then_full` boxes of the E43
+material, both models rescored (1 CPU, 16:24 to 16:41). P1 every frame (`enroll_P1`, `far_upright_P1`, `walk_in_P1` from
+4 s), P0 the 18 real units every 3rd frame. Private script `h32_e44c.py`. AUC for V2 real score at least 0.5;
+C = (Kendall tau-b + 1) / 2 with the V2 real score.
+| covariate | P0 AUC | P1 AUC | P0 C | P1 C |
+|---|---|---|---|---|
+| face luma | 0.440 | 0.752 | 0.443 | 0.635 |
+| face R over B | 0.546 | 0.278 | 0.483 | 0.380 |
+| face width | 0.683 | 0.581 | 0.597 | 0.546 |
+| face centre y | 0.530 | 0.778 | 0.529 | 0.661 |
+| face sharpness | 0.544 | 0.711 | 0.513 | 0.613 |
+| background sharpness | 0.254 | 0.725 | 0.413 | 0.642 |
+
+Faces: P0 7325 (V2 live 72.8 %), P1 2085 (60.3 %). No covariate at 0.80 or 0.20 for both people in the same direction.
+P1 faces below face luma 50: `enroll_P1` 151 of 151, `far_upright_P1` 1 of 862, `walk_in_P1` 4 to 12 s 212 of 240,
+12 to 30 s 375 of 540, 30 s to the end 260 of 292.
+
+## 7zzzd. SFace alignment on the weak unit (S3c, 2026-12-18)
+
+Method D88, fixed in commit `a085580` before the run. `backlight_P0`, 219 E35 clean frames; the five E35 `pose_grid_P0`
+pictures re-embedded per alignment; SFace, 1 minus cosine at 0.6725 (1 CPU, about 1 min). Private script `h32_s3c.py`.
+| alignment | pass rate per picture % | median % |
+|---|---|---|
+| (1) five points from dlib's 68 landmarks (as S3) | 93.2, 97.7, 74.0, 66.2, 71.2 | 74.0 |
+| (2) dlib 5-point model, similarity on eyes and nose | 50.2, 63.9, 54.8, 45.2, 72.6 | 54.8 |
+| (3) none, box plus 20 %, 112 px | 100.0, 99.5, 74.0, 77.6, 15.1 | 77.6 |
