@@ -55,6 +55,9 @@ probability of two small CNNs on crops around the face box; faces under 85 px ge
   ([log 7zs](benchmarks/m0_baseline.md#7zs-should-match_tolerance-change-evidence-for-the-owner-d38-memo-2026-12-16)).
   With two real people at the camera, each was logged as the other at the default tolerance when only the other was
   enrolled; at 0.55 one direction still failed, at 0.5 neither ([D58](decisions.md#d58-p1-enrolment-and-evaluation-method-fixed-2026-12-17-before-any-p1-clip-is-run), one pair of people).
+  The pair is a near look-alike rather than a sign that webcams pull everyone together (D63, D73). No tolerance and
+  enrolment setting tested separated them while keeping both recognised (D65); offline, a cap on the mean match
+  distance of the whole streak did, at no measured cost, and is a proposal for the owner (D64).
 - **Several pictures per person only help together with a stricter tolerance.** Offline, 5 enrolment pictures at
   tolerance 0.55 kept 99.9 % of clean genuine frames and cut the stranger share at 30 enrolled from 14.0 to 8.1 %;
   5 pictures at 0.6 raised it to 32.2 % (D47). How the 5 distances are combined matters less than having 5 (D52;
@@ -75,6 +78,9 @@ Each was judged by a rule fixed before the run; none passed, so the shipped defa
 | One liveness model alone, or the maximum of the two | no rule passed all checks (D43) |
 | YuNet as the detector | finds more faces, but the full-frame replay fires more often with it (D45) |
 | A prompted head turn as a defence | not built; offline, the replay passed a single 25 degree challenge in 18.8 % of tries (D40) |
+| A stricter vote (mean liveness 0.85 or the strict profile) as a preset | stops both screen replays, but a second real person was then never logged in one clip and logged only after 15 s in another (D62) |
+| Brightening the region below the face | lifts the dark-top recordings but breaks strong real ones by up to 69 points (D68) |
+| A lower liveness gate than 85 px | the first person is only 83 to 86 % live between 65 and 85 px (D67) |
 
 ## Limits
 
