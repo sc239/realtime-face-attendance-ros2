@@ -80,7 +80,9 @@ Each was judged by a rule fixed before the run; none passed, so the shipped defa
 | A prompted head turn as a defence | not built; offline, the replay passed a single 25 degree challenge in 18.8 % of tries (D40) |
 | A stricter vote (mean liveness 0.85 or the strict profile) as a preset | stops both screen replays, but a second real person was then never logged in one clip and logged only after 15 s in another (D62) |
 | Brightening the region below the face | lifts the dark-top recordings but breaks strong real ones by up to 69 points (D68) |
-| A lower liveness gate than 85 px | the first person is only 83 to 86 % live between 65 and 85 px (D67) |
+| A lower liveness gate than 85 px | the first person is only 82 to 86 % live between 65 and 85 px (D67) |
+| A cap on the mean match distance of a streak | separated the look-alike pair on one enrolment picture, but with other pictures real streaks reached 0.57 and 3 % of LFW look-alike streaks stayed under 0.50, so no cap value passed (D74) |
+| A look-alike warning at enrolment with its own threshold | no threshold catches 90 % of confusable LFW pairs while warning for at most 5 % of all pairs (D75) |
 
 ## Limits
 
