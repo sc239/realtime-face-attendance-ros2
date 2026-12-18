@@ -2,7 +2,10 @@
 5 s are worse on genuine frames than today's single picture, on P0 and again on P1. On P1, 5 pictures spread over 18 s
 of looking around passed (100.0 % pooled, lowest segment 99.7 %, [D58](decisions.md#d58-p1-enrolment-and-evaluation-method-fixed-2026-12-17-before-any-p1-clip-is-run)); a spread enrolment is the only version
 still standing, and it is tested on one person's two clips. The first real two-person test failed at 0.6 in both
-directions and at 0.55 in one ([D58](decisions.md#d58-p1-enrolment-and-evaluation-method-fixed-2026-12-17-before-any-p1-clip-is-run)).**
+directions and at 0.55 in one ([D58](decisions.md#d58-p1-enrolment-and-evaluation-method-fixed-2026-12-17-before-any-p1-clip-is-run)). The decision
+sheet E41 ([D65](decisions.md#d65-a-decision-sheet-for-match_tolerance-and-enrolment-e41-method-fixed-2026-12-18-before-any-run)) found no cell that keeps both people recognised and separates them: with 5 spread pictures of P1,
+P0 is logged as P1 in 5 to 7 of 18 recordings at 0.525 and in 9 to 11 with the centroid at 0.5, because more pictures
+give a look-alike more chances. A cap on the mean match distance of the streak (D64) separates the pair instead.**
 
 # Proposal: enrol five pictures per person and match more strictly (not built)
 

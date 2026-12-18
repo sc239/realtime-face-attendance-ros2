@@ -141,6 +141,32 @@ ros2 topic echo /face_attendance/attendance_events
 ros2 service call /face_attendance/get_attendance face_attendance_interfaces/srv/GetAttendance "{date: ''}"   # '' = today
 ```
 
+### Live demo
+
+1. Start with a throwaway data folder, so the demo leaves your real enrolments alone:
+   `ros2 launch face_attendance attendance.launch.py view:=true data_dir:=/tmp/fa_demo`
+2. Enrol the test person, with nobody else in view. The service refuses with "Need exactly one face in view, found N."
+   otherwise:
+   `ros2 service call /face_attendance/enroll_face face_attendance_interfaces/srv/EnrollFace "{name: 'Alice'}"`
+   If the answer ends with "Warning: also close to ..." the new face is within `match_tolerance` of somebody already
+   enrolled, and the two can be logged as each other: with two real people at the shipped 0.6 this happened in both
+   directions ([D58](docs/decisions.md#d58-p1-enrolment-and-evaluation-method-fixed-2026-12-17-before-any-p1-clip-is-run)).
+3. **Start with a test log-in:** the person steps out of view and back in, and should be logged after about 1.5 s in
+   view (the vote needs a live streak of 1.5 s, `min_streak_s`). If not, see step 5 before the audience arrives.
+4. The debug window: a **green** box with the name and score is an enrolled face judged live; **orange** "unknown" is a
+   live face that matches nobody; **red** "SPOOF" is a face judged not live; **grey** "too far" is narrower than 85 px
+   and gets no verdict. A green box is one frame. The entry is written when the vote fires, after about 1.5 s of live
+   frames, and then once per person every 300 s (`cooldown_s`).
+5. If a real, enrolled person keeps getting a red box, change the position or the light and try again. Clothing and
+   what is below the face can keep a real, enrolled person from ever being logged (see
+   [scene dependence](#known-limitation-scene-dependence)). Enrolling again does not help: liveness does not use the
+   enrolment.
+6. See the log: `ros2 topic echo /face_attendance/attendance_events`, or the `get_attendance` call above.
+7. Replace or remove a person. Enrolling again under the same name **replaces** the stored picture without asking. There
+   is **no delete service**: stop the launch, delete `<data_dir>/faces/<name>.npy` (by default
+   `~/.ros/face_attendance/faces/<name>.npy`) and start again. Entries already written stay in
+   `<data_dir>/attendance.db`. With `data_dir:=/tmp/fa_demo`, deleting that folder removes everything.
+
 Tune at runtime, for example:
 
 ```bash
@@ -329,7 +355,11 @@ at every frame rate. The price: of 15 recordings of a real person, one was never
 dim light was not logged at 3 frames per second, and one was logged after 21.7 s instead of 4.7 s. It was chosen on the
 same recording it is judged on and is not checked on a second device, so it is not the default. On the dark-room
 replay it also gave 0 wrong entries, and the real person in the dark room was still logged (with
-`detector_input: small_then_full` at every frame rate).
+`detector_input: small_then_full` at every frame rate). With a second real person it cost more: of his three clips, one
+was never logged at 3 or 10 frames per second and one only after 15.5 to 17 s instead of under 2 s; the strict profile
+of D31 costs the same. `detector_input: small_then_full` with the shipped vote does not help against either replay (more
+full-frame events). So 0.85 is an option for a place where a wrong entry matters more than a slow or missed one
+([log 7zzi](docs/benchmarks/m0_baseline.md#7zzi-vote-profile-and-detector-input-the-price-list-e43-2026-12-18)).
 
 ### Known limitation: recognition margins
 
@@ -348,7 +378,14 @@ replay it also gave 0 wrong entries, and the real person in the dark room was st
   people, so it does not say how often it happens, but it is the first measurement of real people at the camera
   ([log 7zzf](docs/benchmarks/m0_baseline.md#7zzf-p1-the-second-person-enrolment-genuine-side-cross-test-and-enrolment-sources-2026-12-17)).
   The enrol service warns when a new face is within the tolerance of somebody already enrolled; take that warning
-  seriously.
+  seriously. The pair is unusual rather than typical of webcams: P1 matched 60 % of my frames, more than 99.76 % of 415
+  LFW people did, while LFW strangers matched my webcam frames as rarely as they match each other's photos (0.76 %)
+  ([log 7zzj](docs/benchmarks/m0_baseline.md#7zzj-look-alike-pair-or-domain-effect-e40-and-d73-2026-12-18)). No
+  tolerance and enrolment combination tested kept both of us recognised and separated us
+  ([log 7zzl](docs/benchmarks/m0_baseline.md#7zzl-decision-sheet-for-match_tolerance-and-enrolment-e41-2026-12-18)).
+  Offline, an optional cap on the mean match distance of the whole streak (0.50) removed every wrong log of this pair
+  and delayed no real one; it is a proposal for the owner, not shipped
+  ([log 7zzk](docs/benchmarks/m0_baseline.md#7zzk-a-cap-on-the-mean-match-distance-of-a-streak-e42-2026-12-18)).
 - **More people enrolled, more look-alikes:** the chance that a stranger photo is within 0.6 of at least one enrolled
   person grows with the roster: 4.9 % with 10 people and 13.7 % with 30 (9.8 to 17.5 % from one random roster to
   another), against 1.0 % and 3.2 % at tolerance 0.55. This describes the shipped default, measured on single LFW
