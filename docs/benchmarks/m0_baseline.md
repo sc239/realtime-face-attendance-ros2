@@ -3047,7 +3047,7 @@ report. 4.8 fps, five phase offsets, first log s (both detector inputs give the 
 ## 7zzv. The 2.7 V2 model alone (E44b, 2026-12-18)
 
 Method D77, fixed in commit `0687d0f` before the run. V2 live share per second from the stored E44 rows; pooled table
-rescored on the E43 boxes (both models). Private script `h31_e44b.py`, about 10 min of CPU.
+rescored on the E43 boxes (both models). Private script `h31_e44b.py`; the rescoring took about 20 min on 1 CPU (output files 12:38 to 12:59).
 | covariate | teal 0 to 15 s (raw / diff) | `walk_in_P1` 4 to 12 s | `sweep_dim` 5 to 30 s |
 |---|---|---|---|
 | frame R over B | -0.77 / -0.40 | -0.51 / -0.71 | +0.19 / +0.13 |
@@ -3086,7 +3086,7 @@ Agreement on 500 faces: largest L2 difference 1.4e-6, median 9.3e-7.
 ## 7zzx. SFace: lowest unit, cross test and look-alike rank (S3b, 2026-12-18)
 
 Method D79, fixed in commit `0687d0f` before the run. Alignment as S3; every face of the 18 P0 units embedded (about
-15 min of CPU), second LFW pool embedded. Private script `h31_s3b.py`.
+20 min on 1 CPU, output files 13:02 to 13:22), second LFW pool embedded. Private script `h31_s3b.py`.
 | | SFace at 0.6725 | dlib at 0.6 |
 |---|---|---|
 | lowest P0 unit (E35 draws) | `backlight_P0` 66.2 to 74.0 % (4 draws), `accessories_P0` 94.6 % (1) | 88.6 to 100 % on the same frames |
