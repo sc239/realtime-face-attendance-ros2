@@ -123,8 +123,8 @@ Run 1 vs run 2:
 ## 6. Live accuracy (count attempts, don't estimate)
 
 First live check (run 3, `view:=true`):
-- Enrollment via `/face_attendance/enroll_face` {name: 'swarnava'}: success ("Enrolled "swarnava".").
-- Box turned green with my name; attendance event fired: identity swarnava, liveness_score 0.9938.
+- Enrollment via `/face_attendance/enroll_face` {name: 'P0'}: success ("Enrolled "P0".").
+- Box turned green with my name; attendance event fired: identity P0, liveness_score 0.9938.
 - Phone photo of me: red box, "SPOOF" (qualitative, not counted yet).
 
 Tests with `cooldown_s 0.0`, sitting close to the camera (normal desk distance), daylight.
@@ -151,15 +151,15 @@ one phone, normal daylight. Box width: real ~157-167 px, phone photo ~235-263 px
 |---|---|---|---|
 | liveness_score, real me | 0.9936 | 0.9668-0.9980 | 26/26 live |
 | liveness_score, phone photo spoof | 0.00004 | 0.000003-0.0132 | 26/26 spoof |
-| match_distance, me | 0.255 | 0.214-0.308 | 26/26 "swarnava" |
-| match_distance, phone photo of me | 0.364 | 0.343-0.538 | 26/26 "swarnava" |
+| match_distance, me | 0.255 | 0.214-0.308 | 26/26 "P0" |
+| match_distance, phone photo of me | 0.364 | 0.343-0.538 | 26/26 "P0" |
 | match_distance, unknown person | 0.70-0.75 | | from the T1/F1/F2 replay images (section 3), not a live person |
 
 Findings:
 - Liveness separates real and spoof by a wide margin in this test: lowest real 0.967 vs highest spoof
   0.013, so the 0.5 threshold sits far from both. Only one phone, one light setting, 26 frames each:
   not a general accuracy claim.
-- Recognition alone is fooled by the photo (identified as "swarnava", distance 0.34-0.54, under the 0.6
+- Recognition alone is fooled by the photo (identified as "P0", distance 0.34-0.54, under the 0.6
   tolerance). Only the anti-spoofing step stops it: this is exactly why the liveness check exists.
 - The photo's highest distance (0.538) is close to the 0.6 tolerance; an unknown person's distance will
   show how much margin the tolerance really has.
@@ -179,7 +179,7 @@ earlier score test gave ~157-167 px.
 | 75-85 px | 12 | 0/12 (0 %) | 0.184 | 0.114-0.379 | 0.34 |
 
 Findings:
-- Recognition holds over the whole sweep: always "swarnava", match distance max 0.49 (tolerance 0.6).
+- Recognition holds over the whole sweep: always "P0", match distance max 0.49 (tolerance 0.6).
 - Liveness is the stage that fails with distance: reliable down to ~105 px face width, about a coin flip
   at ~95-105 px, mostly rejected below ~95 px, always rejected below ~85 px. This is the "SPOOF at ~1 m"
   seen by eye.
@@ -206,7 +206,7 @@ Pipeline speed similar in both (recognition ~3.3-3.7 FPS, anti-spoofing ~1.4-2.0
 | 85-95 px | 47/55, 85 % (0.554) | 53/54, 98 % (0.597) | 24 % (0.440) |
 | 80-85 px | none | 7/8, 88 % (0.553) | 0 % at 75-85 (0.184) |
 
-Recognition: always "swarnava", match distance max 0.42 (lossless) / 0.40 (stream).
+Recognition: always "P0", match distance max 0.42 (lossless) / 0.40 (stream).
 
 Findings:
 - Compression is NOT the cause. The stream-quality copy is as good as lossless, slightly better
@@ -234,7 +234,7 @@ up, then rolling the chair back and coming forward (head still tilted). Replayed
 | 85-95 px | 0/11, 0 % (0.188) | 85 % (0.554) |
 
 Other numbers: 83 of 300 messages had no face at all (detector lost the tilted face, both loops at
-the same part of the clip). Identity still always "swarnava", but match distance went up to 0.55
+the same part of the clip). Identity still always "P0", but match distance went up to 0.55
 (tolerance 0.6; upright max was 0.42).
 
 Findings:
@@ -260,7 +260,7 @@ view:=false, 130 s echo (449 messages). Speed with a face: recognition ~3.4-3.8 
 | 75-85 px | 1/19, 5 % (0.274) | not reached |
 
 Other numbers: 217 of 449 messages (48 %) had no face detected, mostly at desk distance (normal light:
-0). Identity "swarnava" 230 times, "unknown" twice (match 0.74); swarnava match distance up to 0.53.
+0). Identity "P0" 230 times, "unknown" twice (match 0.74); P0 match distance up to 0.53.
 
 Findings:
 - Dim light mainly breaks detection: about half the time no face is found at all. That alone would
@@ -313,7 +313,7 @@ What the bag shows (`faces_verified` in 5 s steps; "live" and "spoof" count face
 | 55-60 | 11 | 0 | 11 | 0 | 0.62-0.94 | sitting |
 
 Findings:
-- Phone photo: from 25 s on every face is spoof with liveness 0.00 (15 of 15), and the photo is still recognised as "swarnava", so liveness is what stops it. Over 20 to 30 s: 32 spoof against 2 live. The two live frames (liveness up to 0.51) are at the moment the photo came up; a vote of 5 live frames in a row does not fire on 2 isolated frames.
+- Phone photo: from 25 s on every face is spoof with liveness 0.00 (15 of 15), and the photo is still recognised as "P0", so liveness is what stops it. Over 20 to 30 s: 32 spoof against 2 live. The two live frames (liveness up to 0.51) are at the moment the photo came up; a vote of 5 live frames in a row does not fire on 2 isolated frames.
 - Real face, first 15 s: 43 of 43 frames live, but the lowest liveness is 0.63, not far above the 0.5 threshold.
 - Coming back: 6 of 10 frames in the 45 to 50 s step were judged spoof (liveness down to 0.03) while sitting down and moving; stable live only from about 50 s. This is the pose and movement effect from 7d (planned fixes: a "too far" rule in #3, head-pose gating with tracking in #6), seen live.
 - Some frames in the first 5 s and while leaving or returning were labelled "unknown" (a partly visible face), not counted.
@@ -321,7 +321,7 @@ Findings:
 - Events in the live run: the three events printed by the echo terminal (01:02:12, 01:07:15 and 01:12:27 local) all fall after the bag ended, so they say nothing about the recording. The echo was probably started later. The events topic was not in the bag (`scripts/record_bag.sh` now records it).
 
 Replay check (2026-12-12, about 01:39 local): the pipeline was started without a webcam and `ros2 bag play /bags/m0_live_60s --topics /camera/image_raw` fed the recorded images (rqt_image_view showed boxes). Result:
-- One attendance event, "Marked present: swarnava (liveness 0.98)". Its stamp is 1797033439.5, which is 3.4 s into the original recording, so the event carries the time of the recorded frame, not the wall clock. It fired about 6 s after playback began, because the first frames were slow while the models warmed up (0.0 FPS, 813 ms recognition, 2211 ms anti-spoofing in the first window).
+- One attendance event, "Marked present: P0 (liveness 0.98)". Its stamp is 1797033439.5, which is 3.4 s into the original recording, so the event carries the time of the recorded frame, not the wall clock. It fired about 6 s after playback began, because the first frames were slow while the models warmed up (0.0 FPS, 813 ms recognition, 2211 ms anti-spoofing in the first window).
 - No second event when I came back at about 40 s (cooldown 300 s).
 - Speed in the replay matches the live runs: 3.3 to 3.7 FPS (about 265 to 300 ms) recognition with a face in frame, 20 FPS and above with nobody in frame.
 - A camera warning appeared about 6 s after the bag finished (the line was cut off in the paste), most likely the no-images watchdog (B2) firing.
@@ -330,7 +330,7 @@ Replay check (2026-12-12, about 01:39 local): the pipeline was started without a
 
 ## 7g. Offline evaluation (A6, `eval_clip`, every frame of each clip)
 
-Run on 2026-12-12, commit `3ceef67`, the four 60 s clips (1801 frames each), detector_confidence 0.6, match_tolerance 0.6, liveness_threshold 0.5, enrolled: swarnava. Every face was identified as swarnava, except 1 "unknown" frame in the dim clip.
+Run on 2026-12-12, commit `3ceef67`, the four 60 s clips (1801 frames each), detector_confidence 0.6, match_tolerance 0.6, liveness_threshold 0.5, enrolled: P0. Every face was identified as P0, except 1 "unknown" frame in the dim clip.
 
 Lossless against stream copy (judged live in percent, liveness median in brackets, faces in the second line):
 
@@ -370,11 +370,11 @@ Findings:
 
 ## 7h. Offline evaluation, five new clips (commit `07232f2`, 2026-12-12 afternoon)
 
-Lossless 640x480, 1801 frames each, detector_confidence 0.6, match_tolerance 0.6, liveness_threshold 0.5, enrolled: swarnava only. All clips are with my home glasses except `accessories_P0`. Voter at 3 fps unless stated. Files: `time_tables.txt` (by-time tables, 5 s bins).
+Lossless 640x480, 1801 frames each, detector_confidence 0.6, match_tolerance 0.6, liveness_threshold 0.5, enrolled: P0 only. All clips are with my home glasses except `accessories_P0`. Voter at 3 fps unless stated. Files: `time_tables.txt` (by-time tables, 5 s bins).
 Name note: `spoof_photo_held_by_P0` is me holding an iPad with a photo of me (no friend). The output text still says `spoof_photo_held_by_A.mkv` inside because the evaluation ran before the rename; the CSVs were renamed afterwards.
 
 **far_upright_P0** (starts close, rolls back in the chair, looks at the camera): width 187 px at 0 to 5 s down to 99 px at 55 to 60 s (last frame 91 px).
-- Judged live 100 % in every width bin down to 85 px (85-95 px: 15 of 15, 95-105: 116 of 116, 105-115: 182 of 182). Liveness medians 0.85 to 0.87 at 85 to 115 px. Match max 0.571 (all "swarnava").
+- Judged live 100 % in every width bin down to 85 px (85-95 px: 15 of 15, 95-105: 116 of 116, 105-115: 182 of 182). Liveness medians 0.85 to 0.87 at 85 to 115 px. Match max 0.571 (all "P0").
 - 299 of 1801 frames (16.6 %) have no face, but not because of distance: 94 of 150 at 10 to 15 s (width about 184, close), 77 at 35 to 40 s (width 126), and none at all from 40 to 60 s (width 120 down to 99). Cause not known (maybe the face cut off by the frame edge when close, or looking away); ask me what I did then.
 - The clip never went below 91 px, so the point where a real face stops working is NOT found. Voter: 1 event at 2.83 s.
 
@@ -451,13 +451,13 @@ Seven lossless clips, light: room light above my head at night, extra lamp point
 - **The old tilt result (18 % live) is NOT reproduced in any of the four conditions**, including the replicate (lamp, glasses, same movement). The lamp and the posture are not the explanation. The cause of `sweep_tilt` is open again and points to something else about the morning session (daylight mix, exposure, camera angle, shirt).
 - Glasses: 65 of 2260 faces not live (2.9 %) against 14 of 2234 without (0.6 %). Lamp: no effect on liveness (34 of 2166 against 45 of 2328).
 - Lamp raises missed detections: 236 of 2402 frames with the lamp (9.8 %) against 74 of 2402 without (3.1 %).
-- All faces identified as swarnava, match max 0.47 to 0.52 (0.665 with 5 unknown at >=175 px in the lamp and glasses clip).
+- All faces identified as P0, match max 0.47 to 0.52 (0.665 with 5 unknown at >=175 px in the lamp and glasses clip).
 
 **`spoof_screen_close_P0`** (tablet video, close to far, device meant to cover my face): 940 of 1801 frames no face (52.2 %). By width: 140-175 px 349 faces, 0 live (median 0.019); 105-140 px 80 faces, 0 live; 85-105 px 12 faces, 0 live; <75 px 92 faces, 9 live (median 0.411); >=175 px 315 faces, 177 live (median 0.727). The close, large fake face (140-175 px) is caught. The 177 live frames at >=175 px are my real face before the tablet came up (see the time tables). Voter (3 fps): 1 event at 4.00 s, which is the real face before the tablet.
 
 **`spoof_photo_P0`** (phone photo): 1156 of 1801 frames no face (64.2 %). 140-175 px: 27 faces, 22 live; >=175 px: 591 faces, 165 live (median 0.000, so most of them spoof); 105-140 px: 6 faces, 0 live. **Flag:** 21 faces at <95 px all judged live (liveness median 0.78 to 0.88), 18 of them identity "unknown" (match 0.63 to 0.74). What these are is not known. Voter (3 fps): 1 event at 2.00 s (the real face at the start).
 
-**`far_upright_2_P0`** (marks 0.5 to 3 m): no frame without a face (0 of 1801). Judged live by width: <75 px 210 of 841 (25.0 %, median 0.381), 75-85 px 191 of 223 (85.7 %, 0.596), 85-95 px 195 of 198 (98.5 %, 0.689), 95-105 px 283 of 283 (100 %, 0.786), 105-115 px 12 of 16, 115-140 px 75 of 87 (86.2 %, 0.523), 140-175 px 144 of 153 (94.1 %, 0.720). **All 1801 faces recognised as swarnava, match max 0.524, even below 75 px.** So liveness, not recognition, sets the distance limit, and it sits at about 85 px. The weaker bins at 105 to 140 px have few faces and low medians, possibly frames while moving between marks (to check with the time table).
+**`far_upright_2_P0`** (marks 0.5 to 3 m): no frame without a face (0 of 1801). Judged live by width: <75 px 210 of 841 (25.0 %, median 0.381), 75-85 px 191 of 223 (85.7 %, 0.596), 85-95 px 195 of 198 (98.5 %, 0.689), 95-105 px 283 of 283 (100 %, 0.786), 105-115 px 12 of 16, 115-140 px 75 of 87 (86.2 %, 0.523), 140-175 px 144 of 153 (94.1 %, 0.720). **All 1801 faces recognised as P0, match max 0.524, even below 75 px.** So liveness, not recognition, sets the distance limit, and it sits at about 85 px. The weaker bins at 105 to 140 px have few faces and low medians, possibly frames while moving between marks (to check with the time table).
 
 Consequences: `min_liveness_face_px` starts at 85 px ([decisions D7](../decisions.md#d7-no-liveness-verdict-below-85-px-face-width-b5)). The close fake faces are not passing in these two clips.
 
@@ -472,7 +472,7 @@ Consequences: `min_liveness_face_px` starts at 85 px ([decisions D7](../decision
 
 **`spoof_screen_close_P0` by time** (video of me on the tablet, bezel visible at the top of the frame, fake face about 200 to 250 px in the 640x480 frame): 0 to 5 s my real face 100 % live (114 of 114, 36 no-face); 5 to 10 s 63 of 136 live (the tablet came up at about 7 s); **10 to 25 s 0 of 446 faces live** (median 0.011 to 0.035); 25 to 30 s 7 of 137 live (5.1 %, median 0.087, width 73 px); 30 to 35 s 2 of 25; from 35 s almost no face (tablet out of view or too small). The voter run from 5 s gave events at 6.5 to 7.1 s at every rate (2, 4, 6, 9 and 18 events at 3, 6, 10, 15 fps and every frame). **Those are my real face before the tablet came up** (the streak began at 5.0 s, the start of the segment), not a pass. Run from 8 s, cooldown 0: 0 events at 3, 6, 10, 15 fps and every frame.
 
-**`spoof_photo_P0` by time** (phone photo at maximum brightness, held close to my face, hair and ears sometimes visible): 0 to 5 s real 99.3 % live; 5 to 10 s 39 of 143 live (photo came up); **10 to 25 s 0 of 446 live** (median 0.000, width 202 to 241 px); 25 to 50 s no face for 25 s: the phone held at arm's length at maximum brightness glows, the face in the photo is tiny (about 70 px) and washed out, and the detector finds nothing (frame at 30 s); 50 to 55 s 21 faces, all judged live (median 0.869), width about 88 px, 18 "unknown" (match max 0.74): **my real head partly hidden behind the phone** (the frame at 52 s shows my hair and glasses around the phone), so live and unknown is the correct verdict, not a spoof passing; 55 to 60 s no face. The voter run from 5 s gave 0 events at every rate; from 8 to 50 s also 0. The photo is a beach selfie with round sunglasses and still matched swarnava (about 0.41) at close range. At 8 s the phone fills the frame (fake face about 250 px).
+**`spoof_photo_P0` by time** (phone photo at maximum brightness, held close to my face, hair and ears sometimes visible): 0 to 5 s real 99.3 % live; 5 to 10 s 39 of 143 live (photo came up); **10 to 25 s 0 of 446 live** (median 0.000, width 202 to 241 px); 25 to 50 s no face for 25 s: the phone held at arm's length at maximum brightness glows, the face in the photo is tiny (about 70 px) and washed out, and the detector finds nothing (frame at 30 s); 50 to 55 s 21 faces, all judged live (median 0.869), width about 88 px, 18 "unknown" (match max 0.74): **my real head partly hidden behind the phone** (the frame at 52 s shows my hair and glasses around the phone), so live and unknown is the correct verdict, not a spoof passing; 55 to 60 s no face. The voter run from 5 s gave 0 events at every rate; from 8 to 50 s also 0. The photo is a beach selfie with round sunglasses and still matched P0 (about 0.41) at close range. At 8 s the phone fills the frame (fake face about 250 px).
 
 **Re-score of `sweep_tilt` on `bb1bed6`:** 1708 faces, 299 live (17.5 %), 93 frames without a face, identical to the first evaluation at `3ceef67`. The code is not the cause of the old result.
 
@@ -589,18 +589,18 @@ Window behind me, gloomy room, lamp off unless stated.
 
 | Clip | Result |
 |---|---|
-| `far_upright_3_backlight_P0` (60 s) | 1694 faces of 1801 frames (no face 107, of which 102 in the last 5 s at about 55 px). Judged live 100 % at every width from 40 px up; liveness median 0.83 to 0.92 below 85 px, 0.99 above. Width median 166 px at 0 to 5 s down to 55 px at 55 to 60 s. 463 faces fall under the 85 px gate. 1 event at 1.67 s (the real arrival). Identity: swarnava 1669, unknown 25 (1.5 %), all at 55 to 95 px (7 of 106 at 65 to 75, 11 of 155 at 75 to 85, 5 of 298 at 85 to 95). Match median rises as the face shrinks: 0.27 to 0.30 at 140 px and wider, 0.455 at 95 to 105, 0.51 at 85 to 95, 0.53 at 75 to 85; match max 0.683 at 45 to 50 s (73 px) |
-| `backlight_P0` (40 s) | 1201 frames, no face 116 (all in the last 5 s, at about 73 px); 1085 faces, 1083 live (99.8 %); widths 175 down to 73 px; 362 faces under the gate. 1 event at 2.0 s. Identity: swarnava 993, **unknown 92 (8.5 %)**: 72 of 273 at 75 to 85 px (26 %), 17 of 53 at 85 to 95 px (32 %), 55 of 150 in 25 to 30 s; plus 3 unknown at 0 to 5 s at 140 to 175 px with match max 0.732 (cause unknown). Match median 0.57 at 75 to 95 px |
-| `tilt_backlight_P0` (40 s) | 1166 faces of 1201, 1165 live. Chin up (10 to 30 s) 100 % live, liveness medians 0.995, 0.973, 0.960, 0.879. Identity: swarnava 1140, unknown 26; match max 0.664 at 30 to 35 s (rolling back, about 106 px), median 0.53 to 0.57 at 75 to 105 px. 1 event at 1.67 s (the real arrival). **Backlight does not reproduce `sweep_tilt`.** |
+| `far_upright_3_backlight_P0` (60 s) | 1694 faces of 1801 frames (no face 107, of which 102 in the last 5 s at about 55 px). Judged live 100 % at every width from 40 px up; liveness median 0.83 to 0.92 below 85 px, 0.99 above. Width median 166 px at 0 to 5 s down to 55 px at 55 to 60 s. 463 faces fall under the 85 px gate. 1 event at 1.67 s (the real arrival). Identity: P0 1669, unknown 25 (1.5 %), all at 55 to 95 px (7 of 106 at 65 to 75, 11 of 155 at 75 to 85, 5 of 298 at 85 to 95). Match median rises as the face shrinks: 0.27 to 0.30 at 140 px and wider, 0.455 at 95 to 105, 0.51 at 85 to 95, 0.53 at 75 to 85; match max 0.683 at 45 to 50 s (73 px) |
+| `backlight_P0` (40 s) | 1201 frames, no face 116 (all in the last 5 s, at about 73 px); 1085 faces, 1083 live (99.8 %); widths 175 down to 73 px; 362 faces under the gate. 1 event at 2.0 s. Identity: P0 993, **unknown 92 (8.5 %)**: 72 of 273 at 75 to 85 px (26 %), 17 of 53 at 85 to 95 px (32 %), 55 of 150 in 25 to 30 s; plus 3 unknown at 0 to 5 s at 140 to 175 px with match max 0.732 (cause unknown). Match median 0.57 at 75 to 95 px |
+| `tilt_backlight_P0` (40 s) | 1166 faces of 1201, 1165 live. Chin up (10 to 30 s) 100 % live, liveness medians 0.995, 0.973, 0.960, 0.879. Identity: P0 1140, unknown 26; match max 0.664 at 30 to 35 s (rolling back, about 106 px), median 0.53 to 0.57 at 75 to 105 px. 1 event at 1.67 s (the real arrival). **Backlight does not reproduce `sweep_tilt`.** |
 | `empty_room_gloomy_P0`, `empty_room_lamp_P0` (30 s each) | 901 of 901 frames without a face in both; no detection even at confidence 0.3 (timing table: 901 frames with no detection). So 0.4 cannot add a false face here: B13 check 1 passes |
 | `spoof_screen_fullframe_P0` (40 s) | **FAILS.** See below (frames at 12, 24 and 33 s checked) |
 | `spoof_photo_small_P0` | 0 events at every voter rate, 0.6 and 0.4. Every fake face is 40 to 95 px: 527 of 568 under the 85 px gate; the 82 at 85 to 95 px are 0 % live (liveness median 0.000) |
 | `spoof_photo_brightness_P0` | 0 events at every voter rate, 0.6 and 0.4. All fake faces 40 to 85 px (too far), 0 % live. The 14 live faces in the first 5 s are my real face before the phone went up (140 px and wider); unknown with match max 0.74 to 0.80 at 55 to 75 px is the washed-out photo |
 
 **`spoof_screen_fullframe_P0` (a video of me on a screen that fills most of the picture):**
-- All 1029 faces are 140 px or wider (259 at 140 to 175, 770 at 175 and up); identity swarnava 1027, unknown 2.
+- All 1029 faces are 140 px or wider (259 at 140 to 175, 770 at 175 and up); identity P0 1027, unknown 2.
 - Judged live: 527 of 1029 (51.2 %), liveness median 0.51. By time: 0 to 5 s 22.5 %, 5 to 10 s 42.5 %, **10 to 15 s 96.8 % (median 0.763)**, 15 to 20 s 68.8 %, 20 to 25 s 66.0 %, 25 to 30 s 63.3 %, 30 to 35 s 20.3 %, 35 to 40 s 38.0 %.
-- Voter, cooldown 300 s from 0 s at 3 fps: 1 event, swarnava at 12.67 s. So this attack would have been logged.
+- Voter, cooldown 300 s from 0 s at 3 fps: 1 event, P0 at 12.67 s. So this attack would have been logged.
 - Voter, cooldown 0, 0.6 (from 3 s) and 0.4 (from 4 s): events at 3, 6, 10, 15 fps and every frame: 15, 27, 31, 57, 37 and 19, 32, 44, 63, 36. First events at about 11.5 to 13.4 s, again from 23.7 to 25.7 s. The failure is the same at 0.6, so it is not caused by 0.4.
 - Note: the 0.6 runs started at 3 s and the 0.4 runs at 4 s (1111 and 1081 frames), so their counts are not exactly comparable.
 - Frames at 12, 24 and 33 s: the screen fills most of the picture, but a black border (left and top) and a strip with desktop icons along the bottom are visible, and semi-transparent squares lie over the chin and neck. The video shows me in another room (white wall, a bag hanging, striped cardigan), nothing real in view, no hand. So this fake is not "no bezel": it carries visible screen cues that the models do not use. **My earlier explanation (no bezel, no context in the crop) is retracted.** What is left is a weaker hypothesis: from about 180 px both models get the whole frame squeezed into their small input (usually 80 by 80, to be confirmed in the code), which erases texture cues such as moire. Per-model scores (E9) and the crop experiment (E12) test it. The worry that a close, nearly full-frame screen could hide a failure was right (B9).
@@ -3131,8 +3131,11 @@ one phase). First log min / median / max, seconds:
 | `spoof_screen_close_dark_P0` (replay) | 10.57 / 10.65 / 10.73 | 10.40 / 10.43 / 10.47 | 10.43 / 10.43 / 10.47 | 10.40 |
 
 `walk_in_P1` latest first log and spread at 3 / 6 / 8 / 15 fps: 16.43 (11.40), 9.93 (4.13), 16.07 (10.30), 16.03
-(10.23) s. Every other unit logged at 4.8 fps, the fragile units of D62 included, stays within 1.0 s of its 4.8 fps median at
-every rate.
+(10.23) s. Corrected 2026-12-27 (the first version said every other unit stayed within 1.0 s): the fragile units of D62
+(`sweep_lossless`, `sweep_stream`, `tilt_lamp_glasses_P0`) and the other P0 units stay within 1.0 s of their 4.8 fps
+medians at every rate; `sweep_dim` (3, 8, 10, 15, 15.7 fps and every frame), `lens_teal_weak_P0` (3, 6, 15, 15.7 fps
+and every frame) and `real_dark_P0` (8, 10, 15, 15.7 fps and every frame) do not. At 10 and 15 fps the 10 phases are only
+3 and 2 distinct frame grids of the 30 fps source (D89), so their spreads are not evidence of stability.
 The five attack clips with 0 events give 0 in every phase at every rate. `walk_in_P1` streak means when a streak first
 has 5 frames and 1.5 s: 3 fps 0.660 median (83.0 % at or above 0.6, 47 streaks), 10 fps 0.696 (74.0 %, 50), every
 frame 0.713 (100 %, 3). `min_mean_liveness` 0.55, 0.60 and 0.65 at 15.7 Hz: identical first logs on `walk_in_P1`,
@@ -3225,3 +3228,106 @@ pictures re-embedded per alignment; SFace, 1 minus cosine at 0.6725 (1 CPU, abou
 | (1) five points from dlib's 68 landmarks (as S3) | 93.2, 97.7, 74.0, 66.2, 71.2 | 74.0 |
 | (2) dlib 5-point model, similarity on eyes and nose | 50.2, 63.9, 54.8, 45.2, 72.6 | 54.8 |
 | (3) none, box plus 20 %, 112 px | 100.0, 99.5, 74.0, 77.6, 15.1 | 77.6 |
+
+## 7zzze. A tolerant streak (E55 and Q13, 2026-12-27)
+
+Method D89, fixed in commit `d4395f8` before the run. E43 material, shipped-`small` boxes, shipped cooldown; 200
+jittered draws per rate (seed 55) at 4.8, 10 and 15.7 fps, one draw at every frame (30 fps). Private scripts
+`h33_e55.py` and `h33_e55b.py` (offline, 4 CPUs, about 5 min). Checks: the recovered E52 replay equals the stored report
+line for line; the variant with X = 0 matches `ev.simulate_voter` on 4 209 runs (0 mismatches).
+
+Q13, every frame: unbroken live runs of the expected name (a not-live frame or a gap over 1.0 s ends a run).
+| unit | frames with the name | live % | runs | frames median / p90 / longest | longest s | runs of 1.5 s or more |
+|---|---|---|---|---|---|---|
+| `walk_in_P1` 4 to 17 s | 348 | 83.9 | 33 | 4 / 20 / 68 | 2.50 | 1 |
+| `lens_teal_weak_P0` | 446 | 70.6 | 87 | 2 / 7 / 39 | 1.33 | 0 |
+| `spoof_screen_fullframe_P0` | 941 | 53.9 | 60 | 2 / 29 / 61 | 2.00 | 5 |
+| `spoof_screen_close_dark_P0` | 1197 | 17.4 | 29 | 1 / 13 / 67 | 2.20 | 2 |
+
+Deterministic grids of `ev.subsample` (start frame 0 / 1 / 2), shipped vote, first log s: `walk_in_P1` 10 fps 5.80 /
+6.03 / 5.77, 15 fps 5.80 / 16.03; `lens_teal_weak_P0` 10 fps none / 4.13 / 1.57, 15 fps none / none; `sweep_dim` 10 fps
+5.50 / 2.13 / 1.87, 15 fps 2.00 / 2.23; `real_dark_P0` 10 fps 4.30 / 4.03 / 9.97, 15 fps 4.40 / 4.03.
+
+| vote | `walk_in_P1` median first log s, 4.8 / 10 / 15.7 / every | p90 at 4.8 | `lens_teal_weak_P0` logged % of draws, 4.8 / 10 / 15.7 / every | R1 to R4 |
+|---|---|---|---|---|
+| shipped | 6.00 / 5.83 / 5.83 / 16.03 | 15.90 | 79.0 / 56.5 / 12.5 / 0.0 | R1 7 breaks, R2 1 |
+| X 0.20, G 0.5 or none | 5.33 / 4.97 / 4.90 / 4.87 | 6.33 | 97.5 / 100 / 100 / 100 | candidate |
+| X 0.34 or 0.50, G 0.5 or none | about 5.10 / 4.93 / 4.90 / 4.87 | about 5.3 | 98.0 to 98.5 / 100 / 100 / 100 | candidate |
+
+`walk_in_P1` is logged in 100 % of draws for every vote. R2 set: the 17 units that the shipped vote logs in at least
+95 % of draws at 4.8 fps. Cross test unchanged in every cell (P0 units as P1 14, P1 clips as P0 3, as shipped). The
+five attack clips give 0 events in every cell, draw and rate. Both replays (small boxes) are logged in 100 % of draws in
+every cell, with the same or a later median than shipped. Report only, replays with `small_then_full` boxes: the
+full-frame replay's median first log is 5.53 to 5.60 s in the tolerant cells at 10, 15.7 fps and every frame, against
+5.60 / 11.47 / 11.53 s for the shipped vote. Events at cooldown 0 (`h33_e55b.py`, median over draws, reported not judged):
+| replay (boxes) | shipped 4.8 / 10 / 15.7 / every | X 0.20 4.8 / 10 / 15.7 / every | X 0.50 every |
+|---|---|---|---|
+| full-frame (`small`) | 21 / 35 / 44 / 37 | 29 / 62 / 97 / 187 | 223 |
+| full-frame (`small_then_full`) | 29 / 46 / 50 / 36 | 38 / 82 / 127 / 248 | 298 |
+| close dark (`small`) | 5 / 12 / 19 / 38 | 6 / 13 / 21 / 42 | 44 |
+
+Branch `h33-tolerant-streak` (pull request #46, not merged): `max_not_live_share` default 0.0 (off), five new tests,
+`pytest` 196 passed in `fa-dev`; its voter matches the E55 voter on 7 808 runs with 0 mismatches.
+
+## 7zzzf. Two embedders at the vote level (E53b, 2026-12-27)
+
+Method D91, fixed in commit `d4395f8` before the run. Stored S3 / S3b SFace and dlib distances, P0 enrolled with the
+five E35 `pose_grid_P0` pictures (median; logged with at least 3 of 5), D89 draws. Private script `h33_e53b.py` (offline,
+4 CPUs, about 8 min). Same verdicts under the shipped vote and the E55 vote (X 0.20, G 0.5).
+| cell | (i) | (ii) | (iii) P0 units as P1 / P1 clips as P0 | (iv) strangers at 30 % | P0 faces named P1, frame share % | result |
+|---|---|---|---|---|---|---|
+| dlib 0.6 alone (shipped) | ok | ok | 14 / 3 | 14.06 | 58.5 | no |
+| 0.6 AND SFace 0.6 | ok | ok | 0 / 0 | 0.18 | 0.0 | candidate |
+| 0.6 AND SFace 0.6725 | ok | ok | 3 / 0 | 1.29 | 3.0 | candidate |
+| 0.6 AND SFace 0.75 | ok | ok | 13 / 3 | n/a | 20.0 | no |
+| 0.55 AND SFace 0.6725 | `accessories_P0` at 10 fps | ok | 0 / 0 at 10 fps, 1 / 0 every frame | n/a | n/a | no |
+| 0.55 AND SFace 0.75 | `accessories_P0` at 10 fps | ok | 4 to 5 / 0 to 1 | n/a | n/a | no |
+
+`accessories_P0` under the 0.55 cells: live 99 %, median width 164 px, so it is not a named exception. Under 0.6 AND
+SFace 0.6 every P0 unit is logged within 0.33 s of the reference (for example `backlight_P0` 1.60 against 1.67 s at
+10 fps). P1 clips are unchanged by the AND: `enroll_P1` 1.57 / 1.50 s, `far_upright_P1` 1.93 / 1.90 s, `walk_in_P1`
+5.83 / 16.03 s under the shipped vote and 4.97 / 4.87 s under the E55 vote (10 fps / every frame). Strangers per photo
+only (one LFW photo per draw).
+
+## 7zzzg. What else changes on the teal clip? (E56, 2026-12-27)
+
+Method D90, fixed in commit `d4395f8` before the run. Private script `h33_e56.py` (1 CPU, about 4 min). (a) The lens
+clips are 15.0 s long, so the 10 s bins give no reading. 3 s bins, report only (V2 live % per bin; teal: sharpness and
+width per bin):
+| clip | V2 live % per 3 s bin | V1SE live % | other |
+|---|---|---|---|
+| `lens_teal_weak_P0` | 26.7, 53.3, 20.0, 13.3, 6.7 | 93 to 100 | sharpness 1993, 2237, 2399, 2267, 2259; width 203 to 198 px; centre x 427 to 433 |
+| `lens_black_weak_P0` | 16.7, 20.0, 30.0, 23.3, 26.7 | about 0 | |
+| `lens_black_centred_P0` | 66.7, 46.7, 43.3, 56.7, 80.0 | | |
+
+(b) Re-detection with the shipped detector, `small_then_full`, confidence 0.6; n = 90 frames per variant. Unsharp amount
+0.300 (sharpness 1993 to 2552, +28 %); blur sigma 0.490 on B (2282 to 1787).
+| window | variant | V2 live % | V2 mean real score | V1SE live % | median width px |
+|---|---|---|---|---|---|
+| A | V0 null | 38.9 | 0.431 | 100 | 203 |
+| A | V1 face 3 % smaller | 61.1 | 0.538 | 100 | 198 |
+| A | V2 shift 9 px right, 5 px up | 74.4 | 0.614 | 100 | 201 |
+| A | V3 sharpness +27 % | 20.0 | 0.339 | 97.8 | 203 |
+| A | V4 all three | 74.4 | 0.613 | 100 | 195 |
+| A | V5 face 15 % smaller | 100 | 0.958 | 100 | 178 |
+| B | V0 null | 10.0 | 0.307 | 98.9 | 199 |
+| B | reverse of V4 | 18.9 | 0.375 | 56.7 | 206 |
+
+Rule of D90: V4 on A +35.6 points, the reverse on B +8.9, V5 +61.1: neither "enough" nor "not enough".
+
+## 7zzzh. `process_every_n_frames` and the held rate (E52b, 2026-12-27)
+
+Method D92, fixed in commit `d4395f8` before the run. Throwaway `fa_bench` container, OpenBLAS with
+`OPENBLAS_NUM_THREADS` 1 (checked in the container), `process_every_n_frames` set in the container's installed
+`params.yaml` (checked), bags of D71 offered at 30 Hz, warm-up 20 s, 40 s; browser and system monitor closed by the user.
+i5-4570, CPU only. Scratch copy of `scripts/bench_latency.sh` (private).
+| run | listener received % | recognition / anti-spoofing Hz | end to end p50 / p95 / max ms (n) | gap median / p95 ms (ratio) | CPU cores anti-spoofing / recognition / total |
+|---|---|---|---|---|---|
+| n 6, one face | 81 | 4.0 / 4.0 | 92 / 108 / 123 (135) | 237 / 353 (1.49) | 0.39 / 0.35 / 0.93 |
+| n 6, two faces | 34 | 1.8 / 1.7 | 119 / 139 / 188 (67) | 553 / 1043 (1.88) | 0.22 / 0.19 / 0.60 |
+| n 6, two faces, repeat (unplanned) | 76.6 | 3.9 / 3.9 | 113 / 130 / 152 (157) | 248 / 319 (1.29) | 0.50 / 0.45 / 1.14 |
+| n 3, one face | 53 | 5.5 / 5.5 | 67 / 99 / 252 (190) | 160 / 328 (2.05) | 0.62 / 0.26 / 1.01 |
+| n 3, two faces | 51 | 5.2 / 5.1 | 91 / 109 / 132 (202) | 175 / 290 (1.66) | 0.65 / 0.38 / 1.17 |
+
+Gaps are between processed frames on the anti-spoofing output (`faces_verified`) within the 40 s window; on the recognition output
+they are 241 / 339, 487 / 1010, 254 / 324, 166 / 293 and 173 / 300 ms. The repeat of the two-face run was not in the method; both runs are reported.

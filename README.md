@@ -131,7 +131,7 @@ Enroll a person (exactly one face in view). Services and topics live in the `/fa
 not under the node names (`/face_attendance/enroll_face`, not `/face_attendance/face_recognition/enroll_face`):
 
 ```bash
-ros2 service call /face_attendance/enroll_face face_attendance_interfaces/srv/EnrollFace "{name: 'Swarnava'}"
+ros2 service call /face_attendance/enroll_face face_attendance_interfaces/srv/EnrollFace "{name: 'P0'}"
 ```
 
 Watch attendance and query a day:
@@ -488,7 +488,12 @@ one face and 9.5 to 10.1 Hz with two, end to end p50 46 to 87 ms (reference BLAS
 [log 7zzy](docs/benchmarks/m0_baseline.md#7zzy-openblas-operating-point-e52-2026-12-18)). It is not adopted: the
 attendance vote was validated at about 4 to 5 Hz, and at other rates some first-log times move by more than a second,
 in both directions ([D82](docs/decisions.md#d82-the-operating-point-with-openblas-e52-method-fixed-2026-12-18-before-any-run)).
-The candidate fix is OpenBLAS together with `process_every_n_frames` holding today's rate; it is untested live.
+Holding today's rate with `process_every_n_frames` does not work: images are lost in transport before the nodes, so the
+processed rate varies from run to run (6 gave 4.0 Hz with one face and 1.7 or 3.9 Hz with two;
+[D92](docs/decisions.md#d92-does-process_every_n_frames-hold-the-validated-rate-e52b-timing-method-fixed-2026-12-27-before-any-run)).
+The candidate fix is OpenBLAS together with a vote that tolerates short not-live gaps, so that it does not depend on the
+rate ([D89](docs/decisions.md#d89-a-continuity-rule-that-does-not-depend-on-the-sampling-rate-e55-and-q13-method-fixed-2026-12-27-before-any-run-rule-by-the-reviewer),
+offline only, pull request #46, off by default and not merged). Neither is shipped or tested live.
 
 Offline evaluation of a recording, every frame and repeatable: `ros2 run face_attendance eval_clip run <video|bag> <prefix>`
 (see [docs/running-tests.md](docs/running-tests.md)).
