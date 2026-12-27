@@ -3331,3 +3331,46 @@ i5-4570, CPU only. Scratch copy of `scripts/bench_latency.sh` (private).
 
 Gaps are between processed frames on the anti-spoofing output (`faces_verified`) within the 40 s window; on the recognition output
 they are 241 / 339, 487 / 1010, 254 / 324, 166 / 293 and 173 / 300 ms. The repeat of the two-face run was not in the method; both runs are reported.
+
+## 7zzzi. What makes V2 flicker? (E57, 2026-12-27)
+
+Method D94, fixed in commit `c06618d` before the run. Every changed frame re-detected (`small_then_full`, confidence
+0.6), largest face of 85 px or more, both models; 90 frames per window. Private script `h34_e57.py` (3 CPUs, about 8 min
+for Part A; 2 CPUs, about 3 min for Part B). Null check: windows 1 and 2 give 38.9 and 10.0 % as in E56.
+
+Part A, V2 live % over the 8 directions (N, NE, E, SE, S, SW, W, NW), range in points:
+| window | null V2 / V1SE / combined live % | m 1 range | m 2 per direction | m 2 range | m 4 range | m 9 range |
+|---|---|---|---|---|---|---|
+| 1 `lens_teal_weak_P0` 0 to 3 s | 38.9 / 100 / 82.2 | 13.3 | 68.9 72.2 32.2 30.0 24.4 23.3 38.9 46.7 | 48.9 | 77.8 | 85.6 |
+| 2 `lens_teal_weak_P0` 12 to 15 s | 10.0 / 98.9 / 57.8 | 21.1 | 60.0 54.4 24.4 37.8 40.0 50.0 16.7 70.0 | 53.3 | 65.6 | 97.8 |
+| 3 `lens_black_centred_P0` 0 to 3 s | 75.6 / 0.0 / 8.9 | 18.9 | 90.0 87.8 84.4 94.4 82.2 88.9 77.8 88.9 | 16.7 | 24.4 | 20.0 |
+| 4 `lens_black_centred_P0` 12 to 15 s | 73.3 / 0.0 / 0.0 | 35.6 | 85.6 90.0 82.2 92.2 97.8 88.9 75.6 86.7 | 22.2 | 33.3 | 21.1 |
+| 5 `walk_in_P1` 12 to 15 s | 2.2 / 100 / 36.7 | 4.4 | 2.2 0.0 4.4 1.1 3.3 5.6 4.4 0.0 | 5.6 | 5.6 | 10.0 |
+
+Combined live % at m 2 (min to max over directions): 74.4 to 97.8, 65.6 to 100, 5.6 to 16.7, 2.2 to 21.1, 33.3 to 38.9.
+V1SE at m 2: 96.7 to 100 on windows 1, 2 and 5, 0 to 2.2 on 3 and 4 (at m 9 on window 2: 24.4 to 100). Box: exactly
+the null box moved by the shift in 0.0 to 3.8 % of frame and direction pairs; 7.6 to 8.0 distinct boxes per frame over
+the 8 directions (no quantisation). **Rule of D94: in between** (20 points or more on windows 1, 2, 4; under 10 on 5).
+
+Part A2 (report only), `walk_in_P1` 4 to 17 s, every frame, stored E44c V2 and stored boxes: 390 faces, 389
+consecutive pairs, 12.97 s. Mean change between consecutive frames: centre 2.23 px, width 1.66 px.
+| verdict | live % | flips | flips per s | box moved 2 px or more: flips / non-flips |
+|---|---|---|---|---|
+| V2 alone (0.5) | 28.7 | 38 | 2.93 | 26.3 % / 37.0 % |
+| combined (mean of both models, 0.5) | 76.9 | 64 | 4.94 | 28.1 % / 37.5 % |
+
+Part B, `lens_teal_weak_P0`:
+| window | dose (mean `soft` change) | amount | V2 live % | V2 mean real | V1SE live % | combined live % |
+|---|---|---|---|---|---|---|
+| A | null | 0 | 38.9 | 0.431 | 100 | 82.2 |
+| A | +9.4 % | unsharp 0.125 | 36.7 | 0.436 | 98.9 | 87.8 |
+| A | +20.2 % | unsharp 0.233 | 26.7 | 0.399 | 97.8 | 85.6 |
+| A | +27.0 % | unsharp 0.300 | 20.0 | 0.347 | 97.8 | 77.8 |
+| A | +39.8 % | unsharp 0.433 | 21.1 | 0.333 | 98.9 | 66.7 |
+| B | null | 0 | 10.0 | 0.307 | 98.9 | 57.8 |
+| B | -9.6 % | blur sigma 0.408 | 7.8 | 0.326 | 96.7 | 64.4 |
+| B | -19.4 % | blur sigma 0.478 | 13.3 | 0.371 | 100 | 67.8 |
+| B | -29.5 % | blur sigma 0.562 | 21.1 | 0.408 | 100 | 82.2 |
+
+**Rule of D94: "does not"** (the A series rises by 1.1 points, one face in 90, from +27 to +40 %). Part C not run
+(D20).
