@@ -28,3 +28,5 @@
     cooldown_s: 300.0              # do not log the same person again within this time
     min_streak_s: 1.5              # the live streak must also last this long (s), whatever the frame rate
     min_mean_liveness: 0.6         # mean liveness over the streak must reach this
+    max_not_live_share: 0.0        # 0 = a not-live frame breaks the streak; above 0 = tolerant streak (D89, not validated live)
+    max_not_live_run_s: 0.5        # tolerant streak only: a run of not-live frames longer than this breaks it
