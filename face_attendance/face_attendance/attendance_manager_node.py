@@ -30,12 +30,15 @@ class AttendanceManagerNode(Node):
         self.declare_parameter('cooldown_s', 300.0)
         self.declare_parameter('min_streak_s', 1.5)
         self.declare_parameter('min_mean_liveness', 0.6)
+        self.declare_parameter('max_not_live_share', 0.0)
+        self.declare_parameter('max_not_live_run_s', 0.5)
 
         p = lambda name: self.get_parameter(name).value  # noqa: E731
         self.log = AttendanceLog(p('db_path'))
         self.voter = TemporalVoter(int(p('min_consecutive_frames')), float(p('max_gap_s')),
                                    float(p('cooldown_s')), float(p('min_streak_s')),
-                                   float(p('min_mean_liveness')))
+                                   float(p('min_mean_liveness')), float(p('max_not_live_share')),
+                                   float(p('max_not_live_run_s')))
         self.add_on_set_parameters_callback(self._on_params)
 
         self.pub = self.create_publisher(AttendanceEvent, 'attendance_events', 10)
@@ -59,6 +62,12 @@ class AttendanceManagerNode(Node):
                 self.voter.min_streak_s = float(prm.value)
             elif prm.name == 'min_mean_liveness':
                 self.voter.min_mean_liveness = float(prm.value)
+            elif prm.name == 'max_not_live_share':
+                if not 0.0 <= float(prm.value) < 1.0:
+                    return SetParametersResult(successful=False, reason='must be >= 0 and < 1')
+                self.voter.max_not_live_share = float(prm.value)
+            elif prm.name == 'max_not_live_run_s':
+                self.voter.max_not_live_run_s = float(prm.value)
         return SetParametersResult(successful=True)
 
     def _on_faces(self, msg: FaceResultArray):

@@ -270,6 +270,8 @@ class Settings:
     min_mean_liveness: float = 0.6
     min_liveness_face_px: int = 85
     identity_reuse_s: float = 0.0
+    max_not_live_share: float = 0.0
+    max_not_live_run_s: float = 0.5
 
 
 def decide(face: Face, s: Settings) -> Tuple[str, bool]:
@@ -443,7 +445,8 @@ def simulate_voter(frames: Sequence[Frame], s: Settings) -> List[Dict[str, objec
     how long a person must be in view before being logged. Names are reused if `identity_reuse_s` is set.
     """
     observations = reuse_votes(frames, s)[0] if s.identity_reuse_s > 0 else [votes(fr, s) for fr in frames]
-    voter = TemporalVoter(s.min_consecutive, s.max_gap_s, s.cooldown_s, s.min_streak_s, s.min_mean_liveness)
+    voter = TemporalVoter(s.min_consecutive, s.max_gap_s, s.cooldown_s, s.min_streak_s, s.min_mean_liveness,
+                          s.max_not_live_share, s.max_not_live_run_s)
     events = []
     for fr, seen in zip(frames, observations):
         for name in voter.update(fr.t, seen):
