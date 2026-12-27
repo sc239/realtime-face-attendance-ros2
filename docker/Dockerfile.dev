@@ -2,8 +2,10 @@
 # Build: docker build -f docker/Dockerfile.dev -t fa-dev docker/
 FROM osrf/ros:jazzy-desktop
 
+# libopenblas-dev: dlib finds OpenBLAS when it is compiled and at run time (one embedding 22 ms instead of 240 ms,
+# i5-4570, CPU only; D78). Only together with the tolerant streak of the vote (D98).
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        build-essential cmake python3-pip python3-opencv python3-pytest \
+        build-essential cmake libopenblas-dev python3-pip python3-opencv python3-pytest \
         ros-jazzy-cv-bridge ros-jazzy-vision-msgs ros-jazzy-v4l2-camera ros-jazzy-message-filters \
         ros-jazzy-image-publisher ros-jazzy-rqt-image-view \
     && rm -rf /var/lib/apt/lists/*
