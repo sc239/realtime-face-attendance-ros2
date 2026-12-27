@@ -2645,6 +2645,9 @@ Not run until the user says the three clips are copied (`spoof_screen_close_dark
 
 ## D81. The locked-camera pair (E51, method fixed 2026-12-18 before the clips exist; rules by the reviewer)
 
+**Dropped 2026-12-27 (D90, handoff 34):** a shift of 9 px moves V2 by 35 points, so a locked camera cannot separate
+the camera from posture. Kept below as written.
+
 Not opened until the user says `lens_teal_weak_ctrl_P0`, `lens_teal_weak_locked_P0` and `lens_black_weak_locked_P0` are
 copied. My handoff 30 reading B said "record nothing"; the reviewer overrides it openly because the pair is cheap and
 tests the camera hypothesis directly. Shipped pipeline (`small` and full-size boxes as E44), live share per third of each
@@ -2795,7 +2798,8 @@ share: window A 38.9 % (null), P1 35.6, P2 28.9, P3 30.0 (-8.9 points), P4 66.7 
 14.4 (+4.4). P3 and P5 both move by less than 10 points while P4 moves by more than 20, so the test has power and the
 drift seen between the windows is too small to explain a 29-point gap. The response is not monotone (added 2026-12-27):
 the creep-sized change lowers V2 by 8.9 points while five times that change raises it by 27.8, so V2 reacts to small
-pixel changes in an irregular way. V1SE stays at 96.7 to 100 %. For E51: the locked
+pixel changes in an irregular way. V1SE stays at 96.7 to 100 % (for this colour test only: a blur or a 9 px shift
+moves V1SE too, D90). For E51: the locked
 pair would test something other than colour creep (for example pose, distance or the automatic exposure as a whole).
 
 ## D86. Jitter (E46 as D69, and E46b, method fixed 2026-12-18 before any run)
@@ -2921,6 +2925,22 @@ events at cooldown 0 grow with the rate (median 187 to 223 at every frame agains
 replay defence that came from the rate, so it must not be combined with `small_then_full` before the hold-out and the
 owner's decision.
 
+**Limits of this result (added 2026-12-27 after the review of handoff 34; D99).**
+- *What the vote fixes and what it does not.* It fixes the rate dependence of units that the liveness models judge
+  live in most frames (70 to 85 % on frames with the name) but in short runs. It does not touch units that V1SE judges
+  not live in nearly every frame: `lens_black_weak_P0`, `lens_black_centred_P0` (V1SE live 0 to 3 %, E56 (a); D55: the
+  clothing below the face), `real_cardigan_P0`, `real_nocardigan_P0`, `sweep_tilt` and `swap_photo_P0_real` stay at 0
+  to 3 % of draws in every cell, shipped and tolerant alike. Their cause is the liveness verdict, not the continuity rule.
+- *R3's replay clause was vacuous.* The shipped vote logs both replays in 100 % of draws at every rate, so "not logged
+  in a larger share than shipped" could not fail. R3 rests on the first-log clause and on the five zero-event clips.
+- *The margin and the benefit are in-sample.* All six cells pass, so the rule does not choose between X 0.20, 0.34 and
+  0.50; X 0.20 is a judgement (the strictest). `walk_in_P1` is 16.1 % not live on frames with the name, 3.9 points
+  under X. The benefit rests on three units: `walk_in_P1`, `lens_teal_weak_P0` and `tilt_lamp_glasses_P0` (at every
+  frame 2.20 s shipped, 1.53 s tolerant). The three hold-out clips are attacks, so only the two walk-in clips of D95
+  (R5) test the benefit out of sample.
+- *What pull request #46 carries.* Both parameters: `max_not_live_share` (X, default 0.0 = off) and
+  `max_not_live_run_s` (G, default 0.5 s). The frozen cell of D95 is X 0.20 with G 0.5 s, as built.
+
 ## D90. What else changes on the teal clip? (E56, method fixed 2026-12-27 before any run; rule by the reviewer)
 
 - **(a) Does it settle?** The stored E44 rows cover only 0 to 15 s, so the three lens clips (`lens_teal_weak_P0`,
@@ -2949,7 +2969,17 @@ the 10 s bins give one bin after the first 10 s and no reading; 3 s bins (report
 holds** (not enough would need both under 10 points). V2 moves by tens of points with posture-sized changes (a 9 px
 shift alone: +35.6 points), in the opposite direction to the observed fall. **Sentence for the user:** a locked-camera
 recording cannot separate the camera from posture, because a shift of 9 pixels alone moves V2 by 35 points, so E51 is
-not worth recording as planned.
+not worth recording as planned. **E51 is dropped** (D81 is not run).
+
+**Three lines of the same table, added 2026-12-27 (D99).** (i) V3, sharpness +27 % alone, lowers A's V2 live share by
+18.9 points (38.9 to 20.0 %), the observed direction and about two thirds of the observed fall (38.9 to 10.0 %); the
+shift alone moves it the other way (+35.6), and V4 hid the sharpness effect behind the geometric one. (ii) The reverse
+variant on B cuts V1SE from 98.9 to 56.7 %: V1SE also reacts to a blur or a 9 px shift, so "V1SE stays at 96.7 to
+100 %" of D85 holds for the colour test only. (iii) `lens_black_centred_P0` is stationary (centre x 339 to 341 px,
+width 198 to 202 px, sharpness 2405 to 2427) but its V2 live share by 3 s bin runs 66.7, 46.7, 43.3, 56.7, 80.0 %: a 37
+point swing with nothing visible changing. These three led to E57 (D94). The private script printed "settles" with a
+deviation of 0.0 points for each clip (one bin compared with its own median, vacuous); that print is removed, the
+stored report corrected, and no document quotes it.
 
 ## D91. Two embedders at the vote level (E53b, method fixed 2026-12-27 before any run; rule by the reviewer)
 
@@ -3018,3 +3048,177 @@ changing the default to 6 in this pull request (a security-relevant default, and
 
 **Result (2026-12-27).** Not built: its condition (D92 shows that n = 6 holds the rate) failed. The user's optional
 approval for this pull request was not used.
+
+## D94. What makes V2 flicker? (E57, method fixed 2026-12-27 before any run; rules by the reviewer)
+
+**Context.** E54 (D85), E56 (D90) and E55 (D89) point the same way: V2 (the 2.7 model) moves by tens of points with
+changes of a few pixels or of sharpness, and on a stationary clip (`lens_black_centred_P0`, centre x 339 to 341 px) its
+live share by 3 s bin runs from 43.3 to 80.0 %. At 30 fps `walk_in_P1` is 83.9 % live but its unbroken live runs have
+a median of 4 frames. The tolerant streak (D89) treats the consequence; E57 measures the cause. Offline, stored clips,
+private script `h34_e57.py`, cap 1 hour of CPU. Detector and models as E56 (b): every changed frame is detected again
+with `small_then_full` at confidence 0.6, the largest face of 85 px or more is scored by both models; frames are the
+frames of the window whose stored largest face (E43 material, `small_then_full`) is 85 px or more, as in E56.
+- **Part A, shift sweep.** Windows: (1) `lens_teal_weak_P0` 0 to 3 s, (2) the same 12 to 15 s, (3)
+  `lens_black_centred_P0` 0 to 3 s, (4) the same 12 to 15 s, (5) `walk_in_P1` 12 to 15 s. The whole frame shifted by
+  m in {1, 2, 4, 9} px in 8 directions (N, NE, E, SE, S, SW, W, NW; a diagonal moves m px on each axis), borders
+  replicated (the `warpAffine` of E56), plus the null. **First check:** the null of windows 1 and 2 must give the E56
+  values (V2 live 38.9 % and 10.0 %) to the decimal; if not, E57 stops and says so. Per window and m: V2 live share per
+  direction, min, median, max, range, n; V1SE live share alongside. Box quantisation: per cell, the share of frame and
+  direction pairs whose box is exactly the null box moved by the shift, the share whose box did not move at all, and
+  the mean number of distinct boxes per frame over the 8 directions (in the coordinates of the unshifted frame).
+  **Rule (reviewer, fixed).** "Brittle at 2 px" if the range over the 8 directions at m = 2 is at least 20 points in at
+  least 4 of the 5 windows; "stable at 2 px" if it is under 10 points in at least 4 of 5; otherwise "in between", with
+  the windows named.
+- **Part A2, real flips (report only).** `walk_in_P1` 4 to 17 s, every frame: the stored E44c rows (V2 score of the
+  largest face of 85 px or more, `small_then_full` boxes) joined with the stored boxes. Over pairs of consecutive source
+  frames that both have such a face: V2 flips (live to not live or back, threshold 0.5) per second; mean absolute change
+  of the box centre (Euclidean) and of the width; the share of flips whose box moved by 2 px or more (centre, larger of
+  the two axes) against the same share among non-flips.
+- **Part B, sharpness alone.** Window A (= window 1): an unsharp mask (the E56 operator) with amounts set by bisection
+  so that the mean `soft` of the faces (stored boxes) rises by +10, +20, +27 and +40 % (each within 1 %), plus the null;
+  window B (= window 2): Gaussian blur with sigmas that lower it by 10, 20 and 30 %, plus the null; re-detection as
+  above (so the +27 % cell repeats V3 of E56, 20.0 %). Per cell: V2 and V1SE live share, V2 mean real score, n.
+  **Rule (reviewer, fixed).** "Sharpness drives V2" if on A the V2 live share does not rise from one dose to the next
+  (null, +10, +20, +27, +40) and the +27 % cell is at least 15 points below the null; "does not" if the A series is not
+  monotone (a rise anywhere in the series); otherwise "partly". B is report only.
+- **Part C, crop averaging: not run.** The method asks first for an earlier test of averaging the liveness score over
+  shifted or scaled crops. There is one: D20 (E17) averaged both models over three box scales (0.92, 1.0, 1.08) and was
+  rejected (largest gain on a real clip 4.7 points, `sweep_dim` -2.0, 42.7 ms more per face, i5-4570, CPU only). So Part
+  C stops whatever Part A reads. D20 judged the mean live share of whole clips, not run lengths, and averaged scales,
+  not shifts; if Part A reads "brittle", a shift average judged on run length is a candidate for a later handoff with
+  its own rule, not this one.
+- **Q15** is answered in the result from Parts A, A2 and B together with E54, E56 and E55.
+- **Rejected:** shifting the crop instead of the frame (it skips the detector, which is the part of the real chain
+  that moves); scoring the stored boxes without re-detection (E56 re-detected, and the null check needs the same chain).
+
+**Result (2026-12-27, [log 7zzzi](benchmarks/m0_baseline.md#7zzzi-what-makes-v2-flicker-e57-2026-12-27)).** The null reproduced E56 to the decimal (38.9 and 10.0 %).
+- **Part A: in between** by the fixed rule. The V2 range over the 8 directions at m = 2 is 48.9 and 53.3 points
+  on the teal windows, 22.2 on the centred 12 to 15 s window (20 points or more in 3 of 5), 16.7 on the centred 0 to
+  3 s window, and 5.6 on `walk_in_P1`, where V2 is live on only 0 to 5.6 % of faces in every direction (a floor, not
+  stability). At m = 1 the ranges are already 13.3, 21.1, 18.9, 35.6 and 4.4 points. The response depends on the
+  direction (on the teal windows a shift up raises V2 to 69 to 100 %, a shift down lowers it), not on the size of the
+  shift alone.
+  - There is no box quantisation: the re-detected box is exactly the null box moved by the shift in only 0.0 to 3.8 %
+    of cases, and the 8 directions give 7.6 to 8.0 distinct boxes per frame.
+  - The combined verdict of the vote moves less but still by 5.6 to 34.4 points at m = 2.
+- **Part A2 (report only):** on `walk_in_P1` 4 to 17 s the vote's combined verdict flips 4.94 times per second (V2
+  alone: 2.93). The box moves by 2 px or more between consecutive frames in 28.1 % of flips and 37.5 % of non-flips
+  (V2: 26.3 against 37.0 %), so the detector's own box jitter does not drive the flicker on real frames.
+- **Part B: "does not"** by the fixed rule. On A the V2 live share falls 38.9, 36.7, 26.7, 20.0 % from the null to
+  +27 %, then 21.1 % at +40 %. That rise of 1.1 points is one face in 90 and breaks the monotone clause, although the
+  +27 % cell is 18.9 points below the null. My reading, not the rule's: sharpness lowers V2 up to about +27 % and has
+  no further effect after that. On B, blur lowers V2 at -10 % (7.8 %) and raises it at -20 and -30 % (13.3, 21.1 %).
+  V1SE stays at 96.7 to 100 %.
+- **Part C: not run.** D20 tested averaging over three box scales and rejected it, so the method stops (D94).
+- **Q15.** V2's verdict on our webcam faces is not a stable property of the face: whole-frame shifts of 1 or 2 px,
+  after which the detector returns a slightly different box, move its live share by up to 53 points, depending on the
+  direction. On a real person walking in, the vote's verdict flips about 5 times a second with no link to box motion.
+  The cause is in the model's response to its input, not in the detector or the scene. One possible mechanism, not
+  tested: for faces of 170 px and more both crops are capped by the frame height and pushed inside the frame (log
+  7zp), so the face's place in V2's crop follows its place in the frame.
+  - For the flicker, the project needs a vote that tolerates it, not a second cue. The flicker is fast (median live
+    run 0.10 s) and the replays have the long live runs (5 of 1.5 s or more on the full-frame replay). The tolerant
+    streak is cheap, measured, and does not open the replays with the default boxes; crop averaging was rejected in D20.
+  - For the units that V1SE judges not live in nearly every frame (black clothing, cardigan, `sweep_tilt`), neither
+    helps. That needs a liveness cue that does not depend on the surroundings (roadmap item 6), and none was found
+    (D44).
+
+## D95. The frozen test of the tolerant streak on new clips (section 2, method fixed 2026-12-27 before any of the clips exists)
+
+Written before the clips are copied or looked at; it is not changed after.
+- **Frozen cell:** the one built in pull request #46: `max_not_live_share` X 0.20 and `max_not_live_run_s` G 0.5 s, the
+  shipped values of every other vote parameter, `small` boxes, 200 draws per rate at 4.8, 10 and 15.7 fps (seed as
+  D89) and one at every frame. The shipped vote is run alongside. X 0.34 and X 0.50 (G 0.5 s) are report only; the
+  decision is on the frozen cell.
+- **Hold-out replays** (`spoof_screen_close_dark_phone_P0`, `spoof_screen_close_dark_dim_P0`,
+  `spoof_screen_fullframe_P1`, after the user's message "the three hold-out clips are copied"): first D80 unchanged
+  (the frozen E43 rule once, and the E50 veto). For E55, the R3 clause on them: at each rate the frozen cell's median
+  first log over draws is not earlier than the shipped vote's by more than 0.5 s; the share of draws that log each clip
+  is reported, not judged (the share clause of R3 was vacuous, D99). Events at cooldown 0 reported. With `small_then_full`
+  boxes the result is report only, and the standing rule of D89 holds: the tolerant streak is never combined with
+  `small_then_full` unless the replay first logs are no earlier than the shipped vote's.
+- **R5, new real clips** (`walk_in_P0_a`, `walk_in_P0_b`, after the user's message "the two walk-in clips are copied";
+  the user alone, the shipped P0 enrolment, not black clothing; evaluated with `eval_clip run`, every frame, `small`):
+  the frozen cell logs each clip in at least 95 % of draws at each of the four rates, and the largest median first log
+  over the four rates minus the smallest is at most 1.0 s. The shipped vote's numbers are reported next to them. This is
+  the only out-of-sample test of the benefit side.
+- Order: after E57 if the clips arrive during this handoff, otherwise the first task of the next one. Nothing in pull
+  request #46 changes before then.
+
+**Status 2026-12-27.** Frozen as written. No hold-out or walk-in clip has been copied or looked at.
+
+## D96. The second embedder: a design before any code (docs only, 2026-12-27)
+
+`docs/proposal_second_embedder.md`: what is stored per person, people enrolled with dlib only, the enrol service
+request and response, the database, the parameters and the naming rule, the model file (size, SHA-256, where it
+lives, how it is verified, licence, loader and minimum OpenCV), the role of the enrolled picture, the tests and the
+cost, and a draft rule for the A clips. Nothing is built: it touches the enrol service and enrolled data (the owner's).
+Facts in it are taken from the logs or checked at the source; anything not measured here is marked as such.
+
+**Result (2026-12-27).** Written: [proposal_second_embedder.md](proposal_second_embedder.md). Decisions in it:
+- people enrolled with dlib only must enrol again, with no dlib-only fallback (the database keeps no picture, and a
+  silent fallback leaves exactly them with the look-alike risk);
+- the SFace feature goes into a `sface/` subfolder, because `FaceDatabase.reload` would read a second `.npy` next to
+  the first as a person;
+- the enrol service interface is unchanged;
+- the model file is downloaded at build time with a SHA-256 check, and a missing file or a wrong hash stops the node
+  when the switch is on;
+- the licence is Apache 2.0 (checked in the model's folder of OpenCV Zoo);
+- `FaceRecognizerSF` exists from OpenCV 4.5.4 (checked by tag);
+- the time per face is the S3 measurement (19.9 and 22.7 ms), not a pipeline measurement.
+
+## D97. The acceptance run before `v2.1.0` (a checklist and a summariser, 2026-12-27, no run)
+
+`docs/acceptance_run.md`: one person, one machine, each step with its exact command, where it runs (HOST, BOX, WIN)
+and what it is for: a fresh container from an image built from a branch that carries pull request #46 (and the OpenBLAS
+change of D98 if the user approves it for the run), enrol P0 and P1, then live: P0, P1, a printed photo, the iPad close
+replay, the iPad full-frame replay, a stranger, two faces, a soak of about 10 minutes with CPU and memory per node, a
+node restart, and a transport check (`ros2 topic hz` on the camera topic against the node outputs, because E52b lost 19
+to 66 % of images before the nodes in the bag set-up). A summariser script prints counts, first-log times and rates from
+the SQLite log and the node logs and writes no image and no embedding; it is code, so it goes on a branch with a pull
+request that is not merged. Nothing is built or run in this handoff.
+
+**Result (2026-12-27).** Written: [acceptance_run.md](acceptance_run.md). Summariser on branch `h34-acceptance`, pull
+request #48, not merged:
+- `mark`, `sample` and `report`;
+- the attendance log is opened read only;
+- four tests;
+- `dev_container.sh` gains `IMAGE`.
+
+The checklist uses a separate data folder (`~/fa_accept`, deleted at the end) and a zero cooldown during the run, so
+that each step counts its own events. Nothing was run.
+
+## D98. The OpenBLAS Dockerfile change, to be merged only together with #46 (a branch with an unmerged pull request, method fixed 2026-12-27)
+
+The user approved it as optional in their message of 2026-12-27, with `process_every_n_frames` staying 1 and the pull
+request saying it must be merged only together with pull request #46. I build it: without the tolerant streak the
+faster rate costs real people their logs (D82, D89), with it the rate no longer matters on our material, and the two
+are only useful together. The change and checks are those of D83: `libopenblas-dev` in the first `apt-get install` of
+`docker/Dockerfile` and `docker/Dockerfile.dev`; in a throwaway container from `fa-dev`: install the package, confirm
+the resolved `libblas.so.3` is OpenBLAS, run `pytest -q` (191 on main), compare embeddings with the reference-BLAS ones
+(at most 1e-5 apart) on the faces that S2b used. CI builds neither image; the pull request says so, and that the
+product image's `ldd` must be checked after the owner's next build. **Rejected:** putting it into pull request #46 (the
+vote and a system package are two decisions for the owner, and #46 must stay testable alone on the hold-out).
+
+**Result (2026-12-27).** Built on branch `h34-openblas`, pull request #49, not merged; its text says it must be merged
+only together with #46. Checks in a throwaway container from `fa-dev`:
+- installing `libopenblas-dev` switches `libblas.so.3` to `openblas-pthread` by the automatic alternatives, and dlib
+  loads `libopenblas.so.0`;
+- `pytest -q` 191 passed;
+- 500 embeddings within 4.3e-7 of the reference-BLAS ones;
+- one embedding 23.3 ms (machine in normal use, not a timing run).
+
+## D99. Fixes after the review of handoff 34 (2026-12-27)
+
+- Note 1 (what the tolerant vote fixes and what it does not), note 2 (R3's replay clause was vacuous), note 3 (thin
+  margin, three units carry the benefit, only R5 tests it out of sample) and note 4 (#46 carries both X and G): added
+  to D89 as "Limits of this result", and to the README.
+- Note 5: the vacuous "settles" print of the private E56 script is removed and the stored report corrected. Pack
+  1219a's C8 had quoted it; those lines are corrected in place.
+- Note 6: the three lines are in D90, and the V1SE sentence of D85 is limited to the colour test.
+- Note 7 (P0's name in LICENSE, `package.xml` and the three test lines; history): the owner decides. My
+  recommendation matches the reviewer's: leave LICENSE and `package.xml`, no history rewrite, and change the test lines
+  only inside a code pull request that exists anyway.
+- E51 is dropped (D81, D90).
+- The reviewer's four admissions (E56's missing third branch, the 99 s premise, R3's clause, the Q14 lean) need no
+  change beyond these.

@@ -403,6 +403,16 @@ full-frame events). So 0.85 is an option for a place where a wrong entry matters
 - Numbers and method: [log 7t and 7z](docs/benchmarks/m0_baseline.md#7t-strangers-from-lfw-against-1-2-and-3-enrolled-pictures-a9-e10-offline),
   [decision D15](docs/decisions.md#d15-several-enrolled-pictures-per-person-a9-not-used-by-the-node-yet).
 
+### Known limitation: the liveness verdict flickers
+
+The 2.7 liveness model's verdict changes from frame to frame on a real person who barely moves: on a person walking in,
+the pipeline's live or not-live verdict flips about 5 times a second, and on the stored recordings, shifting the whole
+picture by 2 pixels (the detector then finds a slightly different box) moves the 2.7 model's live share by up to 53
+points, depending on the direction ([D94](docs/decisions.md#d94-what-makes-v2-flicker-e57-method-fixed-2026-12-27-before-any-run-rules-by-the-reviewer), offline, stored clips). It is not the detector's box jitter and not
+the scene: it is how the model responds to its input. The shipped vote needs 1.5 s of unbroken live frames, so it
+absorbs this only at low frame rates; the tolerant vote (pull request #46, not merged) absorbs it at any rate. Averaging
+the score over several crops did not help ([D20](docs/decisions.md#d20-no-averaging-over-box-jitters-e17-rejected)).
+
 ### Known limitation: scene dependence
 
 In one camera set-up (face right of centre, a bag on the wall behind, black top, night light, glasses) the package
@@ -494,6 +504,14 @@ processed rate varies from run to run (6 gave 4.0 Hz with one face and 1.7 or 3.
 The candidate fix is OpenBLAS together with a vote that tolerates short not-live gaps, so that it does not depend on the
 rate ([D89](docs/decisions.md#d89-a-continuity-rule-that-does-not-depend-on-the-sampling-rate-e55-and-q13-method-fixed-2026-12-27-before-any-run-rule-by-the-reviewer),
 offline only, pull request #46, off by default and not merged). Neither is shipped or tested live.
+OpenBLAS itself is built in pull request #49, which is to be merged only together with #46.
+
+What the tolerant vote fixes, and what it does not ([D89](docs/decisions.md#d89-a-continuity-rule-that-does-not-depend-on-the-sampling-rate-e55-and-q13-method-fixed-2026-12-27-before-any-run-rule-by-the-reviewer)): it removes the dependence on the
+rate for people whom the liveness models judge live in most frames (70 to 85 %) but in short runs, such as a person
+walking in (logged at 4.9 to 5.3 s at every tested rate instead of 6 to 16 s). It does nothing for scenes where the
+liveness verdict is "not live" in nearly every frame (a black top below the face, a cardigan, a tilted head in one
+set-up): those people stay unlogged with either vote. The benefit was measured on two people and is not yet tested on
+new recordings.
 
 Offline evaluation of a recording, every frame and repeatable: `ros2 run face_attendance eval_clip run <video|bag> <prefix>`
 (see [docs/running-tests.md](docs/running-tests.md)).
