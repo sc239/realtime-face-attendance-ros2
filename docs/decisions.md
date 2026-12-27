@@ -2845,3 +2845,121 @@ model on dark faces, by the fixed reading: no alignment reaches 90 %.** `backlig
 spread between enrolment pictures is larger than between alignments: two of the five pictures give 93.2 to 100 % under
 alignments 1 and 3, and one gives 15.1 % without alignment. So the weak unit depends as much on which picture is
 enrolled as on the model; the threshold 0.6725 was matched for alignment (1) and is not re-matched for (2) or (3).
+
+## D89. A continuity rule that does not depend on the sampling rate (E55 and Q13, method fixed 2026-12-27 before any run; rule by the reviewer)
+
+**Context.** D82: one frame where the name is seen but not live deletes the streak, and the streak must span 1.5 s, so
+the unbroken live run it needs grows with the rate (6 frames at 3 fps, about 46 at 30 fps). Real people are logged less
+the faster the pipeline runs; that blocks OpenBLAS. The same rule is part of the replay defence today.
+- **Scripts.** The private scripts of handoffs 30 to 32 lived in a scratch folder that was cleared between sessions.
+  They were recovered from the session record into a private folder outside git (`~/clips/eval/scripts_private`), where
+  private scripts are kept from now on. Before E55 runs, the recovered E52 replay is run again and its report must equal
+  the stored one line for line; if it does not, the difference is stated and E55 waits.
+- **Q13 first.** At every frame (30 fps): for `walk_in_P1` 4 to 17 s, `lens_teal_weak_P0`, `spoof_screen_fullframe_P0`
+  and `spoof_screen_close_dark_P0`, the per-frame live share and the unbroken live runs of the expected name (P1 or P0;
+  any known name for the replays), in frames and seconds: median, 90th percentile, longest. A frame counts as live for
+  the name if the vote would see the name live on it; frames without the name are neutral, as in the voter.
+- **Sampling (replaces the 10 phases of D82).** Rates 4.8, 10 and 15.7 fps: 200 draws each (seed 55). A draw is a grid
+  at the rate with a random start in [0, 1/r) from the first frame, each sample moved by a uniform jitter of plus or
+  minus 0.25/r, snapped to the nearest source frame, duplicates and non-increasing frames dropped. Every frame (30):
+  one draw. For 10 and 15 fps the 3 and 2 deterministic grids of `ev.subsample` with a start of 0, 1 or 2 frames are
+  also reported separately, so the artefact of D82 is visible.
+- **Variant (tolerant streak), a subclass of the shipped `TemporalVoter`.** A frame where the name is seen and not live
+  (or seen both live and not live) extends an existing streak instead of deleting it: it adds to the frame count and to
+  the duration, its liveness score (the highest of its boxes of that name) goes into the mean, and it moves the time of
+  the last sighting. It cannot start a streak and cannot fire one; firing is checked on live frames only, with the
+  shipped conditions (5 frames, 1.5 s, mean liveness at least 0.6 over **all** frames of the streak). The streak is
+  deleted if (a) among its frames of the last 1.5 s (current frame included) the share of not-live frames exceeds X,
+  or (b) the current run of not-live frames, from its first frame to the current one, lasts longer than G, or (c) as
+  shipped (no sighting for more than `max_gap_s`, another person identified in its place). Cells: X 0.20, 0.34, 0.50
+  times G 0.5 s and none. With X = 0 and no G the variant must reproduce `ev.simulate_voter` event for event on every
+  clip at every rate for the first 20 draws (the check of D64); if it does not, nothing else runs.
+- **Material.** As D82: the E43 material with shipped-`small` boxes for every unit (the deployed detector input; this
+  includes `real_dark_P0` and `lens_teal_weak_P0`, which the E43 material also holds with `small_then_full`: their
+  `small_then_full` results and both replays with `small_then_full` are report only), the five attack clips with 0
+  events, the two replays, shipped cooldown. Cross material: P0 units against P1's picture only, P1 clips against the
+  shipped P0 enrolment and the five E35 `pose_grid_P0` pictures (largest number over pictures).
+- **Rule (reviewer, fixed).** A cell is a candidate if all hold. R1: `walk_in_P1` at 4.8, 10, 15.7 fps and every frame
+  logged in at least 95 % of draws, the 90th percentile of the first log at most 10.4 s, the 90th minus the 10th
+  percentile at most 3.0 s; `lens_teal_weak_P0` logged in at least 60 % of draws at every rate. R2: every real unit that
+  the shipped vote logs in at least 95 % of its draws at 4.8 fps is logged in at least 95 % of draws at every rate, with
+  a median first log at most 0.5 s later than shipped's median at 4.8 fps (earlier is fine). R3: the five attack clips
+  give 0 events (cooldown 0) in every draw at every rate; each replay, at each rate, is logged in no larger share of
+  draws than shipped at that rate, and its median first log is not more than 0.5 s earlier than shipped's at that rate
+  (events reported, not judged). R4: at 10 fps and every frame, the number of P0 units logged as P1 and of P1 clips
+  logged as P0 (a unit counts at 10 fps if logged in at least half of the draws) is not larger than shipped's.
+- **Reading.** A candidate becomes a recommendation to the owner (the vote is security-relevant) and a default-off
+  parameter on a branch with an unmerged pull request; the frozen rule and cell are applied once to the three hold-out
+  clips when the user says they are copied. If no cell is a candidate I say which of R1 to R4 each cell breaks and what
+  that means for OpenBLAS. Caveat: chosen on P0 and P1 and judged on the same attack clips; the hold-out and the A clips
+  decide. **Rejected:** relaxing `min_streak_s` or the frame count (they are the rate-independent part of D1 and keep a
+  replay judged live in short bursts out); a share over the whole streak instead of the last 1.5 s (a long streak could
+  then absorb a long not-live run).
+
+## D90. What else changes on the teal clip? (E56, method fixed 2026-12-27 before any run; rule by the reviewer)
+
+- **(a) Does it settle?** The stored E44 rows cover only 0 to 15 s, so the three lens clips (`lens_teal_weak_P0`,
+  `lens_black_weak_P0`, `lens_black_centred_P0`) are scored again over their whole length: every 3rd frame,
+  `small_then_full` boxes of the E43 material, largest face of 85 px or more, both liveness models. Per 10 s bin: V2
+  live share, V1SE live share, face sharpness (`soft` of E44: variance of the Laplacian of the face resized to 112 px),
+  width, centre x and y, n. Reading: V2 settles if its live share in every bin after the first 10 s stays within 10
+  points of the median of those bins; otherwise it keeps moving.
+- **(b) Counterfactual with re-detection.** `lens_teal_weak_P0`, windows A (0 to 3 s) and B (12 to 15 s), every frame,
+  the changed frame is detected again with the shipped detector (`small_then_full`, confidence 0.6) and the largest face
+  of 85 px or more is scored by both models. Variants on A: V0 null (re-detection only); V1 frame scaled by 0.97 about
+  the stored face centre (face 3 % smaller); V2 frame shifted 9 px right and 5 px up; V3 unsharp mask with its amount
+  set by bisection on window A so that the mean `soft` of the faces rises by 27 % (within 2 %); V4 all three; V5 frame
+  scaled by 0.85 about the face centre (positive control). On B: V0 and the reverse of V4 (scale 1 / 0.97, shift 9 px
+  left and 5 px down, Gaussian blur set by bisection so that the mean `soft` falls to 1 / 1.27 of its value). Borders
+  are replicated. Report per variant: V2 live share, V2 mean real score, V1SE live share, n. **Rule (reviewer, fixed),
+  against V0 of the same window:** enough if V4 lowers A's V2 live share by at least 20 points or the reverse raises B's
+  by at least 20; not enough if both move by less than 10 points and V5 moves by at least 20; no power if V5 moves by
+  less than 20. Reading for the user before E51 is recorded: if (a) settles and (b) is not enough, E51 (locked camera)
+  is the right test; if (b) is enough the cause is posture and E51 is not worth recording.
+
+## D91. Two embedders at the vote level (E53b, method fixed 2026-12-27 before any run; rule by the reviewer)
+
+- **Cells (chosen after seeing E53, so in-sample):** dlib 0.6 alone (shipped), dlib 0.6 AND SFace 0.6 / 0.6725 / 0.75,
+  dlib 0.55 AND SFace 0.6725 / 0.75. Names as in E53: a face is X if it passes both against X's picture, nearest by
+  dlib among those. SFace per face is stored for every face of the 18 P0 units (S3b) and the largest face of the P1
+  clips (S3); other P1-clip faces are unknown under an AND cell, as in E53. Nothing new is embedded.
+- **Pictures.** SFace has no picture of the shipped P0 enrolment, so P0 is enrolled with the five E35 `pose_grid_P0`
+  pictures (one at a time, as in E53) in every cell, shipped included; P1 with the service frame of `enroll_P1`.
+  Genuine P0 results are the median over the five pictures (a unit counts as logged if logged with at least 3 of 5).
+- **Votes.** The shipped vote, and the best E55 cell if E55 finds one (none: shipped only).
+- **Measures** (shipped cooldown; 4.8, 10, 15.7 fps with the D89 draws and every frame): real units and P1 clips
+  logged (share of draws) and median first log; cross logs (P0 units as P1; P1 clips as P0 per picture, largest number
+  over pictures); strangers at 30 enrolled as in E53 (per photo only: the LFW pool has one photo per draw, so there is
+  no stranger streak to vote on, stated as a limit).
+- **Rule (reviewer, fixed).** A cell is a candidate if (i) every unit that the shipped cell logs at 10 fps and every
+  frame is still logged with a first log at most 1.0 s later, with at most 2 named exceptions each with a live share
+  under 70 % or a median width under 100 px; (ii) the three P1 clips are logged; (iii) at 10 fps and every frame at most
+  3 of 18 P0 units logged as P1 and 0 of 3 P1 clips logged as P0 for every picture; (iv) strangers at 30 enrolled at most
+  5 %. "Logged" at 10 fps means in at least half of the draws. Per cell I also say whether it passes because the vote
+  drops weak frames (its frame pass rates of E53 fail, its vote passes) or because the embedders separate the pair
+  (its cross frame rates fall too). A candidate is a recommendation to the owner with its cost (a 37 MB model file with a
+  SHA-256, about 20 ms per face with OpenBLAS, OpenCV only) and caveats; none means answer (a) of Q12 stands.
+
+## D92. Does `process_every_n_frames` hold the validated rate? (E52b, timing, method fixed 2026-12-27 before any run)
+
+The user closed the browser and the system monitor for this round. Main at the commit of this method, the scratch copy
+of `scripts/bench_latency.sh` of D82 (rebuilt from the session record), OpenBLAS in the throwaway `fa_bench` container,
+`OPENBLAS_NUM_THREADS` 1; after the build the container's copy of `config/params.yaml` gets `process_every_n_frames` 3
+or 6 (nothing in the repo changes; the value is checked in the node's parameter log or, if the node does not log it,
+by the processed rate). Bags of D71 (one face, two faces), offered 30 Hz, warm-up 20 s, 40 s, one run each (4 runs).
+Per run: processed rate of recognition and anti-spoofing; inter-arrival gaps of processed frames on both output topics
+(median and 95th percentile); end to end p50 and p95; CPU cores per node and in total (sampler of D82). Reading: n = 6
+holds the validated rate if anti-spoofing processes 4.5 to 5.5 Hz for one and two faces with a gap p95 at most 1.5 times
+the median. Even then each run sits on one of 6 frame grids (the phase effect of D89 remains); stated.
+**Q14** is answered from these numbers: OpenBLAS with a held rate now, or wait for E55.
+
+## D93. OpenBLAS with a held rate (a branch with an unmerged pull request, method fixed 2026-12-27)
+
+Built only if D92 shows that n = 6 holds the rate and Q14 recommends it (the user approved this pull request as
+optional). `docker/Dockerfile` and `docker/Dockerfile.dev` get `libopenblas-dev` in the first `apt-get install` (as
+D83). The launch default stays: `process_every_n_frames` stays 1 in `config/params.yaml`, and the pull request documents
+the setting for a 30 Hz camera (6) in the README, because the right n depends on the camera rate and the default is the
+owner's (a default change of the vote's input rate is security-relevant). Checks in a throwaway `fa-dev` container:
+resolved BLAS, `pytest -q` (191), 500 embeddings within 1e-5 of the reference ones. The pull request says CI builds
+neither image and the product image's `ldd` must be checked after the owner's next build. Not merged. **Rejected:**
+changing the default to 6 in this pull request (a security-relevant default, and wrong for a 10 Hz camera).
