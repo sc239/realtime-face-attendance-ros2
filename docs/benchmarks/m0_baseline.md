@@ -3374,3 +3374,50 @@ Part B, `lens_teal_weak_P0`:
 
 **Rule of D94: "does not"** (the A series rises by 1.1 points, one face in 90, from +27 to +40 %). Part C not run
 (D20).
+
+## 7zzzj. Is the flicker the combined score at the line, and do large faces matter? (E58, 2026-12-29)
+
+Method D100, fixed in commit `17368db` before the run. No re-scoring: stored per-frame rows of both real scores (E44c,
+E44, E44b), `small_then_full` boxes, largest face of 85 px or more carrying the unit's person. Check: every row joined a
+stored frame and the mean of the two stored model scores equals the stored combined score within 1e-5 on every row.
+Private script `h35_e58.py`, 1 CPU, 39 s. Pairs are consecutive kept rows at most 1.0 s apart. The P0 rows are every
+third face, so their flip rates compare only within a unit.
+
+Part A. Combined = mean of the two real scores; the line is 0.5.
+| unit | rows | within 0.05 / 0.10 of the line % | mean V2 / V1SE / combined | variance share V2 / V1SE / covariance | flips per s V2 / V1SE / combined | live % V2 / V1SE / combined | P(live after live) against live share |
+|---|---|---|---|---|---|---|---|
+| `far_upright_P0` (reference, every 3rd face) | 563 | 0.4 / 0.4 | 0.860 / 0.989 / 0.924 | 0.94 / 0.01 / 0.05 | 0.57 / 0.00 / 0.00 | 94.0 / 100.0 / 100.0 | 1.000 / 1.000 |
+| `walk_in_P1` 4 to 17 s | 363 | 33.9 / 52.3 | 0.366 / 0.878 / 0.622 | 1.13 / 0.22 / -0.36 | 2.93 / 0.62 / 4.94 | 30.9 / 96.7 / 82.6 | 0.893 / 0.826 |
+| `lens_teal_weak_P0` | 451 | 32.6 / 57.4 | 0.369 / 0.754 / 0.562 | 0.57 / 0.25 / 0.18 | 9.33 / 0.80 / 11.67 | 24.2 / 98.7 / 70.3 | 0.725 / 0.703 |
+| `spoof_screen_fullframe_P0` (fake part) | 1 080 | 12.0 / 22.8 | 0.535 / 0.527 / 0.531 | 0.35 / 0.28 / 0.37 | 4.94 / 4.19 / 3.72 | 54.8 / 60.4 / 58.4 | 0.894 / 0.584 |
+| `spoof_screen_close_dark_P0` (fake part) | 1 409 | 7.5 / 16.4 | 0.412 / 0.128 / 0.270 | 0.45 / 0.23 / 0.32 | 3.34 / 0.68 / 1.36 | 37.1 / 9.3 / 15.5 | 0.854 / 0.155 |
+
+**Rule of D100: "the flicker is the combined score at the line"** (reference 0.4 % within 0.10, under 10 %;
+`walk_in_P1` 52.3 % and `lens_teal_weak_P0` 57.4 %, both 40 % or more). V2 carries more than half of the variance on
+the reference, `walk_in_P1` and `lens_teal_weak_P0`; no model does on the two replays. On the two real units the
+combined verdict flips more often than V2 alone: V1SE sits near 0.9, so the mean is at 0.5 when V2 is near 0.1, and
+changes of V2 far below its own line move the mean across it. Their live frames are close to independent (P(live after
+live) 0.893 against 0.826 and 0.725 against 0.703), while the replays' live frames come in runs (0.894 against 0.584,
+0.854 against 0.155).
+
+Part B. Within-clip contrast, units with at least 60 rows below 170 px and 60 at 170 px or more (9 of 21).
+| unit | rows below / 170+ | combined live % below / 170+ | difference, points | flips per s below / 170+ | V1SE live % below / 170+ |
+|---|---|---|---|---|---|
+| `far_upright_P0` | 399 / 164 | 100.0 / 100.0 | 0.0 | 0.00 / 0.00 | 100.0 / 100.0 |
+| `backlight_P0` | 171 / 62 | 100.0 / 100.0 | 0.0 | 0.00 / 0.00 | 98.8 / 100.0 |
+| `accessories_P0` | 361 / 206 | 99.4 / 100.0 | -0.6 | 0.11 / 0.00 | 98.9 / 100.0 |
+| `tilt_lamp_glasses_P0` | 280 / 119 | 99.6 / 81.5 | +18.1 | 0.04 / 1.83 | 99.6 / 32.8 |
+| `tilt_lamp_noglasses_P0` | 285 / 116 | 99.3 / 97.4 | +1.9 | 0.11 / 0.52 | 100.0 / 59.5 |
+| `tilt_nolamp_glasses_P0` | 279 / 122 | 95.0 / 96.7 | -1.7 | 0.29 / 0.58 | 94.6 / 96.7 |
+| `tilt_nolamp_noglasses_P0` | 255 / 146 | 98.8 / 97.3 | +1.6 | 0.16 / 0.21 | 99.6 / 95.2 |
+| `pose_grid_P0` | 218 / 236 | 100.0 / 100.0 | 0.0 | 0.00 / 0.00 | 100.0 / 100.0 |
+| `far_upright_P1` | 549 / 313 | 99.6 / 97.1 | +2.5 | 0.10 / 0.77 | 100.0 / 99.7 |
+
+**Rule of D100: "not"** (difference under 5 points in 8 qualifying units; one unit, `tilt_lamp_glasses_P0`, is 15 or
+more points lower at 170 px and more with a higher flip rate). Not qualifying: the three units with every row at 170 px
+or more (`real_cardigan_P0`, `real_nocardigan_P0`, `enroll_P1`), `swap_photo_P0` real part (31 / 81), `walk_in_P1`
+(847 / 56) and the seven units with fewer than 60 rows at 170 px or more. Pooled by bin (report only, mixes units):
+combined live 87.3, 86.3, 94.8, 79.2 and 92.4 % from 85 to 119 px up to 200 px and more; the dip at 170 to 199 px holds
+the cardigan clips and the real part of `swap_photo_P0`, which have no smaller faces to compare with. Confounds: distance
+changes the light on the face and the background in the crop; the within-clip contrast limits this but does not remove
+it; the `4 V1SE` crop is capped from about 120 px (7zc), so 170 px is the cap of both crops, not of the first.

@@ -3123,6 +3123,23 @@ frames of the window whose stored largest face (E43 material, `small_then_full`)
     helps. That needs a liveness cue that does not depend on the surroundings (roadmap item 6), and none was found
     (D44).
 
+**Corrections after review (handoff 35, notes 2 to 4, 2026-12-29).**
+- **Part B, what the data say.** The rule says "does not" and that stays. The data say a saturating effect of about
+  18 points: V2's live share is 18.9 points below the null at +27 % and 17.8 at +40 %. The 1.1 point rise between those
+  two cells is inside one standard error of a cell (n = 90, about 4 to 5 points). The rule demanded exact monotonicity,
+  which was too strict (the reviewer's admission 1).
+- **Part A, the `walk_in_P1` window does not inform.** V2 is near 0 % live there, so its 5.6 point range is a floor,
+  not stability. A window whose null V2 live share lies outside 15 to 85 % should not have counted (the reviewer's
+  admission 2); on the four other windows, 3 have a range of 20 points or more.
+- **Part A and A2 disagree, and the Q15 sentence covers only Part A.** Shifting identical content by 1 or 2 px moves
+  V2 by tens of points; on real frames the combined verdict flips with box movement less often than without (28.1 %
+  of flips against 37.5 % of non-flips). So "a 1 to 2 px change moves V2 by tens of points" describes the shift sweep
+  and does not explain the 4.94 flips per second of the real stream. E58 (D100) explains the step from V2 to the vote:
+  the combined score sits within 0.10 of the line on more than half of the frames of `walk_in_P1` and
+  `lens_teal_weak_P0`, so small changes of V2 flip it. What moves V2 from one real frame to the next is still open.
+  Candidates, both untested: frame noise of the stream (sensor noise and compression), and small exposure or white
+  balance steps of the camera (testable from the stored face colour per frame of E44).
+
 ## D95. The frozen test of the tolerant streak on new clips (section 2, method fixed 2026-12-27 before any of the clips exists)
 
 Written before the clips are copied or looked at; it is not changed after.
@@ -3188,6 +3205,12 @@ request #48, not merged:
 The checklist uses a separate data folder (`~/fa_accept`, deleted at the end) and a zero cooldown during the run, so
 that each step counts its own events. Nothing was run.
 
+**Addition (handoff 35, note 7, 2026-12-29).** Pull request #48 changes `scripts/dev_container.sh`. The default
+call (no `IMAGE`) behaves as before: it starts `fa-dev` with the same arguments. None of the four summariser tests
+covered this, so #48 gained `face_attendance/test/test_dev_container.py` (a stub `docker` prints its arguments):
+`test_default_image_is_fa_dev` shows the default and `test_image_variable_picks_another_image` the override. The pull
+request text says so. (The reviewer asked for this in D98; #48 belongs to this entry.)
+
 ## D98. The OpenBLAS Dockerfile change, to be merged only together with #46 (a branch with an unmerged pull request, method fixed 2026-12-27)
 
 The user approved it as optional in their message of 2026-12-27, with `process_every_n_frames` staying 1 and the pull
@@ -3222,6 +3245,13 @@ only together with #46. Checks in a throwaway container from `fa-dev`:
 - E51 is dropped (D81, D90).
 - The reviewer's four admissions (E56's missing third branch, the 99 s premise, R3's clause, the Q14 lean) need no
   change beyond these.
+
+**Addition (handoff 35, note 1, 2026-12-29).** A delivered result pack is a record and is not edited. On
+2026-12-27 I edited pack 1219a in place; the changed lines are lines 710, 720 and 730 of `C8_logs_new.md`, which read
+"`lens_teal_weak_P0`: bins from 10 s: median V2 live 9.8 %, largest deviation 0.0 points -> settles" (and the same for
+`lens_black_weak_P0` with 27.5 % and `lens_black_centred_P0` with 70.6 %) and now read "1 bin after 10 s: no reading (D90;
+corrected 2026-12-27, handoff 34 note 5)". They are left as they are now, and pack 1229a's C10 records the change in
+a dated "Corrections" section. From now on a correction goes only into the next pack's "Corrections" section.
 
 ## D100. Is the flicker the combined score at the line, and do large faces matter? (E58, method fixed 2026-12-29 before any run; rules by the reviewer)
 
@@ -3272,6 +3302,28 @@ flip rates compare only within a unit.
   roadmap row (a maximum width or another crop rule) are proposed to the owner, not built.
 - **Rejected:** re-scoring the frames to get every P0 face (the stored rows answer the rule's questions, and the cap is
   30 minutes); a threshold sweep instead of the line share (it changes a security-relevant parameter, the owner's).
+
+**Result (2026-12-29, [log 7zzzj](benchmarks/m0_baseline.md#7zzzj-is-the-flicker-the-combined-score-at-the-line-and-do-large-faces-matter-e58-2026-12-29)).** Every stored row joined a stored frame and passed the check.
+- **Part A: "the flicker is the combined score at the line"** by the fixed rule. The reference `far_upright_P0` has
+  0.4 % of rows within 0.10 of 0.5 (under 10 %, so the rule holds); `walk_in_P1` 4 to 17 s has 52.3 % and
+  `lens_teal_weak_P0` 57.4 %. V2 carries more than half of the variance of the combined score on both (variance share
+  1.13 and 0.57; on `walk_in_P1` the covariance is negative, -0.36); on the replays no model does.
+  - The mechanism in one line: V1SE sits near 0.9 on these units, so the mean crosses 0.5 when V2 is near 0.1, and
+    V2 moves around that value from frame to frame. The combined verdict flips more often than V2 alone (4.94 against
+    2.93 per second on `walk_in_P1`, 11.67 against 9.33 on `lens_teal_weak_P0`).
+  - The real flicker is close to independent from frame to frame (P(live after live) 0.893 against a live share of
+    0.826, and 0.725 against 0.703). The replays' live frames come in runs (0.894 against 0.584 on the full-frame
+    replay, 0.854 against 0.155 on the close dark one). This is the difference the tolerant streak (D89) uses, and
+    why it helps the real units without opening the replays with `small` boxes.
+- **Part B: "not"** by the fixed rule. 9 of 21 units qualify; in 8 the combined live share at 170 px and more is within
+  5 points of the share below 170 px. One unit, `tilt_lamp_glasses_P0`, is 18.1 points lower at 170 px and more, with
+  a higher flip rate (1.83 against 0.04 per second); there V1SE, not V2, falls (99.6 to 32.8 %). That is the unit the
+  tolerant vote moves from 2.20 to 1.53 s (D89). No README sentence or roadmap row is proposed.
+  - Limit: the units that are never logged cannot be tested this way. `real_cardigan_P0`, `real_nocardigan_P0` and the
+    real part of `swap_photo_P0` have all or most of their faces at 170 px or more, and the black-top lens clips are
+    about 200 px wide. So E58 does not show that distance plays no part for them; it shows that large faces alone do not
+    lower the verdict on the units that have both sizes. `sweep_tilt` is never logged at 85 to 149 px, so size is not
+    the whole story.
 
 ## D101. Does the detector build change the verdicts? (E59, 2026-12-29)
 
