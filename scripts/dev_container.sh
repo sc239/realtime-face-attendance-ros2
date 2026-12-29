@@ -8,6 +8,7 @@
 #   scripts/dev_container.sh ros2 ...   # run one command
 #
 # Build the image first:  docker build -f docker/Dockerfile.dev -t fa-dev docker/
+# IMAGE (default fa-dev) picks another image, e.g. one built from a branch for the acceptance run.
 # Devices cannot be added to a running container: start the stream receiver (scripts/stream_receive.sh)
 # before this script, or restart the container afterwards.
 set -euo pipefail
@@ -39,4 +40,4 @@ exec docker run "${tty_flags[@]}" --rm --name fa \
     -v "$CLIPS":/clips \
     -v "$BAGS":/bags \
     -v "$FA_DATA":/root/.ros/face_attendance \
-    fa-dev "${@:-bash}"
+    "${IMAGE:-fa-dev}" "${@:-bash}"
