@@ -3427,3 +3427,137 @@ combined live 87.3, 86.3, 94.8, 79.2 and 92.4 % from 85 to 119 px up to 200 px a
 the cardigan clips and the real part of `swap_photo_P0`, which have no smaller faces to compare with. Confounds: distance
 changes the light on the face and the background in the crop; the within-clip contrast limits this but does not remove
 it; the `4 V1SE` crop is capped from about 120 px (7zc), so 170 px is the cap of both crops, not of the first.
+
+## 7zzzk. Why are real people judged not live? The frames in words (E60a) and region statistics (E60) (2026-12-29)
+
+Method and rules: D104 (committed before any run). Private scripts `h36_e60.py` (E60, the note 2 counts and the
+face-free sheets) and `h36_review.py`; E60 ran on stored rows in a container on one CPU (7 min 20 s; i5-4570, CPU only)
+with no model run. The frames (three per clip at 10, 50 and 90 % of its duration, plus the event frames) stay in a
+private folder outside git; this log holds words and numbers only.
+
+**E60a, one row per clip** (fixed vocabulary of D104; "room W" is the room with a white wall, a black office chair and a
+bed, "the window room" the room with a window and a radiator behind the chair). Numbers from E60 (medians): face
+luma, face blown-out share (pixels at 250 or more), below-face luma.
+
+| clip | session | top colour | top texture | neckline | directly below the face | beside the head | light sources | face lit | chin shadow | position against the control | glasses, accessories | other | face luma | blown % | below luma |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `sweep_lossless` | S1 | black | cardigan or open front (striped, over a printed T-shirt) | open front | skin, then collar | wall with two bags, bed; bright | window (right edge) | evenly | soft | different (wide view of room W) | glasses | daylight; leans back, comes forward | 63.7 | 0.00 | 41.5 |
+| `sweep_stream` | S1 | the same recording as `sweep_lossless`, stream compressed | | | | | | | | | | | 63.7 | 0.00 | 41.4 |
+| `sweep_dim` | S1 | black | patterned (large print on the chest) | crew neck | skin, then top | wall with two bags, shelf; bright | unclear | evenly | soft | different (wide view of room W) | glasses | daylight | 81.3 | 0.40 | 50.6 |
+| `sweep_tilt` | S1 | black | patterned (large print on the chest) | crew neck | skin, then top | wall with two bags, bed, shelf; bright | unclear | unclear | unclear | different (wide view of room W) | glasses | leans back, chin up | 72.4 | 0.00 | 55.1 |
+| `far_upright_P0` | S2 | black | cardigan or open front (striped, over a printed T-shirt) | open front | skin, then collar | wall, bed with a blanket; bright | none visible | evenly | soft | shifted | glasses | daylight; rolls back | 70.0 | 0.00 | 40.4 |
+| `pose_grid_P0` | S2 | black | cardigan or open front (striped, over a printed T-shirt) | open front | skin, then collar | wall, bed with a blanket; bright | none visible | evenly | soft | shifted | glasses | the enrolment clip; head turns | 67.9 | 0.00 | 35.7 |
+| `accessories_P0` | S2 | black | cardigan or open front (striped, over a printed T-shirt) | open front | skin, then collar | wall, bed with a blanket; bright | none visible | evenly | soft | shifted | sunglasses, a beanie, a scarf | hands at the head | 69.6 | 0.00 | 40.3 |
+| `tilt_lamp_glasses_P0` | S3 | teal | plain (print on the chest) | crew neck | skin, then top | wall, chair back, blanket; bright | none visible | unclear | soft | shifted (camera lower) | glasses | night; leans back | 71.0 | 0.00 | 61.8 |
+| `tilt_lamp_noglasses_P0` | S3 | teal | plain (print on the chest) | crew neck | skin, then top | wall, chair back, blanket; bright | none visible | unclear | soft | shifted (camera lower) | none | night; leans back | 69.1 | 0.00 | 59.1 |
+| `tilt_nolamp_glasses_P0` | S3 | teal | plain (print on the chest) | crew neck | skin, then top | wall, chair back, blanket; bright | none visible | unclear | soft | shifted (camera lower) | glasses | night; leans back | 57.2 | 0.00 | 53.4 |
+| `tilt_nolamp_noglasses_P0` | S3 | teal | plain (print on the chest) | crew neck | skin, then top | wall, chair back, blanket; bright | none visible | unclear | soft | shifted (camera lower) | none | night; leans back | 64.2 | 0.00 | 54.2 |
+| `far_upright_2_P0` | S3 | teal | plain (print on the chest) | crew neck | skin, then top | window (dark, night), radiator, shelf; medium | lights on the window, behind | unclear | unclear | different (the window room) | glasses | rolls back | 65.4 | 0.00 | 49.1 |
+| `far_upright_3_backlight_P0` | S4 | black | patterned (large print on the chest) | crew neck | skin, then top | window (daylight); bright | window, behind | evenly (backlit) | unclear | different (the window room) | glasses | rolls back | 54.5 | 0.00 | 29.2 |
+| `backlight_P0` | S4 | black | patterned (large print on the chest) | crew neck | skin, then top | window (daylight); bright | window, behind | evenly (backlit) | unclear | different (the window room) | glasses | | 59.5 | 0.00 | 35.8 |
+| `tilt_backlight_P0` | S4 | black | patterned (large print on the chest) | crew neck | skin, then top | window (daylight); bright | window, behind | evenly (backlit) | unclear | different (the window room) | glasses | leans back | 53.5 | 0.00 | 32.6 |
+| `swap_photo_P0`, real part | S5a | black | cardigan or open front (striped, over a printed T-shirt) | open front | skin, then collar | wall with a bag, blanket; bright | none visible | evenly | soft | shifted (as `lens_black_weak_P0`) | glasses | | 56.2 | 0.00 | 31.2 |
+| `real_nocardigan_P0` | S5b | black | plain (print at the bottom edge) | crew neck | skin, then top | wall with a bag, chair back; bright | none visible | evenly | soft | shifted (as `lens_black_weak_P0`) | glasses | | 67.2 | 0.01 | 39.2 |
+| `real_cardigan_P0` | S5b | black | cardigan or open front (striped, over the same T-shirt) | open front | skin, then collar | wall with a bag, chair back; bright | none visible | evenly | soft | shifted (as `lens_black_weak_P0`) | glasses | | 66.4 | 0.01 | 44.3 |
+| `lens_black_centred_P0` (control) | S6 | black | plain (print at the bottom edge) | crew neck | skin, then top | wall, chair back; bright | none visible | evenly | soft | same | glasses | | 77.8 | 0.00 | 53.3 |
+| `lens_black_weak_P0` | S6 | black | plain (print at the bottom edge) | crew neck | skin, then top | wall with a bag, chair back; bright | none visible | evenly | soft | shifted (chair right of centre, bag at the left) | glasses | | 68.6 | 0.03 | 38.9 |
+| `lens_teal_weak_P0` | S6 | teal | plain (print on the chest) | crew neck | skin, then top | wall with a bag, chair back; bright | none visible | evenly | soft | shifted (as `lens_black_weak_P0`) | glasses | | 71.4 | 0.00 | 51.2 |
+| `real_dark_P0` | S6 | black | cardigan or open front (striped, over a printed T-shirt) | open front | skin, then collar | wall; dark | none visible | evenly (dim) | unclear | same | glasses (reflections) | the room is dark | 32.4 | 0.00 | 9.8 |
+| `enroll_P1` | S6 | grey | plain (hoodie with strings) | hood | skin, then hood | wall, chair back; bright | none visible | evenly | soft | same | none | | 44.0 | 0.00 | 60.0 |
+| `far_upright_P1` | S6 | grey | plain (hoodie, print on the chest) | hood | skin, then hood | window (dark, night), radiator; medium | lights on the window, behind | unclear | unclear | different (the window room) | none | rolls back | 58.5 | 0.00 | 66.9 |
+| `walk_in_P1` | S6 | grey | plain (hoodie with strings) | hood | skin, then hood | wall, chair back; bright | none visible | evenly | soft | same | none | walks in at 4 s, turns the head | 42.9 | 0.00 | 76.2 |
+| `spoof_screen_fullframe_P0` (replay) | S4 | the screen fills the frame; it shows P0 in the striped cardigan in room W | | | | the screen's picture; bright | screen glow | evenly | unclear | different (a screen) | glasses (on the screen) | the device edge shows at the bottom | | | |
+| `spoof_screen_close_dark_P0` (replay) | S6 | the screen is close to the camera; it shows P0 in the striped cardigan in room W | | | | the screen's picture; bright | screen glow | evenly | unclear | different (a screen) | glasses (on the screen) | the device edge shows at the top | | | |
+
+**Check of my reading against the user's descriptions.** `lens_black_centred_P0` (black top, chair centred) and
+`lens_teal_weak_P0` (the same room and light, a teal top, the chair where `lens_black_weak_P0` has it) agree. For P1
+the grey hoodie agrees in all three clips, and `enroll_P1` and `walk_in_P1` are in the control's room, chair position
+and light. **`far_upright_P1` does not agree:** it was recorded in the window room at night (window with lights behind
+the chair, a radiator), the room of `far_upright_2_P0`, not the control's set-up. A result, not an error: P1 passes
+V1SE in both rooms. Also from the frames: the "weak camera set-up" of `real_cardigan_P0` and `real_nocardigan_P0`
+(S5b) and the real part of `swap_photo_P0` (S5a) is room W with the chair where `lens_black_weak_P0` has it, so it
+is the lens clips' set-up two days earlier; and `real_dark_P0` is the control's position with the room dark. Light
+sources are not visible in room W; the brightness of the room differs by session (daylight in S1 and S2, night in S3,
+S5 and S6).
+
+**Face-free sheets.** Three sheets (S1 and S2; S3 to S5; S6 and the replays), every stored box grown by 30 % and filled
+black, two frames of `real_dark_P0` with no stored box blacked out whole. I looked at all three: no face is visible; a
+neck, an ear or hair shows at a box edge in a few frames, and the replayed chin below the box in one frame of the
+full-frame replay. They stay on the machine; the user decides whether to send them.
+
+**E60, per unit** (stored per-model rows: P0 every 3rd face of 85 px or more, P1 and `real_dark_P0` every face;
+`small_then_full` boxes; every row passed the check that the mean of the two stored model scores equals the stored
+combined score within 1e-5; no row had a missing region). Sorted by the V1SE live share.
+
+| unit | who | session | rows | width px | face luma | face spread | face edge % | below luma | below spread | below edge % | below saturation | beside luma | beside spread | beside edge % | V2 live % | V1SE live % | combined, all faces % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `real_nocardigan_P0` | P0 | S5b | 151 | 192 | 67.2 | 25.2 | 5.1 | 39.2 | 31.9 | 3.0 | 76.0 | 202.2 | 8.9 | 0.1 | 9.3 | 0.0 | 0.4 |
+| `lens_black_centred_P0` | P0 | S6 | 151 | 198 | 77.8 | 26.1 | 6.4 | 53.3 | 47.1 | 2.8 | 73.5 | 218.9 | 8.4 | 0.0 | 58.3 | 0.0 | 2.4 |
+| `lens_black_weak_P0` | P0 | S6 | 151 | 205 | 68.6 | 25.9 | 4.9 | 38.9 | 32.5 | 3.0 | 82.8 | 204.1 | 6.0 | 0.0 | 23.8 | 0.7 | 2.7 |
+| `real_cardigan_P0` | P0 | S5b | 151 | 193 | 66.4 | 26.8 | 6.6 | 44.3 | 36.9 | 11.7 | 83.8 | 199.7 | 7.4 | 0.0 | 33.8 | 26.5 | 29.7 |
+| `swap_photo_P0`, real part | P0 | S5a | 120 | 172 | 56.2 | 21.1 | 5.9 | 31.2 | 20.9 | 5.3 | 88.9 | 186.1 | 7.2 | 0.0 | 60.8 | 29.2 | 51.7 |
+| `sweep_tilt` | P0 | S1 | 601 | 118 | 72.4 | 30.0 | 9.3 | 55.1 | 45.9 | 7.9 | 80.7 | 173.9 | 57.6 | 4.7 | 8.0 | 42.1 | 17.3 |
+| `tilt_lamp_glasses_P0` | P0 | S3 | 401 | 139 | 71.0 | 31.6 | 9.4 | 61.8 | 26.1 | 3.5 | 143.0 | 190.0 | 12.0 | 0.6 | 94.8 | 79.8 | 94.3 |
+| `sweep_dim` | P0 | S1 | 540 | 126 | 81.3 | 42.4 | 12.4 | 50.6 | 38.0 | 6.8 | 62.4 | 182.8 | 56.0 | 3.8 | 55.6 | 80.0 | 72.2 |
+| `tilt_lamp_noglasses_P0` | P0 | S3 | 401 | 133 | 69.1 | 34.6 | 7.1 | 59.1 | 26.1 | 4.3 | 148.9 | 181.9 | 12.8 | 0.3 | 88.0 | 88.3 | 99.1 |
+| `tilt_nolamp_glasses_P0` | P0 | S3 | 401 | 132 | 57.2 | 31.7 | 9.2 | 53.4 | 29.4 | 4.0 | 136.9 | 170.9 | 35.9 | 1.2 | 95.8 | 95.3 | 96.0 |
+| `walk_in_P1` | P1 | S6 | 1072 | 137 | 42.9 | 18.3 | 1.3 | 76.2 | 38.7 | 3.9 | 35.3 | 186.7 | 15.9 | 0.1 | 30.3 | 96.1 | 80.2 |
+| `backlight_P0` | P0 | S4 | 241 | 134 | 59.5 | 16.6 | 2.8 | 35.8 | 33.1 | 2.9 | 105.4 | 154.0 | 40.0 | 4.3 | 100.0 | 97.5 | 99.9 |
+| `tilt_nolamp_noglasses_P0` | P0 | S3 | 401 | 149 | 64.2 | 36.7 | 6.8 | 54.2 | 30.7 | 3.7 | 135.8 | 192.9 | 12.9 | 0.0 | 91.3 | 98.0 | 98.6 |
+| `lens_teal_weak_P0` | P0 | S6 | 151 | 198 | 71.4 | 23.4 | 5.7 | 51.2 | 30.5 | 2.2 | 136.2 | 206.1 | 5.8 | 0.0 | 23.8 | 98.7 | 70.3 |
+| `accessories_P0` | P0 | S2 | 598 | 166 | 69.6 | 32.0 | 6.0 | 40.3 | 32.2 | 8.0 | 76.6 | 217.8 | 13.4 | 0.0 | 98.5 | 99.2 | 99.4 |
+| `tilt_backlight_P0` | P0 | S4 | 368 | 110 | 53.5 | 12.9 | 1.0 | 32.6 | 20.9 | 5.2 | 103.2 | 151.0 | 56.1 | 8.0 | 97.3 | 99.2 | 99.9 |
+| `real_dark_P0` | P0 | S6 | 402 | 192 | 32.4 | 23.1 | 3.3 | 9.8 | 14.3 | 2.3 | 179.8 | 54.9 | 11.0 | 0.3 | 100.0 | 99.5 | 100.0 |
+| `sweep_stream` | P0 | S1 | 589 | 109 | 63.7 | 26.5 | 8.0 | 41.4 | 29.3 | 8.2 | 71.8 | 153.1 | 59.8 | 7.4 | 54.8 | 99.8 | 97.9 |
+| `sweep_lossless` | P0 | S1 | 596 | 108 | 63.7 | 26.5 | 8.2 | 41.5 | 29.2 | 8.4 | 77.1 | 153.4 | 59.8 | 7.5 | 46.5 | 99.8 | 96.1 |
+| `far_upright_P1` | P1 | S6 | 862 | 126 | 58.5 | 19.7 | 3.2 | 66.9 | 29.7 | 3.7 | 37.9 | 171.8 | 56.6 | 6.1 | 91.2 | 99.9 | 98.7 |
+| `far_upright_P0` | P0 | S2 | 563 | 130 | 70.0 | 34.1 | 9.9 | 40.4 | 34.2 | 8.1 | 87.2 | 215.5 | 18.2 | 0.0 | 94.0 | 100.0 | 100.0 |
+| `far_upright_2_P0` | P0 | S3 | 246 | 96 | 65.4 | 22.4 | 9.7 | 49.1 | 25.3 | 3.2 | 130.3 | 135.4 | 59.0 | 11.5 | 45.1 | 100.0 | 96.2 |
+| `far_upright_3_backlight_P0` | P0 | S4 | 411 | 107 | 54.5 | 13.8 | 3.4 | 29.2 | 22.6 | 3.7 | 110.6 | 151.5 | 54.1 | 7.5 | 100.0 | 100.0 | 100.0 |
+| `pose_grid_P0` | P0 | S2 | 546 | 167 | 67.9 | 30.7 | 8.7 | 35.7 | 23.9 | 8.3 | 82.6 | 203.5 | 10.6 | 0.0 | 96.2 | 100.0 | 99.8 |
+| `enroll_P1` | P1 | S6 | 151 | 201 | 44.0 | 18.6 | 1.5 | 60.0 | 32.6 | 1.2 | 45.6 | 186.1 | 10.9 | 0.1 | 96.7 | 100.0 | 100.0 |
+
+**E60, Spearman across units** (rho over the 25 units with a permutation p, 10 000 permutations, seed 0, for information; within the four S6 P0 units; the three lens clips and the 24 units without `sweep_stream` as report).
+
+| feature | V1SE: rho 25 | p | rho S6 (4) | rho lens (3) | rho 24 | V2: rho 25 | p | rho S6 (4) |
+|---|---|---|---|---|---|---|---|---|
+| face luma | -0.38 | 0.057 | -0.80 | -0.50 | -0.38 | -0.41 | 0.043 | -0.32 |
+| face spread | -0.21 | 0.303 | -1.00 | -1.00 | -0.23 | -0.13 | 0.531 | -0.32 |
+| face edge density | -0.03 | 0.899 | -0.80 | -0.50 | -0.07 | -0.24 | 0.245 | -0.32 |
+| below luma | -0.13 | 0.528 | -0.80 | -0.50 | -0.13 | -0.34 | 0.099 | -0.32 |
+| below spread | -0.40 | 0.051 | -1.00 | -1.00 | -0.40 | -0.42 | 0.041 | -0.32 |
+| below edge density | +0.10 | 0.644 | -0.60 | -0.50 | +0.05 | -0.10 | 0.619 | -0.11 |
+| beside luma | -0.37 | 0.071 | -0.80 | -0.50 | -0.34 | -0.26 | 0.212 | -0.32 |
+| beside spread | +0.46 | 0.023 | +0.20 | -1.00 | +0.44 | +0.11 | 0.600 | +0.95 |
+| beside edge density | +0.35 | 0.087 | +0.77 | n/a | +0.32 | +0.13 | 0.548 | +0.82 |
+| below saturation (report) | +0.01 | 0.964 | +1.00 | +1.00 | +0.07 | +0.31 | 0.128 | +0.32 |
+| face blown-out share (report) | -0.53 | 0.004 | -0.26 | +0.00 | -0.53 | -0.45 | 0.022 | -0.54 |
+
+`n/a`: all three lens clips have the same beside-head edge density (0.0 %), so no rank exists.
+
+- **R1: no feature predicts V1SE.** None reaches |rho| 0.6 across the 25 units (largest: beside-head spread +0.46; of
+  the report features, the face blown-out share -0.53, from medians that are 0 in 23 units). Within the four S6 P0 units
+  several features reach |rho| 0.8 to 1.0, but at n = 4 that is not a result, and none of them holds across the 25.
+  No feature is "session, not top" either.
+- **R2: no feature meets the rule for V2**, so no region drives the two models in opposite directions.
+- **R3: "not".** E28 (D39) found no link with the brightness of the ring around the face, E54 (D85) that a camera-sized
+  colour drift does not move V2, E44b (D77) no luma dependence of V2 shared by both people. Here the face blown-out
+  share is 0.00 to 0.03 % in all six clips of the comparison (no difference of 1 point), and the face luma of the black
+  tops (68.6, 77.8) overlaps teal and grey (71.4; 44.0, 58.5, 42.9), factor 1.35; it is not in the top two features.
+- **R4: "no region statistic tested explains V1SE across these units"**; the clothing series decides.
+- Confounds: the person (P1 against P0), the session and the room (E60a), and the black-top lens clips are 2 of 25.
+
+**Report only, read after the run (not a result).** Face width was not one of the nine features. Across the 25 units
+it gives rho -0.44 against V1SE (not 0.6 either). But at 170 px and more (7 units with P0, one with P1), V1SE fails
+(0.0 to 29.2 %) on exactly the five units with a black top, with or without the striped cardigan, in room W (all at night or in the
+evening), and passes (98.7 to 100 %) on the teal top, the grey hoodie and the cardigan in the dark room. Below
+170 px only `sweep_tilt` fails V1SE (42.1 %), and there V2 fails more (8.0 %). So the black-top failure is seen only on
+close faces in room W, where both crops are capped by the frame height (7zp).
+The clothing series keeps the distance of the control, so it tests the top at that distance; it does not test
+distance.
+
+**D100 note 2** (same run). `walk_in_P1` 4 to 17 s: A2 has 390 faces and 389 pairs of consecutive frames and divides by
+the span, 12.97 s; E58 has 363 rows with the name and 362 pairs at most 1.0 s apart and divides by their summed time,
+also 12.97 s. Both count 38 V2 flips and 64 combined flips. The 27 rows A2 has and E58 does not are all not live under
+both verdicts; they form 6 runs of 1 to 10 frames (one row alone), and each run touches at least one not-live row with
+the name, so leaving it out removes no flip, and no gap across a run is over 1.0 s.

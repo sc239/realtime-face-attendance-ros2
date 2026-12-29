@@ -416,8 +416,9 @@ clips). What moves the 2.7 model from one real frame to the next is not known; b
 explain it. On stored recordings, shifting the whole picture by 2 pixels (the detector then finds a slightly different
 box) moves the 2.7 model's live share by up to 53 points ([D94](docs/decisions.md#d94-what-makes-v2-flicker-e57-method-fixed-2026-12-27-before-any-run-rules-by-the-reviewer)). The
 shipped vote needs 1.5 s of unbroken live frames, so it absorbs the flicker only at low frame rates; the tolerant vote
-(pull request #46, not merged) absorbs it at any rate, because a screen replay's live frames come in long runs and a
-real person's do not. Averaging the score over several crops did not help
+(pull request #46, not merged) absorbs it at any rate: it accepts 1.5 s with up to 20 % not-live frames and no not-live
+run over 0.5 s. A real person's not-live frames are scattered, so such windows are common; on the two stored screen
+replays it did not log earlier than the shipped vote (D89). Averaging the score over several crops did not help
 ([D20](docs/decisions.md#d20-no-averaging-over-box-jitters-e17-rejected)). Large faces are not judged worse within a recording
 (E58: 8 of 9 recordings with both sizes within 5 points). Most recordings that are never logged have only large faces,
 so for them this is not tested; one of them (`sweep_tilt`) has mostly small faces, so size is not the whole story.
