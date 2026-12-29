@@ -3269,6 +3269,12 @@ full-frame replay's median first log is 5.53 to 5.60 s in the tolerant cells at 
 Branch `h33-tolerant-streak` (pull request #46, not merged): `max_not_live_share` default 0.0 (off), five new tests,
 `pytest` 196 passed in `fa-dev`; its voter matches the E55 voter on 7 808 runs with 0 mismatches.
 
+Added 2026-12-29 from the stored E55 report (`e55_report.txt`, private, unchanged since 2026-12-27) for the R2 set:
+the shipped vote logs 17 of 25 real units in at least 95 % of draws at 4.8 fps (14 of the 22 P0 units, all three P1
+clips). Not in the set, with the share of draws that log them: `sweep_tilt` 0 %, `real_cardigan_P0` 0 %,
+`real_nocardigan_P0` 0 %, `swap_photo_P0` real part 2 %, `lens_black_weak_P0` 0 %, `lens_black_centred_P0` 0 %,
+`lens_teal_weak_P0` 79 %, `real_dark_P0` 35 % (100 % with `small_then_full`).
+
 ## 7zzzf. Two embedders at the vote level (E53b, 2026-12-27)
 
 Method D91, fixed in commit `d4395f8` before the run. Stored S3 / S3b SFace and dlib distances, P0 enrolled with the

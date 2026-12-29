@@ -12,6 +12,124 @@ can be checked without running the models again.
 
 ---
 
+<!-- index start -->
+## Index
+
+How to read this file: entries are numbered in the order they were made and never renumbered. Each experiment's entry
+holds its method and rule, committed before the run, then its result and decision below them, and later corrections
+are added as dated paragraphs, not edits. Outcomes: **adopted** (code, a default, the documentation or the process
+changed), **rejected** (a candidate failed its rule, nothing changed), **measured** (a measurement or diagnostic with
+nothing to adopt), **open** (waits for data or for the owner), **dropped** or **skipped** (not run, with the reason in
+the entry). Numbers and tables are in the [log](benchmarks/m0_baseline.md); the backlog is in the
+[roadmap](roadmap.md). Generated from the headings; the outcome column is the lead engineer's reading of each entry.
+
+| id | title | outcome |
+|---|---|---|
+| [D1](#d1-time-based-vote-b8) | Time-based vote | adopted |
+| [D2](#d2-frames-where-a-person-is-not-seen-do-not-break-the-streak) | Frames where a person is not seen do not break the streak | adopted |
+| [D3](#d3-e1-was-not-a-missing-width-bin) | E1 was not a missing width bin | adopted |
+| [D4](#d4-voter-subsampling-fixed-to-a-fixed-time-grid) | Voter subsampling fixed to a fixed time grid | adopted |
+| [D5](#d5-enrolled-faces-in-fa_data-mounted-at-the-default-path) | Enrolled faces in `~/fa_data`, mounted at the default path | adopted |
+| [D6](#d6-how-latency-is-measured-a6-baseline-script) | How latency is measured | adopted |
+| [D7](#d7-no-liveness-verdict-below-85-px-face-width-b5) | No liveness verdict below 85 px face width | adopted |
+| [D8](#d8-no-too-close-state-the-lost-close-faces-are-weak-detections-not-cut-off-faces) | No "too close" state: the lost close faces are weak detections, not cut-off faces | rejected |
+| [D9](#d9-image-conditions-as-a-second-pass-over-the-recording-e5) | Image conditions as a second pass over the recording | adopted |
+| [D10](#d10-scoring-a-run-against-other-enrolled-people-e2) | Scoring a run against other enrolled people | adopted |
+| [D11](#d11-a-per-model-liveness-diagnostic-e6) | A per-model liveness diagnostic | adopted |
+| [D12](#d12-benchmark-input-at-a-fixed-rate-e7) | Benchmark input at a fixed rate | adopted |
+| [D13](#d13-re-identification-with-a-cached-name-a3-built-off-by-default) | Re-identification with a cached name | adopted (off by default) |
+| [D14](#d14-no-change-against-the-full-frame-screen-attack-yet-b14) | No change against the full-frame screen attack yet | rejected |
+| [D15](#d15-several-enrolled-pictures-per-person-a9-not-used-by-the-node-yet) | Several enrolled pictures per person | adopted (offline tool) |
+| [D16](#d16-ship-v1-with-the-screen-replay-limitation-a-head-turn-challenge-comes-later) | Ship v1 with the screen replay limitation; a head-turn challenge comes later | adopted |
+| [D17](#d17-detector-input-an-optional-parameter-default-small-e15) | Detector input: an optional parameter, default `small` | adopted (default `small`) |
+| [D18](#d18-how-the-liveness-experiments-e16-to-e18-are-run-and-judged) | How the liveness experiments E16 to E18 are run and judged | adopted |
+| [D19](#d19-the-face-box-size-is-not-a-safe-lever-for-liveness-e16-closed) | The face box size is not a safe lever for liveness | rejected |
+| [D20](#d20-no-averaging-over-box-jitters-e17-rejected) | No averaging over box jitters | rejected |
+| [D21](#d21-no-brightening-of-dark-crops-e18-rejected) | No brightening of dark crops | rejected |
+| [D22](#d22-release-readiness-of-v210-rc1-r1) | Release readiness of v2.1.0-rc.1 | adopted |
+| [D23](#d23-what-differs-between-live-and-not-live-faces-of-one-recording-e19-diagnostic) | What differs between live and not-live faces of one recording | measured |
+| [D24](#d24-the-old-face-embedding-in-the-history-stays-a-check-keeps-new-ones-out) | The old face embedding in the history stays; a check keeps new ones out | adopted |
+| [D25](#d25-what-changes-in-the-phases-where-real-faces-are-judged-not-live-e19b-diagnostic) | What changes in the phases where real faces are judged not live | measured |
+| [D26](#d26-can-the-vote-alone-stop-the-full-frame-screen-replay-vote-operating-point-map-b14) | Can the vote alone stop the full-frame screen replay? | rejected |
+| [D27](#d27-synthetic-degradation-sweep-where-detection-liveness-and-recognition-break-e20) | Synthetic degradation sweep: where detection, liveness and recognition break | measured |
+| [D28](#d28-quality-gates-for-too-dark-and-too-soft-faces-e21-offline) | Quality gates for too dark and too soft faces | rejected |
+| [D29](#d29-normalising-the-frame-for-the-detector-only-e22-offline) | Normalising the frame for the detector only | rejected |
+| [D30](#d30-the-boundaries-of-swap_photo_p0-from-the-frames) | The boundaries of `swap_photo_P0`, from the frames | adopted |
+| [D31](#d31-a-strict-vote-profile-as-a-documented-option-proposal) | A strict vote profile, as a documented option | rejected (D62) |
+| [D32](#d32-do-the-natural-weak-phases-match-a-simulated-factor-e24) | Do the natural weak phases match a simulated factor? | measured |
+| [D33](#d33-re-save-the-liveness-weights-in-the-zip-format-and-load-them-with-weights_onlytrue) | Re-save the liveness weights in the zip format and load them with `weights_only=True` | adopted |
+| [D34](#d34-approvals-come-only-from-the-owners-own-message-process) | Approvals come only from the owner's own message | adopted |
+| [D35](#d35-how-often-does-the-shipped-model-reject-ordinary-real-faces-and-why-e25-lfw-survey) | How often does the shipped model reject ordinary real faces, and why? | measured |
+| [D36](#d36-does-the-surroundings-of-the-face-alone-move-the-liveness-verdict-e26-surroundings-ablation) | Does the surroundings of the face alone move the liveness verdict? | measured |
+| [D37](#d37-which-stage-gives-out-first-under-degradation-detector-and-recogniser-tie-e27) | Which stage gives out first under degradation? Detector and recogniser tie | measured |
+| [D38](#d38-should-match_tolerance-change-a-decision-memo-no-default-change) | Should `match_tolerance` change? A decision memo | open (owner, roadmap 1) |
+| [D39](#d39-do-the-weak-recordings-have-the-brightest-surroundings-e28-between-clip-test-of-h1) | Do the weak recordings have the brightest surroundings? | measured |
+| [D40](#d40-can-a-prompted-head-turn-be-verified-at-our-frame-rate-e29-design-spike-no-product-code) | Can a prompted head turn be verified at our frame rate? | rejected |
+| [D41](#d41-ci-pulls-the-ros-image-with-retries-and-mirrors-markdown-only-pull-requests-skip-the-builds) | CI pulls the ROS image with retries and mirrors; Markdown-only pull requests skip the builds | adopted |
+| [D42](#d42-which-part-of-the-near-head-band-carries-the-surroundings-effect-and-which-property-e30) | Which part of the near-head band carries the surroundings effect, and which property? | measured |
+| [D43](#d43-which-of-the-two-liveness-models-carries-the-surroundings-dependence-e31) | Which of the two liveness models carries the surroundings dependence? | rejected |
+| [D44](#d44-a-second-liveness-cue-that-does-not-depend-on-the-surroundings-e32-survey-and-evaluation) | A second liveness cue that does not depend on the surroundings? | rejected |
+| [D45](#d45-can-yunet-replace-the-detector-modes-e33-optional) | Can YuNet replace the detector modes? | rejected |
+| [D46](#d46-does-the-lead-below-the-face-replicate-on-lfw-e34-measurement-only) | Does the lead below the face replicate on LFW? | measured |
+| [D47](#d47-several-enrolment-pictures-against-the-tolerance-e35-offline-no-product-code) | Several enrolment pictures against the tolerance | open (roadmap 1) |
+| [D48](#d48-threshold-free-numbers-for-the-two-e32-candidates-e32b-analysis-only) | Threshold-free numbers for the two E32 candidates | open (facenox, hold-out) |
+| [D49](#d49-predictions-for-the-three-lens-clips-fixed-before-the-clips-exist-2026-12-17) | Predictions for the three lens clips, fixed before the clips exist | measured |
+| [D50](#d50-rule-b-of-d45-amended-after-the-result-to-match-d17-reviewer-handoff-27) | Rule | adopted |
+| [D51](#d51-a-fairer-stranger-side-for-e35-e35b-analysis-on-stored-embeddings-plus-more-lfw-embeddings) | A fairer stranger side for E35 | measured |
+| [D52](#d52-how-to-combine-k-enrolment-pictures-e36-offline-no-product-code) | How to combine k enrolment pictures | open (roadmap 1) |
+| [D53](#d53-is-a-screen-replay-veto-from-facenox-feasible-in-sample-e37-no-hold-out-nothing-built) | Is a screen-replay veto from facenox feasible in-sample? | open (hold-out, D80) |
+| [D54](#d54-the-second-person-rule-for-the-enrolment-proposal-reviewer-handoff-27-review-fixed-before-the-friend-clips) | The second-person rule for the enrolment proposal | adopted |
+| [D55](#d55-the-lens-clips-method-fixed-2026-12-17-before-any-lens-clip-is-evaluated) | The lens clips: method | measured |
+| [D56](#d56-does-5-picture-enrolment-still-help-when-the-pictures-are-alike-e38-offline-no-product-code) | Does 5-picture enrolment still help when the pictures are alike? | measured |
+| [D57](#d57-is-a-5-s-5-picture-enrolment-worse-than-todays-enrolment-in-the-same-window-e38b-analysis-only) | Is a 5 s, 5-picture enrolment worse than today's enrolment in the same window? | measured |
+| [D58](#d58-p1-enrolment-and-evaluation-method-fixed-2026-12-17-before-any-p1-clip-is-run) | P1: enrolment and evaluation | measured |
+| [D59](#d59-is-it-the-colour-of-the-top-or-the-boundary-below-the-face-e39-synthetic-no-product-code) | Is it the colour of the top or the boundary below the face? | measured |
+| [D60](#d60-the-two-dark-clips-method-fixed-2026-12-17-before-either-is-evaluated) | The two dark clips | measured |
+| [D61](#d61-roadmap-proposal-a-liveness-check-at-enrolment-docs-only-not-built) | Roadmap proposal: a liveness check at enrolment | open (owner, roadmap 7b) |
+| [D62](#d62-vote-profile-and-detector-input-a-price-list-and-vote-margins-e43-method-fixed-2026-12-18-before-any-run) | Vote profile and detector input: a price list and vote margins | rejected |
+| [D63](#d63-look-alike-pair-or-domain-effect-e40-method-fixed-2026-12-18-before-any-run) | Look-alike pair or domain effect? | measured |
+| [D64](#d64-a-cap-on-the-mean-match-distance-of-a-streak-e42-method-fixed-2026-12-18-before-any-run) | A cap on the mean match distance of a streak | rejected (D74) |
+| [D65](#d65-a-decision-sheet-for-match_tolerance-and-enrolment-e41-method-fixed-2026-12-18-before-any-run) | A decision sheet for `match_tolerance` and enrolment | rejected |
+| [D66](#d66-time-resolved-diagnostics-of-the-live-share-drift-e44-method-fixed-2026-12-18-before-any-run) | Time-resolved diagnostics of the live-share drift | measured |
+| [D67](#d67-can-the-85-px-liveness-gate-go-lower-e47-method-fixed-2026-12-18-before-any-run) | Can the 85 px liveness gate go lower? | rejected |
+| [D68](#d68-lower-region-luminance-normalisation-e45-method-fixed-2026-12-18-before-any-run) | Lower-region luminance normalisation | rejected |
+| [D69](#d69-enrolment-time-jitter-e46-optional-method-fixed-2026-12-18-before-any-run) | Enrolment-time jitter | skipped (run as D86) |
+| [D70](#d70-how-dlib-is-built-and-how-fast-one-embedding-can-be-s2-method-fixed-2026-12-18-before-any-run) | How dlib is built and how fast one embedding can be | rejected |
+| [D71](#d71-identity_reuse_s-with-two-faces-in-view-s1-method-fixed-2026-12-18-before-any-run) | `identity_reuse_s` with two faces in view | measured |
+| [D72](#d72-opencv-sface-against-dlib-offline-s3-method-fixed-2026-12-18-before-any-run) | OpenCV SFace against dlib, offline | rejected |
+| [D73](#d73-are-webcam-frames-closer-to-everybody-a-fourth-reading-of-the-cross-test-mine-method-fixed-2026-12-18) | Are webcam frames closer to everybody? A fourth reading of the cross test | measured |
+| [D74](#d74-the-streak-distance-cap-under-stress-e49-method-fixed-2026-12-18-before-any-run) | The streak distance cap under stress | rejected |
+| [D75](#d75-enrolment-look-alike-warning-e48-method-fixed-2026-12-18-before-any-run-rule-by-the-reviewer) | Enrolment look-alike warning | rejected |
+| [D76](#d76-what-the-e43-counts-hide-e43b-method-fixed-2026-12-18-before-any-run) | What the E43 counts hide | measured |
+| [D77](#d77-the-27-v2-model-alone-e44b-method-fixed-2026-12-18-before-any-run) | The 2.7 V2 model alone | measured |
+| [D78](#d78-which-blas-dlib-uses-and-openblas-in-a-throwaway-container-s2b-method-fixed-2026-12-18-before-any-run) | Which BLAS dlib uses, and OpenBLAS in a throwaway container | measured |
+| [D79](#d79-sface-lowest-unit-cross-test-and-look-alike-rank-s3b-method-fixed-2026-12-18-before-any-run) | SFace: lowest unit, cross test and look-alike rank | measured |
+| [D80](#d80-the-hold-out-clips-the-frozen-e43-rule-once-and-the-second-model-veto-section-2-and-e50-method-fixed-2026-12-18-before-the-clips-exist) | The hold-out clips: the frozen E43 rule once, and the second-model veto | open (hold-out clips) |
+| [D81](#d81-the-locked-camera-pair-e51-method-fixed-2026-12-18-before-the-clips-exist-rules-by-the-reviewer) | The locked-camera pair | dropped |
+| [D82](#d82-the-operating-point-with-openblas-e52-method-fixed-2026-12-18-before-any-run) | The operating point with OpenBLAS | rejected |
+| [D83](#d83-the-openblas-dockerfile-change-a-branch-with-an-unmerged-pull-request-method-fixed-2026-12-18) | The OpenBLAS Dockerfile change | skipped |
+| [D84](#d84-two-embedders-in-agreement-e53-method-fixed-2026-12-18-before-any-run) | Two embedders in agreement | rejected |
+| [D85](#d85-does-a-camera-sized-drift-flip-v2-e54-method-fixed-2026-12-18-before-any-run-rule-by-the-reviewer) | Does a camera-sized drift flip V2? | measured |
+| [D86](#d86-jitter-e46-as-d69-and-e46b-method-fixed-2026-12-18-before-any-run) | Jitter | rejected |
+| [D87](#d87-v2-per-frame-e44c-method-fixed-2026-12-18-before-any-run) | V2 per frame | measured |
+| [D88](#d88-sfaces-weak-unit-model-or-alignment-s3c-method-fixed-2026-12-18-before-any-run) | SFace's weak unit: model or alignment? | measured |
+| [D89](#d89-a-continuity-rule-that-does-not-depend-on-the-sampling-rate-e55-and-q13-method-fixed-2026-12-27-before-any-run-rule-by-the-reviewer) | A continuity rule that does not depend on the sampling rate | open (#46, frozen test D95) |
+| [D90](#d90-what-else-changes-on-the-teal-clip-e56-method-fixed-2026-12-27-before-any-run-rule-by-the-reviewer) | What else changes on the teal clip? | measured |
+| [D91](#d91-two-embedders-at-the-vote-level-e53b-method-fixed-2026-12-27-before-any-run-rule-by-the-reviewer) | Two embedders at the vote level | open (design D96) |
+| [D92](#d92-does-process_every_n_frames-hold-the-validated-rate-e52b-timing-method-fixed-2026-12-27-before-any-run) | Does `process_every_n_frames` hold the validated rate? | rejected |
+| [D93](#d93-openblas-with-a-held-rate-a-branch-with-an-unmerged-pull-request-method-fixed-2026-12-27) | OpenBLAS with a held rate | skipped |
+| [D94](#d94-what-makes-v2-flicker-e57-method-fixed-2026-12-27-before-any-run-rules-by-the-reviewer) | What makes V2 flicker? | measured |
+| [D95](#d95-the-frozen-test-of-the-tolerant-streak-on-new-clips-section-2-method-fixed-2026-12-27-before-any-of-the-clips-exists) | The frozen test of the tolerant streak on new clips | open (frozen) |
+| [D96](#d96-the-second-embedder-a-design-before-any-code-docs-only-2026-12-27) | The second embedder: a design before any code | open (owner, A clips) |
+| [D97](#d97-the-acceptance-run-before-v210-a-checklist-and-a-summariser-2026-12-27-no-run) | The acceptance run before `v2.1.0` | open (#48, run pending) |
+| [D98](#d98-the-openblas-dockerfile-change-to-be-merged-only-together-with-46-a-branch-with-an-unmerged-pull-request-method-fixed-2026-12-27) | The OpenBLAS Dockerfile change, to be merged only together with #46 | open (#49, with #46) |
+| [D99](#d99-fixes-after-the-review-of-handoff-34-2026-12-27) | Fixes after the review of handoff 34 | adopted |
+| [D100](#d100-is-the-flicker-the-combined-score-at-the-line-and-do-large-faces-matter-e58-method-fixed-2026-12-29-before-any-run-rules-by-the-reviewer) | Is the flicker the combined score at the line, and do large faces matter? | measured |
+| [D101](#d101-does-the-detector-build-change-the-verdicts-e59-2026-12-29) | Does the detector build change the verdicts? | skipped |
+| [D102](#d102-release-preparation-while-the-clips-are-recorded-docs-only-2026-12-29) | Release preparation while the clips are recorded | adopted |
+| [D103](#d103-fixes-after-the-review-of-handoff-35-2026-12-29) | Fixes after the review of handoff 35 | adopted |
+<!-- index end -->
+
 ## D1. Time-based vote (B8)
 
 **Context.** The attendance manager logged a person after 5 recognized and live frames in a row. At the
@@ -3352,3 +3470,23 @@ One docs-only pull request, merged on green, branch deleted:
    data check, README anchors and `docs/` links. Nothing is deleted except my own merged branches.
 - **Rejected:** putting the index generator into `scripts/` (code in a docs pull request, and the outcomes are judged by
   hand anyway).
+
+## D103. Fixes after the review of handoff 35 (2026-12-29)
+
+- Note 1 (a delivered pack is a record): the lines I changed in pack 1219a are named in D99; corrections now go only
+  into the next pack's dated "Corrections" section.
+- Notes 2, 3 and 4 (Part B's saturating effect, the floor window of Part A, Part A against A2 and the Q15 sentence):
+  dated corrections in D94. The README paragraph on the flicker now gives the E58 mechanism (the combined score at the
+  line, moved by V2) and says that what moves V2 between real frames is not known.
+- Note 5 (the detector rule is not calibrated): it is in no file of the repository; D101 records that E59 was not
+  approved, so it stays uncalibrated.
+- Note 6 (the crop cap): D100 cites what 7zp (E26) and 7zc (E16) cover; neither removed the cap. E58 Part B asked the
+  one new question.
+- Note 7 (`dev_container.sh` in #48): D97 and the pull request text name the two tests that show the default call is
+  unchanged; they were added to #48 because none of the four summariser tests covered it.
+- Note 8 (#46 carries X and G): no change.
+- Other: `evaluation_summary.md` had two stale lines (D64's cap as a live proposal, and "a friend evaluation is
+  pending"); both are corrected and the file links the new one-page `RESULTS_AT_A_GLANCE.md`. Log 7zzze gains the R2
+  set (17 of 25 real units logged by the shipped vote), quoted from the stored E55 report, because the new page cites it.
+- The reviewer's three admissions (exact monotonicity in Part B, the floor window in Part A, V2 flips instead of the
+  combined verdict) are taken into the corrections above; E58 used the combined score throughout.
