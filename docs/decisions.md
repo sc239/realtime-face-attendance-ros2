@@ -3222,3 +3222,81 @@ only together with #46. Checks in a throwaway container from `fa-dev`:
 - E51 is dropped (D81, D90).
 - The reviewer's four admissions (E56's missing third branch, the 99 s premise, R3's clause, the Q14 lean) need no
   change beyond these.
+
+## D100. Is the flicker the combined score at the line, and do large faces matter? (E58, method fixed 2026-12-29 before any run; rules by the reviewer)
+
+**Context.** E57 (D94) shifted identical frames and moved V2 by tens of points, but on the real frames of `walk_in_P1`
+the vote's combined verdict flips 4.94 times a second with no link to box movement (A2). The vote does not see V2; it
+sees the mean of the two real scores. If that mean sits near the threshold 0.5, any small change flips it. Separately,
+for faces of 170 px and more both crops are capped by the frame height (log 7zp). Neither 7zp (E26 replaced the
+surroundings beyond a margin of the box, with the cap in place) nor 7zc (E16, box scales 0.85 to 1.15) removed or
+isolated the cap, so whether large faces are judged worse is not measured. Offline, private script `h35_e58.py`, cap
+30 minutes of CPU. **No re-scoring:** stored per-frame rows of both real scores, all on `small_then_full` boxes, largest
+face of 85 px or more:
+- E44c rows (`h32_e44c.py`): the 18 P0 units (every 3rd such face) and the three P1 clips (every face; `walk_in_P1`
+  from 4 s), with time;
+- E44 rows (`h30_e44.py`): `lens_teal_weak_P0`, every frame, with time;
+- E44b rows (`h31_e44b.py`): `spoof_screen_fullframe_P0` and `spoof_screen_close_dark_P0`, every face of the fake part
+  (the E43 windows), without time. Time and box are attached again from the stored E43 frames in the same order. Check:
+  the counts must agree and the mean of the two stored model scores must equal the stored combined score within 1e-5
+  on every row; a unit that fails is left out and named.
+
+"Frames with the name", as in Q13: the stored face carries the unit's person after the E43 relabelling (P0, or P1 for
+the P1 clips; the replays show P0). The combined score is the mean of the two real scores; live means 0.5 or more,
+for each model alone as well. Pairs are consecutive kept rows at most 1.0 s apart (the vote's `max_gap_s`); flips per
+second are the verdict changes over these pairs divided by their summed time. P0 rows are every third face, so their
+flip rates compare only within a unit.
+
+- **Part A, the combined score.** Units: `walk_in_P1` 4 to 17 s, `lens_teal_weak_P0`, the full-frame replay, the close
+  dark replay, and the reference `far_upright_P0` (logged at 1.57 s). Per unit: (i) the share of rows with the combined
+  score within 0.05 and within 0.10 of 0.5; (ii) the mean V2 and V1SE real scores; (iii) the variance of the combined
+  score split into its three terms, 0.25 var(V2), 0.25 var(V1SE) and 0.5 cov(V2, V1SE), each as a share of the total;
+  (iv) flips per second of V2 alone, V1SE alone and the combined verdict; (v) P(live after live) against the live share
+  (its value if frames were independent).
+  **Rule (reviewer, fixed).** First the reference: `far_upright_P0` must have under 10 % of rows within 0.10 of the
+  line, or the rule is void and I say so. "The flicker is the combined score at the line" if `walk_in_P1` and
+  `lens_teal_weak_P0` each have at least 40 % of rows within 0.10 of 0.5; "not" if either has under 20 %; otherwise "in
+  between". For each unit, the model whose term carries more than half of the variance is named (or none).
+- **Part B, large faces.** The 21 E44c units, rows with the name, by face width: 85 to 119, 120 to 149, 150 to 169,
+  170 to 199, 200 and more. Per unit and bin with at least 60 rows: rows, combined, V2 and V1SE live share, flips per
+  second (pairs with both rows in the bin). A unit qualifies for the within-clip contrast with at least 60 rows below
+  170 px and at least 60 at 170 px or more. Per qualifying unit: combined live share below 170 minus at 170 and more,
+  and the flip rate on each side.
+  **Rule (reviewer, fixed).** "Large faces are the problem" if in at least 3 qualifying units the combined live share at
+  170 px and more is at least 15 points lower than below 170 and the flip rate is higher; "not" if the difference is
+  under 5 points (either sign) in at least 3 qualifying units; "no power" if fewer than 3 units qualify; otherwise "in
+  between". Mine, fixed now: if the first two conditions both hold, the answer is "in between" with the units named.
+  Confounds stated with the result: distance changes the light on the face and the share of background in the crop; the
+  within-clip contrast limits this but does not remove it; the cap does not start at exactly 170 px for both models (the
+  V1SE crop is capped from about 120 px, log 7zc). If the answer is "the problem", a README distance sentence and a
+  roadmap row (a maximum width or another crop rule) are proposed to the owner, not built.
+- **Rejected:** re-scoring the frames to get every P0 face (the stored rows answer the rule's questions, and the cap is
+  30 minutes); a threshold sweep instead of the line share (it changes a security-relevant parameter, the owner's).
+
+## D101. Does the detector build change the verdicts? (E59, 2026-12-29)
+
+**Skipped, not approved.** The user did not approve installing other OpenCV versions (message of 2026-12-29). So the
+regression tolerance for liveness under another detector build stays uncalibrated. My proposed "3 points per unit"
+(handoff 34 report) is not in the README, CI or any script. If it is approved later, E59 runs as written in handoff 35
+section 2: the stored E43 units under OpenCV 4.5.4 and 4.6.0, box differences, live share differences, vote outcomes,
+the attack clips and the replays, with the reviewer's rule (more than 5 points in 3 units, a status change or an attack
+event means "the build matters").
+
+## D102. Release preparation while the clips are recorded (docs only, 2026-12-29)
+
+One docs-only pull request, merged on green, branch deleted:
+1. `docs/RESULTS_AT_A_GLANCE.md`, one page: what the system is, how it was measured, what works (numbers with their
+   conditions), a limits table, what is not claimed, and what can be reproduced without the private clips. Phrases that
+   must not appear as claims, searched in the README and `docs/` with the hits reported: "robust anti-spoofing", "works
+   in any lighting", "real-time", "tested on many people", "unbiased", "secure identification". A hit that makes the
+   claim is reworded; a hit that quotes or denies it stays, and the report says which is which.
+2. A decision index at the top of `docs/decisions.md`: id, title and outcome (adopted, rejected, open, dropped,
+   skipped), plus a short reading guide. Ids and titles are generated from the headings by a private script
+   (`h35_index.py`); the outcome is mine, read from each entry's result or status, because the headings do not carry it.
+3. `docs/release_notes_v2.1.0_draft.md`: not published, no approval in it; variant A with pull requests #46, #49 and
+   #48, variant B without them, each with the changes since `v2.0`, measured effects, limits and upgrade notes. The tag
+   and the release are the owner's.
+4. Repository hygiene, a report only: `git status`, stale branches, open pull requests, tags, CI on main, the biometric
+   data check, README anchors and `docs/` links. Nothing is deleted except my own merged branches.
+- **Rejected:** putting the index generator into `scripts/` (code in a docs pull request, and the outcomes are judged by
+  hand anyway).
