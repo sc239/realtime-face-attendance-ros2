@@ -128,6 +128,7 @@ the entry). Numbers and tables are in the [log](benchmarks/m0_baseline.md); the 
 | [D101](#d101-does-the-detector-build-change-the-verdicts-e59-2026-12-29) | Does the detector build change the verdicts? | skipped |
 | [D102](#d102-release-preparation-while-the-clips-are-recorded-docs-only-2026-12-29) | Release preparation while the clips are recorded | adopted |
 | [D103](#d103-fixes-after-the-review-of-handoff-35-2026-12-29) | Fixes after the review of handoff 35 | adopted |
+| [D104](#d104-why-are-real-people-judged-not-live-e60a-frames-in-words-e60-offline-features-and-the-frozen-reading-of-the-clothing-series-method-fixed-2026-12-29-before-any-run-or-new-clip-rules-by-the-reviewer) | Why are real people judged not live? | open (E60, clothing series) |
 <!-- index end -->
 
 ## D1. Time-based vote (B8)
@@ -3282,6 +3283,13 @@ Written before the clips are copied or looked at; it is not changed after.
 
 **Status 2026-12-27.** Frozen as written. No hold-out or walk-in clip has been copied or looked at.
 
+**Report-only addition (2026-12-29, handoff 36 note 4; the rule above is unchanged).** Per hold-out replay, at the
+processed rate (each of 4.8, 10 and 15.7 fps over the same draws, and every frame), on the rows with the name: the share
+of rows with the combined score within 0.10 of 0.5; P(live after live) against the live share (pairs at most 1.0 s
+apart, as E58); and the share of 1.5 s windows whose not-live share is at most 0.20 (a window ends at each row and holds
+the rows of the 1.5 s before it, at least 5 rows; the quantity the tolerant streak's X tests). The same three numbers are
+given for the two stored replays as the reference. Reported, not judged.
+
 ## D96. The second embedder: a design before any code (docs only, 2026-12-27)
 
 `docs/proposal_second_embedder.md`: what is stored per person, people enrolled with dlib only, the enrol service
@@ -3443,6 +3451,22 @@ flip rates compare only within a unit.
     lower the verdict on the units that have both sizes. `sweep_tilt` is never logged at 85 to 149 px, so size is not
     the whole story.
 
+**Corrections after review (2026-12-29, handoff 36, notes 1, 2 and 5; the rule outcomes stay).**
+- Note 1. "This is the difference the tolerant streak (D89) uses" is imprecise. The streak tests two things over its
+  1.5 s: the not-live share is at most X (0.20) and no not-live run is longer than G (0.5 s). It does not test
+  persistence. Persistence decides how often a window meets X and G: scattered not-live frames, as on the real units,
+  break no run longer than 0.5 s and lift the share little, so real windows meet them often; the full-frame replay has
+  58 % live frames, so it meets X only where its live runs fill most of a window. Whether a replay logs earlier with the
+  streak is measured (D89, R3), not read from persistence.
+- Note 2. E58 and A2 give the same flip rates on `walk_in_P1` (V2 2.93, combined 4.94 per second) with 363 and 390
+  rows: A2 has 389 pairs of consecutive frames over the span, E58 362 pairs at most 1.0 s apart over their summed time,
+  both 12.97 s, and both count 38 and 64 flips. The 27 rows only A2 has are all not live under both verdicts and are not
+  isolated (6 runs of 1 to 10 frames), but each run touches at least one not-live row with the name, so leaving it out
+  removes no flip ([log 7zzzk](benchmarks/m0_baseline.md#7zzzk-why-are-real-people-judged-not-live-the-frames-in-words-e60a-and-region-statistics-e60-2026-12-29)).
+- Note 5. `tilt_lamp_glasses_P0` is not only a vote problem: its faces at 170 px and more lose V1SE (99.6 to 32.8 %),
+  where both crops are capped by the frame height, so it is partly a placement or crop problem. The tolerant vote moves
+  its first log (2.20 to 1.53 s, D89); it does not change that drop.
+
 ## D101. Does the detector build change the verdicts? (E59, 2026-12-29)
 
 **Skipped, not approved.** The user did not approve installing other OpenCV versions (message of 2026-12-29). So the
@@ -3490,3 +3514,162 @@ One docs-only pull request, merged on green, branch deleted:
   set (17 of 25 real units logged by the shipped vote), quoted from the stored E55 report, because the new page cites it.
 - The reviewer's three admissions (exact monotonicity in Part B, the floor window in Part A, V2 flips instead of the
   combined verdict) are taken into the corrections above; E58 used the combined score throughout.
+
+## D104. Why are real people judged not live? (E60a frames in words, E60 offline features, and the frozen reading of the clothing series; method fixed 2026-12-29 before any run or new clip; rules by the reviewer)
+
+**Context.** 8 of the 25 real units are not logged in at least 95 % of runs by the shipped vote (log 7zzze): six never
+(`lens_black_weak_P0`, `lens_black_centred_P0`, `real_cardigan_P0`, `real_nocardigan_P0`, `sweep_tilt`, the real part
+of `swap_photo_P0`) and two in between (`lens_teal_weak_P0` 79 %, `real_dark_P0` 35 %). D55 (one person, one chair
+position) found black top 2.7 % live against teal 63.9 %, carried by V1SE; D59 (synthetic) found that a flat region
+below the face lifts the black clips, and also the full-frame replay. What causes it is not known.
+
+**New facts from the user (2026-12-29).** P1 wore a grey hoodie in all three P1 clips, and the light and set-up of the
+P1 clips were the same as `lens_black_centred_P0`. The user does not know the room light of the two dark clips or the
+tops and light of the six never-logged P0 units; E60a reads them from the frames.
+
+**Sessions** (from the file time of each clip; a time is when the file was written, the session is the group):
+| session | clips (real units, then replays) |
+|---|---|
+| S1, 2026-12-11 afternoon | `sweep_lossless`, `sweep_stream` (the same recording as `sweep_lossless`, stream compressed), `sweep_tilt`, `sweep_dim` |
+| S2, 2026-12-12 afternoon | `far_upright_P0`, `pose_grid_P0`, `accessories_P0` |
+| S3, 2026-12-13 night | `tilt_lamp_glasses_P0`, `tilt_nolamp_glasses_P0`, `tilt_nolamp_noglasses_P0`, `tilt_lamp_noglasses_P0`, `far_upright_2_P0` |
+| S4, 2026-12-14 afternoon | `far_upright_3_backlight_P0`, `backlight_P0`, `tilt_backlight_P0`; replay `spoof_screen_fullframe_P0` |
+| S5a, 2026-12-15 night | `swap_photo_P0` (real part 0 to 12 s) |
+| S5b, 2026-12-15 evening | `real_nocardigan_P0`, `real_cardigan_P0` (the "weak camera set-up") |
+| S6, 2026-12-17 evening | `lens_teal_weak_P0`, `lens_black_weak_P0`, `lens_black_centred_P0`, `real_dark_P0`, `enroll_P1`, `far_upright_P1`, `walk_in_P1`; replay `spoof_screen_close_dark_P0` |
+
+A correction to handoff 36: the four never-logged units outside S6 come from three sessions (S1, S5a, S5b), not one of
+11 Dec; only `sweep_tilt` is from 11 Dec. **The current set-up** (for R1's within test) is S6, P0 units:
+`lens_black_weak_P0`, `lens_black_centred_P0`, `lens_teal_weak_P0`, `real_dark_P0` (n = 4; at n = 4 Spearman moves in
+steps of 0.2, so "at least 0.5" means at least 0.6). The P1 clips are S6 too but another person, so they are not in the
+within test. A report-only line gives the three lens clips alone.
+
+**E60a, the frames in words (first, before E60).** Private, outside git, outside every pack, never uploaded:
+`~/clips/eval/frames_private/<unit>/`.
+- Clips: the 25 real units and the two replays above; later sets (clothing, walk-in, hold-out) the same way, each
+  before its own evaluation, only after the user's message that the set is copied.
+- Frames: three per clip at 10, 50 and 90 % of the clip's duration, rounded to 0.1 s. 5 s clip: 0.5, 2.5, 4.5 s; 15 s
+  clips: 1.5, 7.5, 13.5; 40 s: 4.0, 20.0, 36.0; 50 s: 5.0, 25.0, 45.0; 60 s: 6.0, 30.0, 54.0 (no clip is 45 s long).
+  The real part of `swap_photo_P0` is described on 1.2, 6.0 and 10.8 s (10, 50, 90 % of 0 to 12 s). Event frames:
+  `walk_in_P1` 4.0 s (the walk-in, the same as its 10 % frame), `swap_photo_P0` 12.0 s (the swap),
+  `spoof_screen_fullframe_P0` 4.0 s and `spoof_screen_close_dark_P0` 3.0 s (the start of the fake part, E43 windows).
+  Command, one per frame: `ffmpeg -v error -ss <t> -i ~/clips/<clip>.mkv -frames:v 1 ~/clips/eval/frames_private/<unit>/<unit>_<t>.png`.
+- Words, one row per clip, fixed vocabulary: top colour (white, light, grey, teal, dark, black); top texture (plain,
+  textured, patterned, cardigan or open front); neckline or collar; directly below the face (skin, collar, top, cloth,
+  chair back); background beside the head (wall, door, shelf, window, curtain, other) and its brightness (dark,
+  medium, bright); visible light sources and side (ceiling light, desk lamp, window, screen glow, none visible); face
+  lit evenly or from one side; shadow below the chin (none, soft, hard); chair and camera position against
+  `lens_black_centred_P0` (same, shifted, different); glasses or accessories; other differences. A cell I cannot tell
+  is **unclear**. The E60 numbers (face luma, face blown-out share, below-face luma) stand beside the words. Nothing
+  about the face beyond "lit evenly" or "from the left / right".
+- Check of my reading against the user's descriptions: `lens_black_centred_P0` (control), `lens_teal_weak_P0` (the same
+  set-up, teal top), the P1 clips (grey hoodie, same set-up and light as the control). A disagreement is reported as a
+  result.
+- Face-free sheets: under `~/clips/eval/frames_private/sheets_nofaces/`, every stored face box of that frame (any run
+  of the clip, detector score 0.3 or more) grown by 30 % of its size on every side and filled black; a frame with no
+  stored box is blacked out whole and labelled so. I look at every sheet before calling it face-free (a face outside
+  a box, a second face, a mirror, a photo on the wall). The user decides whether to send them.
+- **Rule (fixed).** If two clips compared by a rule of the clothing series differ in more than one of {top, light
+  sources, background, chair or camera position}, the pair is "not a clean contrast" and its reading is marked
+  "confounded by" the named differences; the clip is not dropped.
+- Cap 20 minutes for the 27 clips.
+
+**E60, what the 25 units have in common** (offline, private script `h36_e60.py`, no model is run, cap 30 minutes).
+- Rows: the stored `small_then_full` frames of E43, largest face (detector 0.6 or more) of 85 px or more; P0 units every
+  3rd such face, P1 every face; `walk_in_P1` from 4 s, `swap_photo_P0` 0 to 12 s. Pixels from the original clip frame
+  of the same index.
+- Per-model scores, stored, no re-scoring: E44b rows for 22 units (every face, joined to the stored frames by order),
+  E44 rows for the three lens clips (joined by time). Check on every row: the mean of the two stored model scores
+  equals the stored combined score within 1e-5; a unit that fails is left out and named. Live shares (combined at 0.5,
+  V2 alone at 0.5, V1SE alone at 0.5) are over every stored face of the unit's window, not only the feature rows.
+- Regions (box x, y, w, h; centre cx): **face** = the box; **below** = x within 1.2 w of cx, y from the box bottom plus
+  0.1 h to the frame bottom (the D59 mask); **beside** = x from 1.2 to 2.5 w from cx on both sides, y over the box
+  height. Each clipped to the frame; a region with fewer than 100 pixels is missing for that row.
+- Features: face mean luma, face share of pixels at 250 or more (blown out), at 5 or less; below and beside: mean luma,
+  luma standard deviation, edge density, mean saturation. Luma = OpenCV grey. Edge density = share of pixels with Sobel
+  magnitude (3 by 3, on luma, float) above **100**, fixed now. Saturation = the S channel of OpenCV HSV (0 to 255). Per
+  unit the median over rows.
+- **R1, which region predicts V1SE.** Spearman across units between each of the nine features (face, below, beside,
+  times mean luma, luma spread, edge density) and the V1SE live share; below-face saturation and face blown-out share as
+  report. "A feature predicts V1SE" if |rho| is at least 0.6 across the 25 units **and** at least 0.5 within the four S6
+  P0 units, with the same sign. A feature that holds across the 25 but not within S6 is "session, not top". n and a
+  permutation p-value (10 000 permutations, seed 0) are reported as information, not as a rule.
+- **R2, V2.** The same against the V2 live share, reported next to R1; the question is whether one region drives both
+  models in opposite directions.
+- **R3, exposure.** Cited first: E28 (D39, the ring of 0.3 box widths: no link, rho +0.03), E54 (D85, colour creep of a
+  camera's size does not move V2), E44b (D77, V2 against face luma). "Exposure" if the face blown-out share or the face
+  mean luma separates the two black-top clips (`lens_black_weak_P0`, `lens_black_centred_P0`) from teal and grey
+  (`lens_teal_weak_P0` and the three P1 clips) by a factor of 1.5 or more (the larger group mean over the smaller), with
+  no overlap between the groups (mine; for the blown-out share also a difference of at least 1 point, mine, so that a
+  ratio of two near-zero shares does not count), **and** that feature ranks within the top two of the 11 features by
+  |rho| with V1SE across the 25 units. "Not" otherwise.
+- **R4, the third outcome (written now).** If no feature meets R1, the answer is "no region statistic tested explains
+  V1SE across these units", and the clothing series decides. The best-looking feature is not chosen.
+- Confounds stated with the result: the person (P1 against P0), the session, and that the black-top units are 2 of 25.
+- Also in the same run, for D100 note 2: the pair counts of E58 (`walk_in_P1` 4 to 17 s, rows with the name, pairs at
+  most 1.0 s apart) and of A2 (consecutive frame indices), the flips in each, the time each divides by, and the
+  verdict of the 27 rows A2 has and E58 does not.
+
+**The clothing series, read as fixed here** (the user records; the clips are not copied and are not looked at). All in
+the set-up of `lens_black_centred_P0` (chair centred), the shipped P0 enrolment, 15 s each, the same sequence as that
+clip, 640 by 480 at 30 fps: `top_light_plain_P0`, `top_dark_textured_P0`, `top_grey_hoodie_P0` (the user says whether
+it is P1's hoodie or another grey top), `black_top_white_towel_P0`, `black_top_patterned_cloth_P0`; optional
+`black_top_P1` (only if P1 is there and consents) and `black_top_exposure_locked_P0` (only if the camera software has a
+manual exposure switch; the user names the software).
+- Evaluation as D55: E60a first for the set; `eval_clip run` on every frame with `small` and with `full`; per-model
+  scores; set-up controls first (median box centre and width within 10 % of the box width of `lens_black_centred_P0`,
+  else "not comparable", said so); combined live share (largest face of 85 px or more, mean of the two models at 0.5),
+  V2 and V1SE live shares, and the E60 features. Control: `lens_black_centred_P0` (combined 8.9 %, V1SE 0 %, V2 75.6 %
+  in the first 3 s, E57). No frame-level confidence intervals.
+- **C1, colour or brightness:** `top_light_plain_P0` combined live share at least 20 points above the control and V1SE
+  live share at least 50 %. **C2, texture:** `top_dark_textured_P0`, the same rule. **C3, the region below the face:**
+  `black_top_white_towel_P0` and `black_top_patterned_cloth_P0`, each by the same rule, reported separately. **C4, the
+  person:** `top_grey_hoodie_P0` with V1SE live 90 % or more reads "P1's pass was the top"; under 50 % "a person
+  effect"; between, "in between".
+- **Reading table.** C1 holds and C2 does not: the brightness of the top is the cue. C2 holds and C1 does not: texture
+  or edges. Both: either helps, the models want visible structure below the face (the larger effect named). C3 holds
+  and the black top alone fails: it is what is under the face, not the person or the chair. **None holds anywhere:
+  the top is not the cause; the person, the session or the face remain, and the next step is E60's other features.**
+- Any rule pair that E60a marks "not a clean contrast" is read as "confounded by" the named differences.
+- **Product consequence, stated now.** If C1 or C2 holds: the README sentence on clothing is rewritten with the tested
+  cases (one person, the clips named), no product code, and a user-facing hint ("wear a top with visible structure or
+  a light colour, or move away from a dark flat background") goes into the roadmap as a proposal to the owner. If C3
+  holds: a "cannot tell" state or an enrolment-time warning (roadmap 7b) is proposed with the numbers. No parameter or
+  default changes in this handoff.
+- **Rejected beforehand:** changing the crop or the models for this; any variant that lifts the black clips and also
+  lifts the replays is a hole, not a fix (D59, E26).
+
+**Result E60a (2026-12-29, [log 7zzzk](benchmarks/m0_baseline.md#7zzzk-why-are-real-people-judged-not-live-the-frames-in-words-e60a-and-region-statistics-e60-2026-12-29)).** 83 frames of the 27 clips, described with the fixed vocabulary.
+- The user's descriptions: the control and `lens_teal_weak_P0` agree; for P1 the grey hoodie agrees in all three clips,
+  and `enroll_P1` and `walk_in_P1` are in the control's room, chair position and light. **`far_upright_P1` does not
+  agree:** it was recorded in the window room at night, the room of `far_upright_2_P0`. P1 passes V1SE in both rooms.
+- Two rooms: room W (white wall, black office chair, bed) for S1, S2, the S3 tilt clips, S5 and S6 except
+  `far_upright_P1`; the window room for `far_upright_2_P0`, S4 and `far_upright_P1`. Tops: a black T-shirt with a
+  print (8 units), a striped open cardigan over it (7, and `sweep_stream`, the same recording as `sweep_lossless`), teal
+  (6), the grey hoodie (3, P1).
+- The "weak camera set-up" of `real_cardigan_P0` and `real_nocardigan_P0` (S5b) and the real part of `swap_photo_P0`
+  (S5a) is room W with the chair where `lens_black_weak_P0` has it: the lens clips' set-up, two days earlier.
+  `real_dark_P0` is the control's position with the room dark. No light source is visible in room W.
+- Face-free sheets: three, checked by eye; no face visible. They stay on the machine.
+
+**Result E60 (2026-12-29, [log 7zzzk](benchmarks/m0_baseline.md#7zzzk-why-are-real-people-judged-not-live-the-frames-in-words-e60a-and-region-statistics-e60-2026-12-29)).** Every stored row joined and passed the check. Deviation from the
+method, said here: the per-model live shares are over the stored per-model rows (every 3rd face for P0 except
+`real_dark_P0`, as E44b stored them), the same rows as the features; the combined live share is also given over every
+face.
+- **R1: no feature predicts V1SE** (largest |rho| across the 25 units 0.46, beside-head spread; report feature face
+  blown-out share -0.53). **R2:** none for V2. **R3: "not"** (blown-out share 0.00 to 0.03 % in all six clips of the
+  comparison; face luma factor 1.35 with overlap). **R4: "no region statistic tested explains V1SE across these
+  units"**; the clothing series decides.
+- Read after the run, not a result: at 170 px and more V1SE fails (0.0 to 29.2 %) on exactly the five units with a
+  black top (with or without the cardigan) in room W and passes (98.7 to 100 %) on teal, the grey hoodie and the
+  cardigan in the dark room; below 170 px only `sweep_tilt` fails V1SE. The clothing series holds the distance of the
+  control, so it tests the top there and does not test distance.
+- Decision: nothing changes; the README clothing sentence stays as it is until the clothing series is read.
+
+**Proposed addition to the clothing series (2026-12-29, not frozen; it is frozen only if the reviewer accepts it before
+the clip exists).** `black_top_rollback_P0`: the black top of the control, the control's position, starting at the
+control's distance and rolling the chair back slowly to about 100 px wide over 30 s. Reading by E58 Part B's within-clip
+contrast on V1SE: "distance matters with the black top" if the V1SE live share below 170 px is at least 50 % and at least
+30 points above the share at 170 px and more; "not distance" if the two differ by under 10 points; otherwise "in
+between". It answers the one question E58 could not: the black-top clips have no small faces.
+
