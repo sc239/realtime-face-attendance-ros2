@@ -2,7 +2,8 @@
 
 A short guide for a first-time reader: what the system does, how it was evaluated, what was found and what was
 rejected. Every number links to the log ([docs/benchmarks/m0_baseline.md](benchmarks/m0_baseline.md)) or the decision
-record ([docs/decisions.md](decisions.md)), where the method, the rule fixed before the run and the full tables are.
+record ([docs/decisions.md](decisions.md)), where the method, the rule fixed before the run and the full tables are. A one-page version
+with the limits and what is not claimed: [RESULTS_AT_A_GLANCE.md](RESULTS_AT_A_GLANCE.md).
 
 ## The system
 
@@ -57,7 +58,7 @@ probability of two small CNNs on crops around the face box; faces under 85 px ge
   enrolled; at 0.55 one direction still failed, at 0.5 neither ([D58](decisions.md#d58-p1-enrolment-and-evaluation-method-fixed-2026-12-17-before-any-p1-clip-is-run), one pair of people).
   The pair is a near look-alike rather than a sign that webcams pull everyone together (D63, D73). No tolerance and
   enrolment setting tested separated them while keeping both recognised (D65); offline, a cap on the mean match
-  distance of the whole streak did, at no measured cost, and is a proposal for the owner (D64).
+  distance of the whole streak did (D64), but it failed under stress and was not adopted (D74).
 - **Several pictures per person only help together with a stricter tolerance.** Offline, 5 enrolment pictures at
   tolerance 0.55 kept 99.9 % of clean genuine frames and cut the stranger share at 30 enrolled from 14.0 to 8.1 %;
   5 pictures at 0.6 raised it to 32.2 % (D47). How the 5 distances are combined matters less than having 5 (D52;
@@ -88,8 +89,8 @@ Each was judged by a rule fixed before the run; none passed, so the shipped defa
 
 ## Limits
 
-- One enrolled person, one webcam at 640 by 480, one room. A friend evaluation is pending; until then no number is a
-  general accuracy claim.
+- Two people (the author and P1, three clips), one webcam at 640 by 480, one room, so no number is a general
+  accuracy claim.
 - Strangers are LFW still photos, not people at the camera.
 - Surroundings results are simulations on recorded clips; a real plain wall is untested.
 - No edge-hardware measurement; latency is on an i5-4570, CPU only.

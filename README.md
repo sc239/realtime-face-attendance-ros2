@@ -26,6 +26,9 @@ app. Clicking "login" ran anti-spoofing and recognition on a single frame.
 liveness verdict for faces under 85 px, an optional detector input and name reuse, and a record of what was tried and
 rejected (below, and [docs/decisions.md](docs/decisions.md)).
 
+**Results on one page:** [docs/RESULTS_AT_A_GLANCE.md](docs/RESULTS_AT_A_GLANCE.md): what works, what does not, and what is
+not claimed, each with its conditions.
+
 **Next** ([roadmap](docs/roadmap.md), [issues](https://github.com/sc239/realtime-face-attendance-ros2/issues?q=label%3Amilestone)):
 camera calibration, replay regression tests in CI, a C++17 multi-face tracker with a Kalman filter, a C++ hot path,
 6-DoF head pose, and a head-turn challenge against screen replays.
@@ -405,13 +408,19 @@ full-frame events). So 0.85 is an option for a place where a wrong entry matters
 
 ### Known limitation: the liveness verdict flickers
 
-The 2.7 liveness model's verdict changes from frame to frame on a real person who barely moves: on a person walking in,
-the pipeline's live or not-live verdict flips about 5 times a second, and on the stored recordings, shifting the whole
-picture by 2 pixels (the detector then finds a slightly different box) moves the 2.7 model's live share by up to 53
-points, depending on the direction ([D94](docs/decisions.md#d94-what-makes-v2-flicker-e57-method-fixed-2026-12-27-before-any-run-rules-by-the-reviewer), offline, stored clips). It is not the detector's box jitter and not
-the scene: it is how the model responds to its input. The shipped vote needs 1.5 s of unbroken live frames, so it
-absorbs this only at low frame rates; the tolerant vote (pull request #46, not merged) absorbs it at any rate. Averaging
-the score over several crops did not help ([D20](docs/decisions.md#d20-no-averaging-over-box-jitters-e17-rejected)).
+The vote uses the mean of the two liveness models' scores. On some real people the 4x model is fairly sure (mean 0.75 to 0.88)
+and the 2.7 model is not (mean about 0.37), so the mean sits within 0.1 of the 0.5 line in more than half of the frames and
+small changes of the 2.7 model flip the verdict: about 5 times a second on a person walking in, with frames close to
+independent of each other ([D100](docs/decisions.md#d100-is-the-flicker-the-combined-score-at-the-line-and-do-large-faces-matter-e58-method-fixed-2026-12-29-before-any-run-rules-by-the-reviewer), offline, stored
+clips). What moves the 2.7 model from one real frame to the next is not known; box jitter of the detector does not
+explain it. On stored recordings, shifting the whole picture by 2 pixels (the detector then finds a slightly different
+box) moves the 2.7 model's live share by up to 53 points ([D94](docs/decisions.md#d94-what-makes-v2-flicker-e57-method-fixed-2026-12-27-before-any-run-rules-by-the-reviewer)). The
+shipped vote needs 1.5 s of unbroken live frames, so it absorbs the flicker only at low frame rates; the tolerant vote
+(pull request #46, not merged) absorbs it at any rate, because a screen replay's live frames come in long runs and a
+real person's do not. Averaging the score over several crops did not help
+([D20](docs/decisions.md#d20-no-averaging-over-box-jitters-e17-rejected)). Large faces are not judged worse within a recording
+(E58: 8 of 9 recordings with both sizes within 5 points). Most recordings that are never logged have only large faces,
+so for them this is not tested; one of them (`sweep_tilt`) has mostly small faces, so size is not the whole story.
 
 ### Known limitation: scene dependence
 

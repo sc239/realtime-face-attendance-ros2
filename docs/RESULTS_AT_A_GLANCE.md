@@ -1,0 +1,74 @@
+# Results at a glance
+
+One page for a first look. The longer guide is [evaluation_summary.md](evaluation_summary.md); every number below links
+to the decision ([decisions.md](decisions.md)) or the log ([m0_baseline.md](benchmarks/m0_baseline.md)) where its method,
+its rule and its full table are.
+
+## What the system is
+
+A ROS 2 pipeline (rclpy; CI on Humble, Jazzy and Lyrical) with three nodes:
+- **detection and recognition:** an SSD face detector, then dlib 128-d embeddings matched to the nearest enrolled face
+  within `match_tolerance` 0.6;
+- **liveness:** two MiniFASNet models on crops around each face; faces under 85 px get no verdict;
+- **attendance:** a time-based vote that logs a person to SQLite after at least 1.5 s of unbroken frames in which they
+  are recognised and judged live (5 frames or more, mean liveness 0.6 or more).
+
+## How it was measured
+
+- **Offline replay.** Recorded clips are evaluated frame by frame with the pipeline's own code (`eval_clip`), and the
+  vote is simulated at several frame rates. The clips show faces and stay private; their numbers are in the logs.
+- **Rules before numbers.** Every experiment's question, pass rule and decision were committed to `decisions.md` before
+  the run (over 100 entries, with an index at the top). A candidate that fails its rule is reported as failed.
+- **Hardware.** Every time is on an i5-4570, CPU only. Nothing was measured on edge hardware.
+- **People.** Two enrolled people: P0 (the author, 22 recordings) and P1 (3 recordings). P1 is a near look-alike of P0
+  under dlib. Strangers are 5,715 public LFW still photos, not people at the camera.
+
+## What works, with its conditions
+
+| Result | Conditions | Source |
+|---|---|---|
+| 17 of 25 recordings of real people are logged in at least 95 % of 200 simulated runs (14 of 22 for P0, 3 of 3 for P1) | shipped vote, 4.8 frames per second | [log 7zzze](benchmarks/m0_baseline.md#7zzze-a-tolerant-streak-e55-and-q13-2026-12-27), [D89](decisions.md#d89-a-continuity-rule-that-does-not-depend-on-the-sampling-rate-e55-and-q13-method-fixed-2026-12-27-before-any-run-rule-by-the-reviewer) |
+| Five attack recordings (photos on a phone and an iPad, iPad replays with the device edge in view) give 0 log entries in every run at every rate | shipped vote, cooldown 0, our own devices only | [D89](decisions.md#d89-a-continuity-rule-that-does-not-depend-on-the-sampling-rate-e55-and-q13-method-fixed-2026-12-27-before-any-run-rule-by-the-reviewer) |
+| 36 of 5,715 LFW stranger photos fall within tolerance of one enrolled picture (63 per 10,000) | single photos, no vote, one enrolled person | [log 7t](benchmarks/m0_baseline.md#7t-strangers-from-lfw-against-1-2-and-3-enrolled-pictures-a9-e10-offline) |
+| Detection takes about 4 ms per frame | `small` input, i5-4570, CPU only | [D17](decisions.md#d17-detector-input-an-optional-parameter-default-small-e15) |
+| The pipeline processes about 4 frames per second with one face and under 2 with two | reference BLAS in the image; one embedding about 240 ms; i5-4570, CPU only | [D78](decisions.md#d78-which-blas-dlib-uses-and-openblas-in-a-throwaway-container-s2b-method-fixed-2026-12-18-before-any-run) |
+| 191 unit tests pass; CI builds and tests on three ROS 2 distributions | no faces in the tests except Minivision's sample images | CI |
+
+## What does not work
+
+| Limit | Measured | Source |
+|---|---|---|
+| A screen replay that fills the picture passes liveness | 507 of 941 fake faces live; logged after about 11.5 s | [log 7p](benchmarks/m0_baseline.md#7p-the-full-frame-screen-can-the-existing-models-stop-it-b14-e9-e12), [D89](decisions.md#d89-a-continuity-rule-that-does-not-depend-on-the-sampling-rate-e55-and-q13-method-fixed-2026-12-27-before-any-run-rule-by-the-reviewer) |
+| A close iPad replay in a dark room passes | logged after about 10 s with either detector input | [log 7zzg](benchmarks/m0_baseline.md#7zzg-the-two-dark-clips-a-real-close-screen-replay-in-a-dark-room-2026-12-17) |
+| Some real people are never logged | 6 of 22 P0 recordings (black tops below the face, a cardigan, a tilted head in one set-up, the real part of a photo-swap clip) are logged in at most 3 % of runs with either vote: liveness says not live too often | [D55](decisions.md#d55-the-lens-clips-method-fixed-2026-12-17-before-any-lens-clip-is-evaluated), [D89](decisions.md#d89-a-continuity-rule-that-does-not-depend-on-the-sampling-rate-e55-and-q13-method-fixed-2026-12-27-before-any-run-rule-by-the-reviewer) |
+| Look-alikes at tolerance 0.6 | with only P1 enrolled, P0 was logged as P1 in 14 of 18 recordings; with only P0 enrolled, P1 as P0 in 2 of 3 | [log 7zzf](benchmarks/m0_baseline.md#7zzf-p1-the-second-person-enrolment-genuine-side-cross-test-and-enrolment-sources-2026-12-17) |
+| Strangers match more often as the roster grows | a stranger photo is within 0.6 of someone in 4.9 % of cases with 10 enrolled and 13.7 % with 30 | [log 7zs](benchmarks/m0_baseline.md#7zs-should-match_tolerance-change-evidence-for-the-owner-d38-memo-2026-12-16) |
+| The vote depends on the frame rate | a person walking in: 6.0 s at 4.8 frames per second, 16.0 s at every frame. The liveness verdict sits at the line and flips about 5 times a second. Candidate fix: a tolerant vote (pull request #46, not merged, off by default) | [D89](decisions.md#d89-a-continuity-rule-that-does-not-depend-on-the-sampling-rate-e55-and-q13-method-fixed-2026-12-27-before-any-run-rule-by-the-reviewer), [D100](decisions.md#d100-is-the-flicker-the-combined-score-at-the-line-and-do-large-faces-matter-e58-method-fixed-2026-12-29-before-any-run-rules-by-the-reviewer) |
+| Liveness depends on the surroundings of the face | in simulation, replacing them moved weak real clips by 40 to 77 points and opened the close replay | [log 7zp](benchmarks/m0_baseline.md#7zp-does-the-surroundings-of-the-face-alone-move-the-liveness-verdict-e26-surroundings-ablation-2026-12-16) |
+| Enrolment has no access control | anyone on the ROS network can add or replace a person | README |
+
+## What is not claimed
+
+- **Not robust anti-spoofing.** Two replays pass (above).
+- **Not for any lighting.** Tested lighting: a ceiling light at night, a desk lamp, a dimmed room and a window behind.
+- **Not real time.** About 4 frames per second on that CPU. Faster figures (15.7 Hz with one face) come from an OpenBLAS
+  build that is neither merged nor measured in the shipped image.
+- **Not tested on many people.** Two enrolled people, one a near look-alike of the other.
+- **Not unbiased.** The bias audit ran on a public benchmark (LFW still photos, apparent groups of 200 images or more)
+  and flagged no group. That says nothing about people at a camera.
+- **Not secure identification.** See the roster and look-alike numbers.
+
+## What you can reproduce without the private clips
+
+```bash
+docker build -f docker/Dockerfile.dev -t fa-dev docker/
+scripts/dev_container.sh
+colcon build --symlink-install && source install/setup.bash
+colcon test --packages-select face_attendance && colcon test-result --verbose
+ros2 run face_attendance eval_clip run /clips/my_clip.mkv /clips/eval/my_clip
+ros2 run face_attendance eval_clip summarize /clips/eval/my_clip --voter-fps 3,10,0
+```
+
+The first two lines run on the host, the rest inside the container; the last two need a recording of your own. Latency
+is measured on the host with `scripts/bench_latency.sh <commit> <name> 3` on a bag of your own (method [D6](decisions.md#d6-how-latency-is-measured-a6-baseline-script)). The figures above come from private clips and private scripts; their
+outputs are logged as numbers only.
