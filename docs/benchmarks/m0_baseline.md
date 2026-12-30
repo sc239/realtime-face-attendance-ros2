@@ -3561,3 +3561,92 @@ the span, 12.97 s; E58 has 363 rows with the name and 362 pairs at most 1.0 s ap
 also 12.97 s. Both count 38 V2 flips and 64 combined flips. The 27 rows A2 has and E58 does not are all not live under
 both verdicts; they form 6 runs of 1 to 10 frames (one row alone), and each run touches at least one not-live row with
 the name, so leaving it out removes no flip, and no gap across a run is over 1.0 s.
+
+## 7zzzl. Is it the top, or the top at a close distance? (E61, E61b, E62, 2026-12-30)
+
+Method and rules: [D105](../decisions.md#d105-is-it-the-top-or-the-top-at-a-close-distance-e61-e61b-and-e62-offline-the-frozen-reading-of-the-rollback-clips-and-of-black_top_dim_p0-method-fixed-2026-12-30-before-any-run-or-new-clip-rules-by-the-reviewer-handoffs-37-and-37a), fixed and committed before any run. Private scripts `h37_e61.py` (stored
+rows, no model, one CPU) and `h37_e62.py` (re-scored, two CPUs, 79 s for the three clips, i5-4570, CPU only). No new
+clip was looked at. Numbers only.
+
+**E61, room W, exact permutation AUC.** 18 units (the room W units of E60a, without `far_upright_P1`, `real_dark_P0`
+and `sweep_stream`); L = 5 units with V1SE live under 30 % (the three black T-shirt clips and the two cardigan units of
+the same set-up), H = 12 units with 75 % or more; `sweep_tilt` (42.1 %) in neither. AUC = share of (L, H) pairs with the
+L value above, ties half; p exact over 6188 assignments. **E61b**, the 10 close-face units (median width 165 px or more):
+the same L against H = `lens_teal_weak_P0`, `enroll_P1`, `real_dark_P0`, `pose_grid_P0`, `accessories_P0`; p exact over
+252 assignments.
+
+| feature | E61 AUC | E61 p | E61b AUC | E61b p |
+|---|---|---|---|---|
+| face mean luma | 0.483 | 0.96 | 0.560 | 0.84 |
+| face luma spread | 0.250 | 0.13 | 0.520 | 1.00 |
+| face edge density | 0.250 | 0.13 | 0.600 | 0.69 |
+| below-face mean luma | 0.200 | 0.064 | 0.480 | 1.00 |
+| below-face luma spread | 0.617 | 0.51 | 0.720 | 0.31 |
+| below-face edge density | 0.417 | 0.65 | 0.680 | 0.42 |
+| beside-head mean luma | 0.683 | 0.28 | 0.520 | 1.00 |
+| beside-head luma spread | 0.083 | 0.0061 | 0.200 | 0.15 |
+| beside-head edge density | 0.267 | 0.13 | 0.360 | 0.44 |
+| below-face saturation | 0.417 | 0.65 | 0.440 | 0.84 |
+| face blown-out share | 0.733 | 0.053 | 0.800 | 0.17 |
+| median face width | 0.875 | 0.014 | 0.640 | 0.51 |
+| share of the V1SE crop below the face box | 0.333 | 0.32 | 0.280 | 0.31 |
+
+- **E61: "no tested feature separates the clusters"** (the rule needs AUC 0.95 or more, or 0.05 or less, with p at most
+  0.01). The nearest: beside-head spread (AUC 0.083, p 0.006; `lens_teal_weak_P0` at 5.8 lies below every L unit, 6.0 to
+  8.9) and face width (0.875, p 0.014; `lens_teal_weak_P0` 198 and `enroll_P1` 201 px are as wide as L, 172 to 205).
+  Neither is picked.
+- **E61b: "no tested feature separates the close-face units"** (the rule needs AUC 1.0 or 0.0). Beside-head luma, the
+  (R) statistic: L 186.1 to 218.9; H `lens_teal_weak_P0` 206.1, `enroll_P1` 186.1, `real_dark_P0` 54.9, `pose_grid_P0`
+  203.5, `accessories_P0` 217.8. The dark room is the only low value; the bright wall alone does not separate.
+- Report only: the V1SE crop is capped in every close unit (median effective scale 2.12 to 2.89 against 4), and the
+  share of the crop below the face box is 26.5 to 43.5 % in H and 32.1 to 40.2 % in L: the capped crop does not hold
+  more below-face area in the failing units. The blown-out shares behind the AUC of 0.73 and 0.80 are all under 0.05 %.
+- Confounds: L is one person in one room and camera over two sessions; units come from few sessions; 13 features at
+  p 0.01 give about 0.13 spurious passes in E61 and about one chance in ten of a perfect split in E61b.
+
+**E62, the whole frame scaled about the face centre** (first 3 s, 90 frames each, borders replicated, re-detected with
+`small_then_full` at 0.6, largest face of 85 px or more, both models; all 90 frames kept a face of 85 px or more at every scale).
+
+| clip | scale | faces | median width px | V1SE live % | V2 live % | combined live % |
+|---|---|---|---|---|---|---|
+| `lens_black_centred_P0` | 1.0 | 90 | 199 | 0.0 | 75.6 | 8.9 |
+| | 0.75 | 90 | 148 | 100.0 | 98.9 | 98.9 |
+| | 0.6 | 90 | 122 | 100.0 | 98.9 | 100.0 |
+| | 0.5 | 90 | 102 | 100.0 | 91.1 | 100.0 |
+| `lens_black_weak_P0` | 1.0 | 90 | 213 | 2.2 | 18.9 | 2.2 |
+| | 0.75 | 90 | 156 | 100.0 | 100.0 | 100.0 |
+| | 0.6 | 90 | 122 | 100.0 | 91.1 | 100.0 |
+| | 0.5 | 90 | 104 | 100.0 | 74.4 | 100.0 |
+| `lens_teal_weak_P0` (reference) | 1.0 | 90 | 203 | 100.0 | 38.9 | 82.2 |
+| | 0.75 | 90 | 148 | 100.0 | 96.7 | 100.0 |
+| | 0.6 | 90 | 122 | 100.0 | 80.0 | 100.0 |
+| | 0.5 | 90 | 99 | 100.0 | 57.8 | 100.0 |
+
+- Control: scale 1.0 gives exactly the stored E44 values of the same frames in all three clips (V1SE 0.0, 2.2, 100.0 %;
+  combined 8.9, 2.2, 82.2 %). Reference: the teal clip's V1SE stays at 100 %.
+- Qualifying scales (median width 85 to 130 px): 0.6 and 0.5 in both black clips; V1SE 100 % at both. **E62 rule:
+  "consistent with distance".** The step lies between scale 1.0 and 0.75: V1SE goes from 0 to 2 % to 100 % when the face
+  shrinks from about 200 to about 150 px.
+
+**Replay check, report only** (added to D105 after the E62 run and before this check; the same scales and detector on
+the fake parts of the two stored replays, 3 s each).
+
+| replay | scale | faces | median width px | V1SE live % | V2 live % | combined live % |
+|---|---|---|---|---|---|---|
+| `spoof_screen_close_dark_P0` 3 to 6 s | 1.0 | 90 | 225 | 41.1 | 45.6 | 37.8 |
+| | 0.75 | 90 | 174 | 53.3 | 81.1 | 71.1 |
+| | 0.6 | 90 | 139 | 97.8 | 66.7 | 78.9 |
+| | 0.5 | 90 | 118 | 100.0 | 70.0 | 97.8 |
+| `spoof_screen_fullframe_P0` 4 to 7 s | 1.0 | 90 | 211 | 80.0 | 36.7 | 62.2 |
+| | 0.75 | 89 | 145 | 61.8 | 23.6 | 33.7 |
+| | 0.6 | 90 | 122 | 86.7 | 30.0 | 57.8 |
+| | 0.5 | 90 | 97 | 90.0 | 25.6 | 56.7 |
+
+- The close replay rises with the scale as the real black clips do (V1SE 41.1 to 100 %, combined 37.8 to 97.8 %); the
+  full-frame replay moves less and not in one direction. By the reading fixed beforehand, E62 reads as **"the scaled
+  frame, not only the distance"**: a smaller face in this synthetic frame makes V1SE say live for a real face and for one
+  replay alike. A distance hint that lifts real black-top users would, on this evidence, also lift a screen replay held
+  farther away; no distance advice is given from E62 (D59, E26).
+- What the scaling does not copy: the real optics, sharpness and noise of a farther face (E57 Part B: sharpness moves
+  V2), the light falling off with distance, and the replicated border that fills the outer part of the frame and of the
+  large V1SE crop. It predicts that the rollback clips will pass V1SE below about 150 px; it does not replace them.
