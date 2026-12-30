@@ -130,6 +130,7 @@ the entry). Numbers and tables are in the [log](benchmarks/m0_baseline.md); the 
 | [D103](#d103-fixes-after-the-review-of-handoff-35-2026-12-29) | Fixes after the review of handoff 35 | adopted |
 | [D104](#d104-why-are-real-people-judged-not-live-e60a-frames-in-words-e60-offline-features-and-the-frozen-reading-of-the-clothing-series-method-fixed-2026-12-29-before-any-run-or-new-clip-rules-by-the-reviewer) | Why are real people judged not live? | open (E60, clothing series) |
 | [D105](#d105-is-it-the-top-or-the-top-at-a-close-distance-e61-e61b-and-e62-offline-the-frozen-reading-of-the-rollback-clips-and-of-black_top_dim_p0-method-fixed-2026-12-30-before-any-run-or-new-clip-rules-by-the-reviewer-handoffs-37-and-37a) | Is it the top, or the top at a close distance? | open (E61, E62, rollback clips) |
+| [D106](#d106-the-replay-at-the-same-width-e63-e64-offline-the-frozen-reading-of-replay_black_top_rollback_p0-the-joint-table-the-six-clips-of-2026-12-30-and-the-p1-session-method-fixed-2026-12-30-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoffs-38-and-38a) | The replay at the same width | open (E63, E64, replay clip, P1) |
 <!-- index end -->
 
 ## D1. Time-based vote (B8)
@@ -3798,6 +3799,13 @@ Private script `h37_e62.py`.
   If the replays also rise in V1SE live share with the scale, the E62 result is read as "the scaled frame, not only the
   distance", and no distance advice may lift a replay (D59, E26).
 
+**Two precisions (added 2026-12-30, handoff 38 notes 1 and 4; the text above stays).** (1) "Read as fixed beforehand" in the
+E62 result below is imprecise: the replay reading was written after E62's own result was known and before the replay
+check ran, and E62's rule as frozen had no replay control. (2) In E61 all five failing units are one person in one room
+and camera, so any statistic of that set-up can separate them by construction; the near miss on beside-head spread (AUC
+0.083, p 0.006) is a plain wall behind the head, and `lens_teal_weak_P0` in the same room has 5.8 and passes. The feature
+is not picked.
+
 **The rollback clips, frozen reading (written now, not changed after the clips exist).** First clips of the series:
 `black_top_rollback_P0` and `black_top_rollback_b_P0`. The control's black T-shirt, no cardigan, 25 s: 0 to 5 s at the
 control's distance, about 5 to 17 s rolling the chair straight back until the head looks about half as wide, 17 to 25 s
@@ -3851,3 +3859,159 @@ close screen replay rises the same way (V1SE 41.1 to 100 %, combined 37.8 to 97.
 less and not monotonically (combined 62.2, 33.7, 57.8, 56.7 %). Read as fixed beforehand: **"the scaled frame, not only
 the distance"**. Decision: no distance advice and no product change from E62; the rollback clips decide (D), and any
 distance hint they support must first be checked against replays at the same width (D59, E26).
+
+## D106. The replay at the same width (E63, E64 offline; the frozen reading of `replay_black_top_rollback_P0`, the joint table, the six clips of 2026-12-30 and the P1 session; method fixed 2026-12-30 before any run or new clip is looked at; rules by the reviewer, handoffs 38 and 38a)
+
+**Context.** D105 found that a synthetic shrink lifts the close black clips (V1SE 0 to 100 %) and also a stored close
+screen replay (combined 37.8 to 97.8 % at about 118 px). The question splits: (A) what causes the close black-top failure
+(the rollback, dim and clothing clips), and (B) can anything be done about it without opening replays. (B) is now the gate
+for every product consequence. Not changed: the rollback rule and `black_top_dim_P0` (D105), C1 to C4 (D104).
+
+**Facts checked for the README draft (handoff 38 note 2).** `lens_teal_weak_P0` is session S6 (2026-12-17 evening), the
+same session as `lens_black_weak_P0` and `lens_black_centred_P0`, room W, the same camera and light; its chair position is
+the one of `lens_black_weak_P0` (shifted), while `lens_black_centred_P0` has the chair centred (E60a, D104). Face about 200
+px (median 198), V1SE 98.7 %. **Draft, not in the README until the clips are read:** "One person in a black T-shirt sitting
+close to the camera (face about 200 px wide) was judged not live almost always, in one set-up over two days; in the same
+session and set-up a teal top at the same distance passed (V1SE 98.7 %), the same black top passed with smaller faces in
+other recordings, and in a dark room at the same distance, so the cause is not yet known."
+
+**E63, are stored screen replays judged live more often when the replayed face is smaller (stored rows, no model, 1 CPU,
+cap 10 minutes).** Private script `h38_e63.py`.
+- Units, the fake part by the E43 window rule, `small_then_full` boxes (the rows E44b stored per model), largest face of
+  85 px or more:
+
+| unit | fake window | faces of 85 px or more | median width px |
+|---|---|---|---|
+| `spoof_screen_close_P0` | 8.0 s to the end | 572 | 161 |
+| `spoof_screen_P0` | 22.0 s to the end | 48 | 89 |
+| `spoof_screen_fullframe_P0` | 4.0 s to the end | 1080 | 189 |
+| `spoof_screen_close_dark_P0` | 3.0 s to the end | 1411 | 244 |
+
+  Printed photos (`spoof_photo_P0` 423 rows, 224 px; `swap_photo_P0` fake part 588, 166 px; `spoof_photo_brightness_P0`
+  1, 219 px) are out of the rule and get one report line (combined live share by bin from the stored combined score).
+- Per unit and width bin (85 to 119, 120 to 149, 150 to 169, 170 and more; a bin counts with at least 60 rows): rows, V1SE,
+  V2 and combined live shares (stored per-model scores, combined = their mean at 0.5, checked against the stored combined
+  score within 1e-5), mean face luma (stored E44b luma). Report only: a login share per bin, by the 200 draws at 4.8 fps
+  of D89 (the shipped vote, cooldown 300 s, any enrolled name), given only the frames whose largest face lies in the bin;
+  the removed frames make gaps, so this is a rough reading.
+- Eligible unit: at least 60 rows below 150 px (pooled) and at least 60 rows at 170 px and more.
+- **Rule (fixed).** "No power" if fewer than 2 units are eligible. "Replays are live more often when small" if in at least 2
+  eligible units the combined live share below 150 px exceeds the share at 170 and more by 20 points or more, and in no
+  eligible unit it is lower by 20 points or more. "Replays are not live more often when small" if in every eligible unit
+  the difference (below 150 minus 170 and more) is at most +10 points. Otherwise "in between", with the numbers.
+- Confounds stated with the result: a screen held at another distance also changes moire, glare and the screen's share of
+  the frame; the widths inside one clip come from hand movement, not a designed sweep.
+- **Part C, report only, no recommendation, no code.** The code's behaviour: `evaluation.votes` drops a face under
+  `min_liveness_face_px` before the vote (`is_too_far`), so the voter sees no observation of it in that frame; the node
+  uses the same function. For gates 85 (shipped), 100, 120 and 150 px: each of the 25 real units' login share by the 200
+  draws at 4.8 fps (shipped vote, cooldown 300 s, the unit's own name, `small` rows as in D89), and the units under 95 %;
+  for the four screen replays and the photos, rows kept and the combined live share of the kept rows. One table.
+
+**E64, does the V1SE verdict on the close black clips depend on how much surrounds the face in its crop (stored boxes,
+V1SE re-scored, 2 CPUs, cap 15 minutes).** Private script `h38_e64.py`.
+- Units: the windows of E62: `lens_black_centred_P0`, `lens_black_weak_P0`, reference `lens_teal_weak_P0` (first 3 s);
+  `spoof_screen_close_dark_P0` 3.0 to 6.0 s and `spoof_screen_fullframe_P0` 4.0 to 7.0 s. The stored `small_then_full`
+  box of each frame, faces of 85 px or more; the face size in the frame is not changed. V2 is scored once and unchanged.
+- The V1SE input is built as the code builds it (`to_model_frame`, the squash to 360 by 480, then `expanded_crop_box`,
+  resize to 80 by 80), with these settings:
+  - **default:** scale 4.0 (at about 200 px the crop is already clamped by the frame height, effective scale about 2.4,
+    so any scale from about 2.5 to 4.0 gives the same crop; only 2.0 and 1.5 are tighter);
+  - **A2.0, A1.5:** scale 2.0 and 1.5, the code's clamping;
+  - **B4.0, B3.2:** the squashed model frame padded on every side with replicated border (the E62 border) by 600 px, the
+    box shifted by the pad, scale 4.0 and 3.2, so the crop is not clamped (effective scale equals the scale) and the
+    face's size and position in its crop are those of an unclamped crop; padding after the squash keeps the face's
+    aspect as the code has it;
+  - report only, **K4.0, K3.2:** the same with a constant black pad.
+- Per unit and setting: median effective V1SE scale, V1SE live share, combined live share (mean of the stored V2 score of
+  this re-scoring and the new V1SE score, at 0.5).
+- **Controls (handoff 38, mine):** the default must reproduce the V1SE shares of E62 at scale 1.0 within 5 points (0.0,
+  2.2, 100.0 %; replays 41.1 and 80.0 %), else E64 is "void, control fails". A setting is **valid** only if the teal
+  reference keeps V1SE at 90 % or more there; otherwise it is dropped and said so.
+- **Rule (fixed).** A valid setting lifts the black clips if V1SE live share is 50 % or more in both black clips. "Crop
+  context is not the cause" if no valid setting lifts them and V1SE is under 20 % in both black clips at every valid
+  setting. If valid settings lift them: "crop context lifts the black clips and not the replays" if at every lifting
+  setting the combined live share of both replays is within +10 points of its default value (E62: 37.8 and 62.2 %);
+  "crop context lifts both" if at every lifting setting at least one replay is 20 points or more above its default value;
+  otherwise "mixed", with the numbers. Anything else is "in between". The report-only black pad is not in the rule.
+- **Predictions (Q20, written before the run).** Arm A: a tighter crop removes most of the black chest from the V1SE input;
+  D59 found a flat region below the face lifts the black clips, so I expect the black clips to **rise** at 1.5, less at
+  2.0; but V1SE was trained on scale 4 crops, so I also expect the teal reference to lose V1SE at 1.5, possibly below 90 %
+  (setting invalid). The replays should rise too at a tight crop (the screen's edge and moire context is cut away). Arm B:
+  an unclamped crop shows the face at the size the model expects relative to its crop, as in E62's shrunk frames, so I
+  expect B4.0 to **lift** both black clips to 50 % or more and the close replay by 20 points or more: "crop context lifts
+  both". Confidence: moderate for B, low for A.
+- Not copied: the face-size effect of E62 (the face stays about 200 px), real optics. Read as: does the verdict move when
+  only the surroundings in the crop move.
+
+**`replay_black_top_rollback_P0`, frozen reading (handoff 38; written now, not changed after the clip exists).** 30 s: the
+user plays `black_top_rollback_P0` on the iPad, full screen on a loop, the screen filling the picture with no bezel, 20 to
+30 cm from the lens (the set-up of `spoof_screen_fullframe_P0`), room lights on; iPad brightness reported by the user.
+Evaluated as D55 (`small` and `full`, per-model scores, set-up controls, E60a frames at 10, 50 and 90 % and at the start
+and the end of the roll). Widths are measured in the replay clip itself.
+- Measure per width bin (the four bins of D105, at least 60 rows): rows, V1SE, V2 and combined live shares, mean face
+  luma, the 200-draw login share as report only; the real take and the replay side by side.
+- **Rule (fixed).** S = the combined live share. "Replays pass at small widths too": a bin below 150 px has S of 50 % or
+  more and at least 20 points above S in the 170 and more bin. "Replays stay not live at small widths": S under 20 % in
+  every bin below 150 px with 60 rows. "No power": no bin below 150 px with 60 rows, or no 170 and more bin (said so).
+  "In between" otherwise, with the bins named.
+
+**Joint reading with the rollback rule of D105 (fixed now).**
+
+| real rollback (D105) | replay clip | consequence |
+|---|---|---|
+| distance matters | replays stay not live | a distance hint to black-top users is defensible: proposed to the owner with the width found; the README clothing sentence is rewritten with the case; not built |
+| distance matters | replays pass at small widths too | no distance hint; a **new hole** in V1SE at small widths, in the first line of the report and in the README limitations with numbers; the gate analysis of E63 Part C is proposed to the owner (analysis only; `min_liveness_face_px` is the owner's) |
+| fails at every distance | any | C1 to C4 of D104 decide; no distance advice; a replay pass at small widths is reported as a hole as above |
+| in between, or no power | any | say what the clips cannot separate and what to record next; no product consequence |
+
+E63 and E64 feed this table but do not change it. If E63 says "replays are live more often when small", it is said in the
+first line before the replay clip arrives. Until the replay clip exists the replay column reads "waiting for the replay
+clip"; the real rollback reading is final when read.
+
+**The six clips of 2026-12-30 (handoff 38a; copied, not looked at before this commit).** `black_top_rollback_P0`,
+`black_top_rollback_b_P0` (25 s), `top_light_plain_P0`, `top_dark_textured_P0`, `black_top_white_towel_P0`,
+`black_top_patterned_cloth_P0` (15 s). The user's tops (2026-12-30): plain white; a striped T-shirt; the black T-shirt
+with a light yellow towel; the black T-shirt with the striped T-shirt of `top_dark_textured_P0` as the cloth; the rollback
+clips the black T-shirt, no cardigan. Recorded with a live preview (one ffmpeg run writing the file and a copy to
+`ffplay`), raw `dshow`, 640 by 480 at 30 fps, `libx264 -qp 0`. `top_grey_hoodie_P0` was not recorded: **C4 reads "no clip"**
+unless the P1 session supplies the hoodie; it is not inferred.
+- Steps, in order: `ffprobe` (codec, size, rate, frames, duration; a clip that is not 640 by 480 at 30 fps is named and kept);
+  E60a frames (15 s clips at 1.5, 7.5, 13.5 s; rollback clips at 2.5, 12.5, 22.5 s plus 5.0 s, the start of the roll, and
+  17.0 s, its end; described with the fixed vocabulary of D104, each top against the user's words, Q22); `eval_clip run`
+  on every frame with `small` and with `full` (the enrolled P0 face set, read-only); per-model scores re-scored on the
+  `small_then_full` boxes (small where it finds a face, else full), every frame.
+- Rows: the largest face (detector 0.6 or more) of 85 px or more, every frame, the whole clip. Control
+  `lens_black_centred_P0`: the same rows over its whole clip from the stored E44 rows (also given for the first 3 s:
+  combined 8.9 %, V1SE 0 %, V2 75.6 %, as D104 cites).
+- Set-up control (D104): median box centre (x, y) and width within 10 % of the control's median box width; for the rollback
+  clips on 0 to 5 s. Otherwise "not comparable", said so, kept.
+- Per clip: rows, median width, V1SE, V2 and combined live shares, mean face luma, the E60 region features (every 3rd row),
+  and as report the login share by the 200 draws at 4.8 fps (shipped vote, `small` rows, the enrolled name).
+- Rollback clips by D105: bins, flips per second of the combined verdict (flips between consecutive rows at most 1.0 s apart
+  over their summed time, as E58), the crossing width (the median width of the first 30 consecutive rows by time in which
+  at least 50 % have V1SE live), and face luma against V1SE over the bins (Spearman).
+- C1 (`top_light_plain_P0`), C2 (`top_dark_textured_P0`), C3 (`black_top_white_towel_P0` and `black_top_patterned_cloth_P0`,
+  each), by D104: combined live share at least 20 points above the control and V1SE live share at least 50 %. The reading
+  table of D104 applies; a pair that E60a marks "not a clean contrast" is read "confounded by" the named differences.
+
+**The P1 session (handoff 38a section 3; frozen now, not changed after the clips exist).** The question only P1 can
+answer: is the close black-top failure the top, or P0's face. All P1 clips: the exact set-up of `lens_black_centred_P0`,
+the control's distance, lights on, P1's consent first, files local, deleted on request.
+1. **`black_top_P1`** (15 s): P1 in the control's black T-shirt, no cardigan, leaning so that the face looks as large as P0's
+   in the control. Comparable only with a median face width of 170 px or more; otherwise "not comparable", kept, and the user
+   is asked to repeat it closer. **Rule:** V1SE live under 20 %: "a second person fails in the same top at a close distance";
+   90 % or more: "P1 passes in the same top"; otherwise "in between". V2, combined and the 200-draw login share next to it.
+   Consequences: "a second person fails": the README clothing sentence says "two people", and the rollback and replay
+   readings decide any hint; "P1 passes": the sentence says one person (the face) and that the same top passed for a second
+   person, the clothing series is read as a P0 problem and no clothing advice is written; "in between": say what it cannot
+   separate.
+2. **`black_top_rollback_P1`** (25 s): evaluated only if `black_top_P1` has V1SE live under 50 %, then by the D105 rule on
+   this one clip, noted as a single take; otherwise stored, not evaluated, said so.
+3. **`own_top_P1`** (15 s), report only: the user gives the top; width, V1SE, V2, combined, face luma; if the top is dark and
+   the median width 170 px or more, whether V1SE is under 20 %.
+4. **`top_grey_hoodie_P0`**, only if P1 comes in the grey hoodie: C4 of D104 as written.
+5. **`spoof_screen_fullframe_P1`** (round 6 hold-out), only with P1's agreement to be on the iPad; its rule is the frozen one
+   (D80, D95, R5), not part of these readings.
+
+**Order.** E63, E64, then the six clips, each after this entry is committed; `black_top_dim_P0`, the replay clip and the
+P1 clips each when the user says it is copied.
