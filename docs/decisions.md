@@ -3790,6 +3790,14 @@ Private script `h37_e62.py`.
   moves V2), the light falling off with distance, and the replicated border, which fills the outer part of the frame and
   so of a large crop. It is a prediction for the rollback clips, not a replacement.
 
+- **Replay check, report only (added 2026-12-30 after the E62 run and before this check; it does not change E62's
+  output).** E62 lifted both black clips from V1SE 0 to 2 % to 100 % already at scale 0.75. A shrunk frame with
+  replicated borders could make V1SE say live for anything, and the teal reference cannot show that because it is real.
+  So the same scales on the fake parts of the two stored screen replays, 3 s each: `spoof_screen_close_dark_P0` from
+  3.0 s and `spoof_screen_fullframe_P0` from 4.0 s (the E43 windows), the same detector and face size, the same report.
+  If the replays also rise in V1SE live share with the scale, the E62 result is read as "the scaled frame, not only the
+  distance", and no distance advice may lift a replay (D59, E26).
+
 **The rollback clips, frozen reading (written now, not changed after the clips exist).** First clips of the series:
 `black_top_rollback_P0` and `black_top_rollback_b_P0`. The control's black T-shirt, no cardigan, 25 s: 0 to 5 s at the
 control's distance, about 5 to 17 s rolling the chair straight back until the head looks about half as wide, 17 to 25 s
