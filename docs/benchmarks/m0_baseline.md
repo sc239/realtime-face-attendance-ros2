@@ -3650,3 +3650,132 @@ the fake parts of the two stored replays, 3 s each).
 - What the scaling does not copy: the real optics, sharpness and noise of a farther face (E57 Part B: sharpness moves
   V2), the light falling off with distance, and the replicated border that fills the outer part of the frame and of the
   large V1SE crop. It predicts that the rollback clips will pass V1SE below about 150 px; it does not replace them.
+
+## 7zzzm. The replay at the same width (E63, E64) and the six clips of 2026-12-30 (2026-12-30)
+
+Method and rules: [D106](../decisions.md#d106-the-replay-at-the-same-width-e63-e64-offline-the-frozen-reading-of-replay_black_top_rollback_p0-the-joint-table-the-six-clips-of-2026-12-30-and-the-p1-session-method-fixed-2026-12-30-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoffs-38-and-38a), committed before any run and before any of the six clips was looked at.
+Private scripts `h38_e63.py`, `h38_e64.py`, `h38_clips.py`. Numbers only.
+
+**E63, stored screen replays by face width** (fake parts, `small_then_full` boxes, faces of 85 px or more, per-model
+scores stored by E44b, no model run; 47 s on one CPU, i5-4570, CPU only). Bins with fewer than 60 rows are counted, not
+read.
+
+| replay | bin px | rows | V1SE live % | V2 live % | combined live % | mean face luma | login share % (report) |
+|---|---|---|---|---|---|---|---|
+| `spoof_screen_close_P0` | 85 to 119 | 73 | 0.0 | 1.4 | 0.0 | 144.0 | 0.0 |
+| | 120 to 149 | 72 | 0.0 | 0.0 | 0.0 | 107.7 | 0.0 |
+| | 150 to 169 | 245 | 0.0 | 0.8 | 0.0 | 101.7 | 0.0 |
+| | 170 and more | 182 | 1.6 | 9.3 | 1.6 | 107.6 | 0.0 |
+| `spoof_screen_P0` | 85 to 119 | 48 (under 60) | | | | | |
+| `spoof_screen_fullframe_P0` | 120 to 149 | 45 (under 60) | | | | | |
+| | 150 to 169 | 97 | 56.7 | 52.6 | 55.7 | 122.9 | 88.0 |
+| | 170 and more | 938 | 59.2 | 53.0 | 56.7 | 125.6 | 100.0 |
+| `spoof_screen_close_dark_P0` | 170 and more | 1411 | 9.3 | 37.1 | 15.5 | 78.5 | 100.0 |
+
+- Eligible units (60 rows below 150 px and 60 at 170 px and more): only `spoof_screen_close_P0` (difference -1.6 points).
+  **E63 rule: "no power".** The stored replays do not cover small widths: the full-frame and close dark replays have 45 and
+  0 rows below 150 px. Pooled rows below 150 px that exist: `spoof_screen_P0` 48 rows, combined 35.4 %;
+  `spoof_screen_fullframe_P0` 45 rows, combined 100.0 % (both under 60, not read).
+- Photos, report only: `spoof_photo_P0` (25, 7, 3, 388 rows by bin) and `swap_photo_P0` (0, 7, 430, 151) are combined live
+  in at most 0.5 % of rows in any bin; `spoof_photo_brightness_P0` has one row of 85 px or more.
+- Confounds: a screen at another distance also changes moire, glare and the screen's share of the frame; the widths in one
+  clip come from hand movement.
+
+**E63 Part C, report only, no recommendation.** A face under `min_liveness_face_px` is dropped before the vote
+(`evaluation.votes`, `is_too_far`), as the node does. Real units: login share of the own name by 200 draws at 4.8 fps
+(shipped vote, `small` rows). Replays: rows kept (`small_then_full`, largest face) and the combined live share of those
+rows.
+
+| gate px | real units under 95 % | which, beyond the 8 at 85 px | replays: rows kept, combined live % (close, screen, full-frame, close dark) |
+|---|---|---|---|
+| 85 (shipped) | 8 of 25 | none (the known 8: `sweep_tilt`, the two cardigan-set-up units, the swap real part, the three lens clips, `real_dark_P0`) | 572, 0.5; 48, 35.4; 1080, 58.4; 1411, 15.5 |
+| 100 | 8 of 25 | none | 561, 0.5; 0; 1080, 58.4; 1411, 15.5 |
+| 120 | 8 of 25 | none | 499, 0.6; 0; 1080, 58.4; 1411, 15.5 |
+| 150 | 11 of 25 | `sweep_dim` 81.5 %, `far_upright_2_P0` 0.0 %, `walk_in_P1` 6.5 % | 427, 0.7; 0; 1035, 56.6; 1411, 15.5 |
+
+A gate up to 120 px changes no real unit and removes only `spoof_screen_P0` (48 rows at about 89 px) from the replays;
+the two replays the shipped vote logs (full-frame and close dark) have 45 and 0 rows under 150 px and keep at least 1035 rows at every gate up to 150 px.
+
+**E64, the context in the V1SE crop at a fixed face size** (stored `small_then_full` boxes, the E62 windows, 90 rows each,
+V2 unchanged, V1SE input built as the code builds it; the re-built default input gives the code's V1SE score within 4e-6
+on every row; 90 s on two CPUs).
+
+| unit | default (eff. scale) | A2.0 | A1.5 | B4.0 | B3.2 | K4.0 (report) | K3.2 (report) |
+|---|---|---|---|---|---|---|---|
+| `lens_black_centred_P0` V1SE / combined | 0.0 / 8.9 (2.37) | 8.9 / 40.0 | 2.2 / 23.3 | **100 / 100** | 77.8 / 86.7 | 0.0 / 0.0 | 7.8 / 22.2 |
+| `lens_black_weak_P0` | 2.2 / 2.2 (2.05) | 0.0 / 0.0 | 94.4 / 81.1 | **100 / 100** | 100 / 100 | 0.0 / 0.0 | 0.0 / 0.0 |
+| `lens_teal_weak_P0` (reference) | 100 / 82.2 (2.31) | 94.4 / 77.8 | 7.8 / 11.1 | 100 / 100 | 100 / 96.7 | 0.0 / 0.0 | 0.0 / 0.0 |
+| `spoof_screen_close_dark_P0` 3 to 6 s | 41.1 / 37.8 (2.00) | 53.3 / 45.6 | 8.9 / 14.4 | 100 / **71.1** | 100 / **72.2** | 3.3 / 5.6 | 0.0 / 1.1 |
+| `spoof_screen_fullframe_P0` 4 to 7 s | 80.0 / 62.2 (2.22) | 81.1 / 57.8 | 40.0 / 43.3 | 95.6 / 78.9 | 68.9 / 58.9 | 0.0 / 0.0 | 0.0 / 0.0 |
+
+- Control: the default reproduces E62 at scale 1.0 exactly (0.0, 2.2, 100.0, 41.1, 80.0 %). Valid settings (teal V1SE 90 %
+  or more): A2.0, B4.0, B3.2; **A1.5 is dropped** (teal 7.8 %).
+- Lifting settings: B4.0 and B3.2. At both, the close dark replay's combined share is 33.3 and 34.4 points above its
+  default. **E64 rule: "crop context lifts both".**
+- What the arms show beyond the rule: a tighter valid crop (A2.0) does not lift the black clips; an unclamped crop filled
+  with replicated border lifts everything, real and replay; the same unclamped crop filled with black lifts nothing and
+  breaks the teal reference too. So the lift comes from what fills the outer part of the crop (smeared copies of the
+  frame's edge rows), not from "more of the real scene". E62's shrink filled the frame the same way, so E62 and E64 point
+  at the same input artefact, not at distance.
+
+**The six clips of 2026-12-30.** `ffprobe`: all 640 by 480 at 30 fps, `libx264`; the rollback clips 751 frames (25.0 s),
+the others 451 (15.0 s). `eval_clip run` on every frame with `small` and `full` (the enrolled P0 face set, read-only);
+per-model scores on the `small_then_full` boxes, every frame, largest face of 85 px or more (every frame of every clip has
+one); the code's combined score was reproduced on every row (0 failures). Each clip shows only P0.
+
+E60a (frames at 1.5, 7.5, 13.5 s; rollback clips at 2.5, 5.0, 12.5, 17.0, 22.5 s; private): room W, white wall bright,
+the black office chair centred, no light source visible, face lit evenly, glasses, as in the control. Tops: the rollback
+clips the black T-shirt with its print, no cardigan; `top_light_plain_P0` a plain white crew-neck T-shirt;
+`top_dark_textured_P0` a dark navy T-shirt with light blue horizontal stripes and a collar; `black_top_white_towel_P0` a
+light yellow towel over both shoulders with the black T-shirt visible at the centre below the chin;
+`black_top_patterned_cloth_P0` the striped T-shirt draped round the neck and shoulders, the black T-shirt at the centre.
+All agree with the user's words. Neither cloth covers the region directly below the chin.
+
+| clip | rows | median width | centre x, y | V1SE live % | V2 live % | combined live % | face luma | combined flips per s | login share % (report) |
+|---|---|---|---|---|---|---|---|---|---|
+| control `lens_black_centred_P0` (stored, 2026-12-17) | 451 | 198 | 340, 188 | 0.0 | 60.5 | 2.4 | 77.8 (E60) | | 0.0 |
+| `black_top_rollback_P0` | 751 | 150 | 334, 237 | 71.4 | 77.6 | 80.7 | 63.5 | 5.60 | 100.0 |
+| `black_top_rollback_b_P0` | 751 | 150 | 334, 234 | 94.3 | 94.5 | 96.8 | 61.5 | 1.20 | 100.0 |
+| `top_light_plain_P0` | 451 | 215 | 348, 226 | 100.0 | 100.0 | 100.0 | 60.0 | 0.00 | 96.5 |
+| `top_dark_textured_P0` | 451 | 198 | 352, 240 | 92.2 | 2.2 | 37.9 | 61.6 | 13.20 | 0.5 |
+| `black_top_white_towel_P0` | 451 | 195 | 342, 228 | 100.0 | 100.0 | 100.0 | 61.0 | 0.00 | 100.0 |
+| `black_top_patterned_cloth_P0` | 451 | 214 | 348, 226 | 95.8 | 20.6 | 63.9 | 66.4 | 11.40 | 0.0 |
+
+The rollback takes at the control's distance (report only): first 5 s, `black_top_rollback_P0` 192 px, V1SE 64.7 %,
+combined 68.0 %; `black_top_rollback_b_P0` 215 px, V1SE 98.0 %, combined 98.7 %; both with the face centre at y 232.
+
+**Set-up control (D104): every one of the six clips is "not comparable"** to the control: width and x are within 10 % of
+the control's box width (19.8 px) in all six (for the rollback takes on their first 5 s), but the face centre is 38 to 52 px lower in the frame (y 226 to 240 against 188). The camera or the chair height differs from
+2026-12-17.
+
+**Rollback clips by D105** (bins with at least 60 rows):
+
+| clip | bin px | rows | V1SE live % | V2 live % | combined live % | face luma | flips per s |
+|---|---|---|---|---|---|---|---|
+| `black_top_rollback_P0` | 85 to 119 | 205 | 99.5 | 90.7 | 99.0 | 56.9 | 0.59 |
+| | 120 to 149 | 162 | 66.7 | 98.8 | 97.5 | 58.8 | 1.30 |
+| | 150 to 169 | 85 | 65.9 | 94.1 | 94.1 | 64.2 | 3.09 |
+| | 170 and more | 299 | 56.2 | 52.5 | 55.2 | 70.4 | 11.72 |
+| `black_top_rollback_b_P0` | 85 to 119 | 124 | 100.0 | 100.0 | 100.0 | 57.7 | 0.00 |
+| | 120 to 149 | 250 | 98.8 | 96.0 | 99.2 | 58.9 | 0.41 |
+| | 150 to 169 | 73 | 83.6 | 94.5 | 98.6 | 62.8 | 0.79 |
+| | 170 and more | 304 | 90.8 | 91.1 | 93.1 | 64.9 | 2.23 |
+
+- **Rule: "in between".** Both clips have V1SE at 50 % or more below 150 px, but the 170 and more bin is at 56.2 and 90.8 %,
+  not at most 20 %; neither clip fails at every distance. No clip lacks power.
+- Crossing width: V1SE is at 50 % or more from the first 30 rows on (192 and 214 px), so there is no crossing; the
+  black top passes at the control's distance in this session.
+- Exposure, report only: face luma rises with width in both clips and V1SE falls with it (Spearman over the four bins
+  -1.00 and -0.80; the rule is "at most -0.8", so the exposure alternative is not excluded in either clip; the script's
+  printout missed the second because the value sits on the limit). In a rollback, luma and width move together, so the
+  clip cannot separate them.
+
+**C1 to C4 (D104)**, against the control's whole clip (combined 2.4 %): C1 `top_light_plain_P0` +97.6 points, V1SE 100 %;
+C2 `top_dark_textured_P0` +35.5, 92.2 %; C3 `black_top_white_towel_P0` +97.6, 100 %; `black_top_patterned_cloth_P0`
++61.4, 95.8 %. By the numbers all four meet their rule, but **all four are "not comparable"** by the set-up control, and in
+the same session the black T-shirt alone passes V1SE at the same distance (64.7 and 98.0 %), so none of them can show
+that its top lifts V1SE. C4: no clip. The reading table of D104 is not applied.
+
+Read after the run, not a rule: in this session V1SE passes on every top; what differs between the tops is **V2**. The two
+clips with horizontal stripes on the chest (the striped T-shirt worn, and draped) give V2 2.2 and 20.6 % and are logged in
+0.5 and 0.0 % of draws, while white, the towel and the black top give V2 94 to 100 % and are logged in 96.5 to 100 %.

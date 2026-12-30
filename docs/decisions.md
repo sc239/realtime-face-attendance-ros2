@@ -4015,3 +4015,38 @@ the control's distance, lights on, P1's consent first, files local, deleted on r
 
 **Order.** E63, E64, then the six clips, each after this entry is committed; `black_top_dim_P0`, the replay clip and the
 P1 clips each when the user says it is copied.
+
+**Result E63 (2026-12-30, [log 7zzzm](benchmarks/m0_baseline.md#7zzzm-the-replay-at-the-same-width-e63-e64-and-the-six-clips-of-2026-12-30-2026-12-30)).** **"No power"**: only `spoof_screen_close_P0` is eligible
+(combined 0.0 % below 150 px against 1.6 % at 170 px and more). The two replays the shipped vote logs have 45 and 0 rows
+below 150 px. Part C (report only): gates of 100 and 120 px change no real unit's login share; 150 px puts three more real
+units under 95 % (`sweep_dim`, `far_upright_2_P0`, `walk_in_P1`) and keeps at least 1035 rows of each logged replay.
+
+**Result E64 (same log).** Control exact; A1.5 dropped (teal V1SE 7.8 %). **"Crop context lifts both"**: the unclamped crop
+filled with replicated border (B4.0, B3.2) lifts both black clips to V1SE 78 to 100 % and the close dark replay by 33 and
+34 points combined; a tighter valid crop (A2.0) lifts nothing; a black pad lifts nothing and breaks the teal reference.
+The lift is the replicated fill, the same input artefact as E62's shrink, not distance and not "more real scene".
+
+**Result, the six clips (same log).** All 640 by 480 at 30 fps; the tops agree with the user's words. **Every clip is "not
+comparable" to the control**: the face centre is 38 to 52 px lower in the frame (y 226 to 240 against 188); width and x
+are within tolerance. **Rollback rule: "in between"**: V1SE is 99.5 and 100 % at 85 to 119 px and still 56.2 and 90.8 % at
+170 px and more; at the control's distance (first 5 s) the black T-shirt passes V1SE in 64.7 and 98.0 % of frames, against
+0.0 % on 2026-12-17. Exposure is not excluded (Spearman of face luma against V1SE over the bins -1.00 and -0.80). C1 to C3
+meet their numbers (+35.5 to +97.6 points, V1SE 92 to 100 %) but are not comparable and are not read; C4: no clip.
+
+**Joint table, as far as it can be filled:** real rollback "in between"; replay column "waiting for the replay clip". By
+the row fixed beforehand: no product consequence. What the clips cannot separate: in this session the close black-top
+failure does not occur, so they cannot tell distance from the session's set-up (the face's height in the frame, which sets
+where the face sits in the height-capped V1SE crop, and the light: face luma 61 to 70 against 77.8). What to record next
+(proposal to the reviewer, not frozen): the control repeated today, black T-shirt, the control's distance, with the
+chair or camera adjusted so that the face centre is at about y 188 in the preview, 15 s; and the same with the face at
+y 232 directly after, so that the height is the only change.
+
+**Read after the run, not a rule:** in this session every top passes V1SE and the tops differ in V2. The two clips with
+horizontal stripes on the chest give V2 2.2 and 20.6 % and are logged in 0.5 and 0.0 % of draws; white, the towel and the
+black T-shirt give V2 94 to 100 % and are logged in 96.5 to 100 %. A second way for a real person never to be logged.
+
+**README draft (note 2), revised after the clips, still not in the README:** "One person in a black T-shirt sitting close
+to the camera (face about 200 px wide) was judged not live almost always in one set-up over two days, while a teal top
+in the same session and set-up passed (V1SE 98.7 %); on a third day the same black T-shirt at the same distance, with
+the face lower in the picture, passed. The cause is not yet known." Decision: the README is not changed in this
+handoff; the row of the joint table gives no consequence.
