@@ -439,7 +439,8 @@ In three later clips of the same person in the same spot, a teal sweatshirt inst
 share from 2.7 to 63.9 % (full-size detector), while moving the chair to the centre did not help (0.0 %). Even so, with
 the shipped detector and vote the person was logged in none of the three clips, the teal one included: its frames were
 judged live just often enough (70.6 %) but never with the mean liveness the vote needs. This is supported by one person
-and two clips. A synthetic test points to edges and texture below the face rather than its darkness, and the change
+in one set-up: the three black T-shirt clips that fail are the same person, room and camera on two days, not three
+independent cases. A synthetic test points to edges and texture below the face rather than its darkness, and the change
 that helped the real person (a flat region below the face) also helped a screen replay, so no clothing advice follows
 ([log 7zzc](docs/benchmarks/m0_baseline.md#7zzc-the-lens-clips-clothing-and-chair-position-changed-one-at-a-time-2026-12-17)). With
 `detector_input: small_then_full` (see "Detector input" above) the face is found in all 451 frames, but liveness stays

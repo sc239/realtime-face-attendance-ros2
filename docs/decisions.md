@@ -3837,3 +3837,17 @@ luma.
 
 **Order.** E61, E61b, E62, each after this entry is committed. The clips (rollback first, then `black_top_dim_P0`, then
 D104's series) only after the user says they are copied.
+
+**Result E61 and E61b (2026-12-30, [log 7zzzl](benchmarks/m0_baseline.md#7zzzl-is-it-the-top-or-the-top-at-a-close-distance-e61-e61b-e62-2026-12-30)).** **E61: "no tested feature separates the clusters"** (L 5,
+H 12; nearest beside-head spread AUC 0.083, p 0.006, and face width AUC 0.875, p 0.014; not picked). **E61b: "no tested
+feature separates the close-face units"** (L 5, H 5; no AUC of 1.0 or 0.0). The share of the V1SE crop below the face is
+not larger in the failing units (AUC 0.33 and 0.28). Beside-head luma is low only in `real_dark_P0` (54.9 against 186 to
+219). No measured pixel statistic of the frame carries the black-top effect at a close distance.
+
+**Result E62 (2026-12-30, same log).** Control exact (scale 1.0 gives the stored values), reference holds (teal V1SE
+100 % at every scale). Both black clips go from V1SE 0.0 and 2.2 % to 100 % at every smaller scale (median widths 148 to
+156 px at 0.75, 122 at 0.6, 102 to 104 at 0.5). **Rule: "consistent with distance".** The report-only replay check: the
+close screen replay rises the same way (V1SE 41.1 to 100 %, combined 37.8 to 97.8 % at 0.5); the full-frame replay moves
+less and not monotonically (combined 62.2, 33.7, 57.8, 56.7 %). Read as fixed beforehand: **"the scaled frame, not only
+the distance"**. Decision: no distance advice and no product change from E62; the rollback clips decide (D), and any
+distance hint they support must first be checked against replays at the same width (D59, E26).
