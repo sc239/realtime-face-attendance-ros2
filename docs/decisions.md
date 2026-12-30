@@ -129,6 +129,7 @@ the entry). Numbers and tables are in the [log](benchmarks/m0_baseline.md); the 
 | [D102](#d102-release-preparation-while-the-clips-are-recorded-docs-only-2026-12-29) | Release preparation while the clips are recorded | adopted |
 | [D103](#d103-fixes-after-the-review-of-handoff-35-2026-12-29) | Fixes after the review of handoff 35 | adopted |
 | [D104](#d104-why-are-real-people-judged-not-live-e60a-frames-in-words-e60-offline-features-and-the-frozen-reading-of-the-clothing-series-method-fixed-2026-12-29-before-any-run-or-new-clip-rules-by-the-reviewer) | Why are real people judged not live? | open (E60, clothing series) |
+| [D105](#d105-is-it-the-top-or-the-top-at-a-close-distance-e61-e61b-and-e62-offline-the-frozen-reading-of-the-rollback-clips-and-of-black_top_dim_p0-method-fixed-2026-12-30-before-any-run-or-new-clip-rules-by-the-reviewer-handoffs-37-and-37a) | Is it the top, or the top at a close distance? | open (E61, E62, rollback clips) |
 <!-- index end -->
 
 ## D1. Time-based vote (B8)
@@ -694,6 +695,14 @@ replay of an enrolled person, which today's models already let through, is logge
 
 **Revisit** when B14 is closed (D16 b or a better model), and after the friend clips (other people and a stranger) are
 evaluated with both detector inputs.
+
+**What "the weak camera set-up" is (added 2026-12-30, handoff 37 note 1; the old text stays).** Here and in D18, D20,
+D21, D23 and the logs, "the weak camera set-up" names the two clips `real_cardigan_P0` and `real_nocardigan_P0`
+(2026-12-15 evening) as if they came from a set-up of their own. The frames (E60a, D104) show it is room W with the chair
+where `lens_black_weak_P0` has it: the set-up of the lens clips, recorded two days earlier. The real part of
+`swap_photo_P0` is the same set-up too. The two clips differ from `lens_black_weak_P0` by the striped cardigan
+(`real_cardigan_P0`) and by nothing visible (`real_nocardigan_P0`). Read every "weak camera set-up" as "the lens set-up of
+`lens_black_weak_P0`, two days earlier".
 
 ## D18. How the liveness experiments E16 to E18 are run and judged
 
@@ -3673,3 +3682,150 @@ contrast on V1SE: "distance matters with the black top" if the V1SE live share b
 30 points above the share at 170 px and more; "not distance" if the two differ by under 10 points; otherwise "in
 between". It answers the one question E58 could not: the black-top clips have no small faces.
 
+
+**After the review of handoff 36 (added 2026-12-30, handoffs 37 and 37a; the rule outcomes above stay).**
+- **R1 could not see a cluster (note 3).** A feature that is a perfect indicator of 3 units out of 25 gives a Spearman
+  rho of at most about 0.56 against a share that is low in exactly those units, and 5 of 25 about 0.69, before ties. So
+  "no feature reaches 0.6" does **not** mean "nothing separates the low units". R4 stays as the rule's output; the right
+  question (how well a feature separates the low units from the rest) is E61 in D105.
+- **R3, both ratios (note 2).** Face luma, group means: the two black-top clips 73.2, `lens_teal_weak_P0` 71.4, the three
+  P1 clips 48.5 (the two of room W 43.5). Black to teal **1.03**, black to grey **1.51** (1.68 with the two room W P1 clips
+  only). The ratios 1.36 and 1.77 of handoff 37 do not come from these group means; 1.77 is the control alone (77.8)
+  against `enroll_P1` (44.0). R3 stays "not" (no overlap failed anyway). Not true either: "the three black-top clips have
+  the brightest faces"; `lens_teal_weak_P0` (71.4) is brighter than `real_nocardigan_P0` (67.2) and `lens_black_weak_P0`
+  (68.6), and `sweep_dim` (81.3, the same black T-shirt, V1SE 80.0 %) is the brightest of the 25. A weak exposure signal is
+  still possible; the rollback clips report face luma by width bin (D105).
+- **One person, one set-up, two sessions (note 6).** The three black-top clips (`real_nocardigan_P0`,
+  `lens_black_weak_P0`, `lens_black_centred_P0`) are one person in one room with one camera, recorded on 2026-12-15 and
+  2026-12-17; the chair is centred in one of them. They are not three independent observations of "black tops".
+- **`sweep_tilt` stays unexplained (note 7).** Its V2 fails more (8.0 %) than its V1SE (42.1 %); the same black T-shirt
+  in the same session passes V1SE in `sweep_dim` (80.0 %). It is a different mechanism from the close black-top clips
+  and is not explained by the top.
+- **The proposed `black_top_rollback_P0` rule above is superseded** by D105 (two takes of 25 s, width bins, "no power").
+
+## D105. Is it the top, or the top at a close distance? (E61, E61b and E62 offline; the frozen reading of the rollback clips and of `black_top_dim_P0`; method fixed 2026-12-30 before any run or new clip; rules by the reviewer, handoffs 37 and 37a)
+
+**Context.** D104 left the cause of the close black-top failures open. Read from the E60 table (log 7zzzk), V1SE live
+share by top and face width (median of the E60 rows), room W unless named:
+
+| top | units | median width px | V1SE live % |
+|---|---|---|---|
+| black T-shirt | `real_nocardigan_P0`, `lens_black_centred_P0`, `lens_black_weak_P0` | 192, 198, 205 | 0.0, 0.0, 0.7 |
+| striped cardigan over the black T-shirt | `swap_photo_P0` real part, `real_cardigan_P0` | 172, 193 | 29.2, 26.5 |
+| the same cardigan over the same T-shirt | `sweep_lossless`, `far_upright_P0`, `accessories_P0`, `pose_grid_P0` | 108, 130, 166, 167 | 99.8, 100, 99.2, 100 |
+| black T-shirt (user, 2026-12-30) | `sweep_dim` (daylight, face luma 81.3), `sweep_tilt` | 126, 118 | 80.0, 42.1 |
+| black patterned T-shirt, the window room | `far_upright_3_backlight_P0`, `tilt_backlight_P0`, `backlight_P0` | 107, 110, 134 | 100, 99.2, 97.5 |
+| the cardigan over the black T-shirt, control's position, room dark | `real_dark_P0` | 192 | 99.5 |
+| teal | `lens_teal_weak_P0` | 198 | 98.7 |
+| grey hoodie, P1 | `enroll_P1`, `walk_in_P1` | 201, 137 | 100, 96.1 |
+
+Correction to handoff 37 (dated here, D104 not edited): `sweep_dim` is not dim. E60a found daylight, a bright wall and
+the brightest face of the 25 (luma 81.3); its name comes from an earlier plan. The explanation "(L) the dim light of
+`sweep_dim`" is withdrawn (handoff 37a). The failure is so far seen only with faces of 170 px and more in the lit room W.
+
+**Explanations under test.**
+- **(T) the top at every distance:** then clothing is the cause and distance advice is useless.
+- **(D) the top at a close distance:** the V1SE crop (scale 4) is capped by the frame height from about 120 px (log
+  7zc) and both crops from about 170 px (log 7zp; `effective_scale` in `liveness.py`; handoff 37a said V1SE from 170 px,
+  which the logs do not support), so a close face's crop is pushed inside the frame and holds a larger share of chest;
+  then a close black-top user is at risk and a farther chair helps.
+- **(R) the lighting and background of the close black-top clips:** `real_dark_P0` passes at the same distance and
+  chair. Its light came only from the user's three monitors in front (all room lights off, at night; user, 2026-12-30),
+  so it is frontal, from screens and cool, the wall behind is dark (beside-head luma 54.9 against 135 to 220 in every
+  other unit) and the face is dark (32.4). `real_dark_P0` alone cannot separate the bright wall, the light's direction
+  and colour, and the face's brightness. E60a's "no light source visible" is true of that frame and false of the scene.
+  (D) and (R) are not exclusive.
+- Also from the user (2026-12-30, a statement, not a measurement): `sweep_dim` and `sweep_tilt` are the same black
+  T-shirt as the control; the print looks different only because of the distance.
+
+**E61, which feature separates the low units from the rest (stored rows, no model, cap 20 minutes, 1 CPU).** Private
+script `h37_e61.py`.
+- Units: room W, from the E60a table, leaving out `far_upright_P1` (another room), `real_dark_P0` (high V1SE for a
+  detector reason, handoff 37) and, mine, `sweep_stream` (the same recording as `sweep_lossless`, compressed: not a unit
+  of its own here). 18 units. **L** (V1SE live under 30 %): `real_nocardigan_P0`, `lens_black_centred_P0`,
+  `lens_black_weak_P0`, `real_cardigan_P0`, `swap_photo_P0` real part (5). **H** (75 % or more): `sweep_lossless`,
+  `sweep_dim`, `far_upright_P0`, `pose_grid_P0`, `accessories_P0`, the four S3 tilt clips, `lens_teal_weak_P0`,
+  `enroll_P1`, `walk_in_P1` (12). In neither: `sweep_tilt` (42.1 %).
+- Features: the 11 of E60 (face, below, beside times mean luma, luma spread, edge density; below-face saturation; face
+  blown-out share), the median face width, and the median share of the V1SE crop below the face box. The crop share is
+  computed per stored E60 row with the code's own functions (`to_model_frame` box scaling to 360 by 480, then
+  `expanded_crop_box` at scale 4): rows of the crop below the box bottom over the crop's rows. Report only, not in the
+  rule: the median effective V1SE scale.
+- Statistic: AUC = the share of (L, H) pairs with the L value above the H value, ties counted half. Exact two-sided
+  permutation p over all C(17, 5) = 6188 assignments of 5 of the 17 units to L: the share of assignments with
+  |AUC - 0.5| at least the observed one.
+- **Rule (fixed).** A feature "separates" if AUC is 0.95 or more (or 0.05 or less) with exact p at most 0.01. Every such
+  feature is reported, with n of L and H. If none: "no tested feature separates the clusters". If face width separates,
+  it is said plainly with: it separates the units; the within-clip rollback test decides whether it causes the effect.
+  With 13 features at p 0.01, about 0.13 spurious passes are expected; said with the result.
+- Confounds: few sessions; L is one person in one set-up over two sessions.
+
+**E61b, the close-face units (stored rows, 10 minutes, handoff 37a).** Units with a median width of 165 px or more.
+**L**: `real_nocardigan_P0`, `lens_black_centred_P0`, `lens_black_weak_P0`, `real_cardigan_P0`, `swap_photo_P0` real part
+(V1SE under 30 %). **H**: `lens_teal_weak_P0`, `enroll_P1`, `real_dark_P0`, `pose_grid_P0`, `accessories_P0` (99 % or
+more). Features: the 11 of E60; the median width and the crop share as in E61 (report next to them). Exact AUC and
+two-sided p over all 252 assignments. **Rule (fixed):** a feature "separates the close-face units" only with AUC 1.0 or
+0.0 (p 2/252, about 0.008). Every such feature is reported; if none, it is said plainly; a near miss is not picked. No
+"top is black" feature is added. The beside-head luma (R) is printed next to each result. With 13 features, chance alone
+gives a perfect split in about 10 % of such runs; said with the result.
+
+**E62, does a black clip recover when the frame is scaled down (synthetic, re-scored, cap 20 minutes, 2 CPUs).**
+Private script `h37_e62.py`.
+- Clips: `lens_black_centred_P0` and `lens_black_weak_P0`; reference `lens_teal_weak_P0`. The first 3 s (frames with
+  t under 3.0 s, 90 frames).
+- Change: the whole frame scaled about the centre of that frame's stored largest `small_then_full` face by 1.0, 0.75,
+  0.6 and 0.5, borders replicated, frame size unchanged (the `geo` function of E56, D90). A frame with no stored face is
+  skipped and counted.
+- Then re-detected with `small_then_full` at 0.6 (as E56), largest face of 85 px or more, both models.
+- Per clip and scale: frames with a face of 85 px or more, median face width, V1SE, V2 and combined live shares.
+- **Control (mine):** at scale 1.0 each clip's V1SE and combined live shares must be within 5 points of the stored E44
+  rows of the same frames (V1SE 0 % on the black clips); otherwise E62 is "void, control fails".
+- **Reference:** `lens_teal_weak_P0` V1SE must stay at 90 % or more at every scale; otherwise the scaling itself breaks
+  V1SE and E62 is void for everything, said so.
+- **Rule (fixed).** A scale "qualifies" for a black clip if its median face width is between 85 and 130 px; two scales
+  may qualify (mine: the rule must then hold at each). "Consistent with distance" if at every qualifying scale V1SE
+  live share is at least 50 % in **both** black clips and the reference holds. "Not" if it is under 20 % in both at every
+  qualifying scale. Otherwise "in between", with the numbers. A clip with no qualifying scale gives no reading.
+- What a synthetic scale does not copy: the real optics, sharpness and noise of a farther face (E57 Part B: sharpness
+  moves V2), the light falling off with distance, and the replicated border, which fills the outer part of the frame and
+  so of a large crop. It is a prediction for the rollback clips, not a replacement.
+
+**The rollback clips, frozen reading (written now, not changed after the clips exist).** First clips of the series:
+`black_top_rollback_P0` and `black_top_rollback_b_P0`. The control's black T-shirt, no cardigan, 25 s: 0 to 5 s at the
+control's distance, about 5 to 17 s rolling the chair straight back until the head looks about half as wide, 17 to 25 s
+still; the second take rolls more slowly. Evaluated as D55: `eval_clip run` on every frame with `small` and `full`,
+per-model scores, set-up controls first, E60a frames at 10, 50 and 90 % plus the start and the end of the roll.
+- Measure per clip and face-width bin (85 to 119, 120 to 149, 150 to 169, 170 and more; a bin counts with at least 60
+  rows): rows, V1SE, V2 and combined live shares, mean face luma, flips per second of the combined verdict.
+- **Rule (fixed).** "Distance matters for the black top" if in **both** clips V1SE live share is at least 50 % in at
+  least one bin below 150 px and at most 20 % in the 170 and more bin. "The black top fails at every distance" if V1SE
+  is under 20 % in every bin with at least 60 rows in both clips. "In between" otherwise, with the bins named. A clip
+  with no bin below 150 px of 60 rows (not rolled far enough) is **"no power"**, not "not".
+- Report only: the width at which V1SE crosses 50 % in each clip, as the width of the first 30 consecutive rows (by
+  time) in which at least 50 % have V1SE live. Face luma by bin; if V1SE live share falls with rising face luma across
+  the bins of a clip (Spearman at most -0.8 over the bins), the exposure alternative is not excluded, said so.
+- **Product consequences, stated now.** "Distance matters": the README clothing sentence is rewritten with the case (one
+  person, one set-up, two sessions, the clips named); a hint for users (sit farther than about the width found) is
+  proposed to the owner; an enrolment-time or live "too close" hint is a roadmap proposal, not built. D8 rejected a
+  "too close" state for another reason (the lost close faces were weak detections, not cut-off faces); that reason does
+  not bear on liveness. "At every distance": C1 to C4 of D104 decide and no distance advice is given. "In between": say
+  what the clips cannot separate and what to record next.
+- C1 to C4 of D104 stay for the other clips. The proposed rollback rule of D104 (30 s, one take) is superseded by this one.
+
+**`black_top_dim_P0`, frozen reading (handoff 37a; added to the series).** The control's black T-shirt, no cardigan, the
+control's position and distance, 15 s, recorded as `real_dark_P0` was: at night, room lights off, the three monitors on.
+If the face is too bright or too dark, the user changes the monitor brightness, not the position. E60a reports its face
+luma.
+- **Rule (fixed).** "(R) holds" if V1SE live share is at least 50 % and the combined live share at least 20 points above
+  `lens_black_centred_P0` (2.4 % over every face, E60). "(R) does not hold" if V1SE is under 20 %. "In between" otherwise.
+- Comparability: if the median face luma is outside 25 to 45 (`real_dark_P0` 32.4), the clip is "not comparable to
+  `real_dark_P0`", said so, and kept.
+- Readings stated now: a pass means the lighting of the lit room is part of the cause; a failure means `real_dark_P0`
+  passes because of the cardigan or the detector, and (R) is not supported; in between, the clip does not separate them
+  and the face luma and beside-head luma are reported.
+- **Optional, the user decides, not frozen:** `black_top_lamp_dim_P0`, the same with a desk lamp in front and the
+  monitors off (the light source changed, the background still dark), only if `black_top_dim_P0` passes. Its question:
+  is it the bright wall behind the head or the light falling on the face? Nothing is run until the clip exists.
+
+**Order.** E61, E61b, E62, each after this entry is committed. The clips (rollback first, then `black_top_dim_P0`, then
+D104's series) only after the user says they are copied.
