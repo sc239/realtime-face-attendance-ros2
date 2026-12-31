@@ -132,6 +132,7 @@ the entry). Numbers and tables are in the [log](benchmarks/m0_baseline.md); the 
 | [D105](#d105-is-it-the-top-or-the-top-at-a-close-distance-e61-e61b-and-e62-offline-the-frozen-reading-of-the-rollback-clips-and-of-black_top_dim_p0-method-fixed-2026-12-30-before-any-run-or-new-clip-rules-by-the-reviewer-handoffs-37-and-37a) | Is it the top, or the top at a close distance? | open (E61, E62, rollback clips) |
 | [D106](#d106-the-replay-at-the-same-width-e63-e64-offline-the-frozen-reading-of-replay_black_top_rollback_p0-the-joint-table-the-six-clips-of-2026-12-30-and-the-p1-session-method-fixed-2026-12-30-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoffs-38-and-38a) | The replay at the same width | open (E63, E64, replay clip, P1) |
 | [D107](#d107-the-borderline-and-the-stripes-e65-e66-offline-the-v1se-crop-at-close-range-the-frozen-readings-of-the-same-day-control-pair-the-stripe-clips-and-the-p1-stripe-clip-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-39) | The borderline and the stripes | open (E65, E66, control pair, stripes) |
+| [D108](#d108-the-same-day-control-pair-and-the-stripe-repeat-sets-a-and-b-of-d107-a-light-deviation-stated-before-any-clip-is-looked-at-method-fixed-2026-12-31-rules-by-the-reviewer-handoff-39-and-by-the-user) | The same-day control pair and the stripe repeat | open (control pair, stripe repeat) |
 <!-- index end -->
 
 ## D1. Time-based vote (B8)
@@ -4233,3 +4234,56 @@ towel stayed.
 it was: two clips of one session, read after the run. Set B (`top_striped_navy_P0`, `top_plain_dark_P0`) and Set C
 (`top_striped_navy_P1`) are the tests that can confirm it; Set A decides the close black-top question. No new offline
 test of the stripes is added before Set B: another fill would repeat the artefact lesson of E62 and E64.
+
+## D108. The same-day control pair and the stripe repeat (Sets A and B of D107; a light deviation stated before any clip is looked at; method fixed 2026-12-31; rules by the reviewer, handoff 39, and by the user)
+
+**Context and deviation (the user, 2026-12-31, before any clip is looked at).** The user recorded four clips:
+`control_y188_P0`, `control_y232_P0`, `control_y188_b_P0` (Set A) and `top_striped_navy_P0` (Set B), in daytime in their
+room, room lights off, a window on their left so that the left side of the face is slightly lit. **This is not the
+light of the control** (`lens_black_centred_P0`, 2026-12-17 evening, room lights on), which D107 asked Set A to match.
+The light of `top_dark_textured_P0` (2026-12-30) was not stated by the user and is not inferred. `top_plain_dark_P0` was
+not recorded; `top_striped_navy_rollback_P0` was not recorded (the user names four clips).
+
+**Steps, every clip, in order.** `ffprobe` (codec, size, rate, frames, duration; a clip that is not 640 by 480 at 30 fps is
+named and kept); E60a frames at 1.5, 7.5 and 13.5 s, described with the fixed vocabulary of D104 (the top against the
+user's words, the light against the user's words); `eval_clip run` with `small` and with `full` (the enrolled P0 face
+set, read-only; the console log mapped to P0); per-model scores on the `small_then_full` boxes, every frame, the largest
+face (detector 0.6 or more) of 85 px or more. Per clip: rows, median width, median box centre (x, y), V1SE, V2 and combined
+live shares, the 200-draw login share as report only (shipped vote, `small` rows), and, as the user asks, **face luma**
+(mean grey level inside the box, every row) and **beside-head luma** (E60's feature: the two bands 1.2 to 2.5 face widths
+left and right of the face centre at the box's rows, median over every 3rd row), with the image-left and image-right
+bands also given apart. The control's face and beside-head luma come from its stored E60 rows.
+
+**Set A, validity and reading window (D107, with the user's addition of 2026-12-31).** Valid: median box centre y within
+10 px of the clip's target (188 or 232) and median width within 10 % of 198 px (178.2 to 217.8 px). Applied to the whole
+clip and to the frames from 3.0 s on; both reported. Valid on the whole clip: read on the whole clip, the 3.0 s numbers
+report only. Not valid on the whole clip and valid from 3.0 s: read from 3.0 s, said in the report's first line. Not
+valid either way: "not comparable", kept, repeat asked.
+- **Rule (frozen in D107), V1SE live share of the read rows.** "Face position matters": both y 188 clips at 30 % or less
+  and the y 232 clip at 70 % or more. "Not reproduced": all three at 70 % or more. "Reproduces at any position": all three
+  at 30 % or less. Otherwise "unstable", with the numbers, the first 5 s against the last 10 s of each clip (said when the
+  first 5 s include the settling seconds), V2 and combined beside them.
+- **Consequences, with the light deviation.** The three clips share one sitting and one light, so a contrast between
+  them (A, B, A) is not confounded by the light; any comparison with 2026-12-17 is. Hence:
+  - "Face position matters": the D107 consequence applies (README sentence; a fixed V1SE input rule when the crop is
+    clamped, as a roadmap proposal, not built), with the light of these clips stated beside it.
+  - "Not reproduced": **the consequence is not applied** (the user's instruction). It is written as a proposal to the
+    reviewer: the investigation is not closed, `black_top_dim_P0` stays on hold, the clothing sentence is not changed.
+  - "Reproduces at any position": the failure occurs even in a different light; `black_top_dim_P0` at this set-up is
+    proposed to the user (they record it), its D105 rule with this pair as its control.
+  - "Unstable" or "not comparable": said, no consequence.
+
+**Set B.** `top_striped_navy_P0`, the same navy striped T-shirt as `top_dark_textured_P0` (the user), so a true repeat
+of the top. Set-up control as D106: median box centre (x, y) and width each within 10 % of the median width of
+`top_dark_textured_P0`; "not comparable" is said and the clip is not read by the rule. The light differs from or is not
+known to match 2026-12-30 (stated; the luma of both is given).
+- **Rule (frozen in D107).** "Replicates" if V2 live is 30 % or less; "does not" if 70 % or more; otherwise "in between".
+- `top_plain_dark_P0`: **"no clip"**; the rule "the stripes, not the darkness" is not applied. The black T-shirt of Set A
+  is not used in its place (another position and a separate rule).
+- `top_striped_navy_rollback_P0`: not recorded, no reading.
+
+**Report and pack.** One report with Set A and Set B in separate sections, and one pack, `result_pack_1231b` (A15, C15,
+D15): numbers only, no image, no embedding, no per-image label, no names.
+
+**Prediction (not a rule).** Set A: "not reproduced" or "unstable" (D107). Set B: "replicates" (V2 2.2 % on 2026-12-30),
+moderate confidence, the light being the main risk.
