@@ -134,6 +134,7 @@ the entry). Numbers and tables are in the [log](benchmarks/m0_baseline.md); the 
 | [D107](#d107-the-borderline-and-the-stripes-e65-e66-offline-the-v1se-crop-at-close-range-the-frozen-readings-of-the-same-day-control-pair-the-stripe-clips-and-the-p1-stripe-clip-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-39) | The borderline and the stripes | open (E65, E66, control pair, stripes) |
 | [D108](#d108-the-same-day-control-pair-and-the-stripe-repeat-sets-a-and-b-of-d107-a-light-deviation-stated-before-any-clip-is-looked-at-method-fixed-2026-12-31-rules-by-the-reviewer-handoff-39-and-by-the-user) | The same-day control pair and the stripe repeat | open (control pair not reproduced in daylight; stripe repeat not comparable) |
 | [D109](#d109-the-evening-control-e67-e68-offline-the-post-hoc-stripe-contrast-the-frozen-readings-of-sets-d1-and-d2-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-40) | The evening control | open (E67 confirmed; evening clips) |
+| [D110](#d110-a-colour-cast-alone-and-the-stripes-beside-a-black-clip-in-one-daylight-sitting-e69-offline-the-frozen-reading-of-set-d2-day-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-40a) | A colour cast alone, and the stripes beside a black clip in one daylight sitting | open (E69 no; Set D2-day clips not yet on the machine) |
 <!-- index end -->
 
 ## D1. Time-based vote (B8)
@@ -4453,3 +4454,86 @@ be set beside both.
 
 **Decisions.** No product, parameter or README change. The limitations sentence stays a draft. Sets D1 and D2 are read
 when the user says they are copied.
+
+## D110. A colour cast alone, and the stripes beside a black clip in one daylight sitting (E69 offline; the frozen reading of Set D2-day; method fixed 2026-12-31 before any run or new clip is looked at; rules by the reviewer, handoff 40a)
+
+**Context.** E67 confirmed the 2026-12-17 failure under today's code. E68 showed the control as the odd row in colour at
+equal face brightness (face red over blue 1.08 against 1.32 to 1.40). E69 asks, synthetically and with controls,
+whether a colour cast alone moves V1SE. It is the only image-edit test allowed (lessons 46, 51, 53, 55); the evening
+clips stay the deciding evidence. Set D2-day replaces Set D2 of D109.
+
+**What the user said (2026-12-31, before I looked at any of these clips).** Two clips copied: `black_y240_P0` (black
+T-shirt with print, no cardigan, first) and `top_striped_navy_b_P0` (navy striped T-shirt, second). `top_plain_dark_P0`
+was not recorded: the user has no plain dark top, so its rule reads "no clip". Recorded in the afternoon before 16:25,
+the user's room, room lights off, daylight from the window on their left, same chair, one sitting, the nose bridge on
+a green preview line at y 240. Two things stated, not adjusted: the line marks the nose bridge while the rule measures
+the box centre, and the user did not say they were on the line from about 3 s, so (D109) the 3.0 s window is not
+used as a reading window; its numbers are report only. The striped clip was not repeated in the evening
+(`top_striped_navy_c_P0` does not exist).
+
+**E69, does a colour cast alone move V1SE? (offline, first; cap 15 minutes an arm, 2 CPUs).** Private script
+`h40a_e69.py`; outputs `/out/h40a/`.
+- **Clips and boxes.** `lens_black_centred_P0` (E67's fresh boxes) and `control_y188_P0` (D108's boxes), the first 15 s,
+  every frame. Replay control `spoof_screen_close_P0`: its fake part starts at 8.0 s (D62's attack window), so the 15 s
+  from 8.0 to 23.0 s are used, with its stored `small_then_full` boxes (`attack_material`); a deviation from "the first
+  15 s", said here. The largest face (detector 0.6 or more) of 85 px or more, as in D108's loop.
+- **Edit.** Applied to the full BGR frame before `score_models` builds the model inputs; the boxes stay those of the
+  unedited frame (the edit acts on the liveness input only). In float: red (or green, for Control G) times `g`, then
+  all three channels times `k`, clipped to 0 to 255 and rounded to 8 bits. Per clip and arm, `g` and `k` are found on
+  every 10th row (three rounds: `g` from the measured median face red over blue against the target, `k` from the
+  measured median face grey against the unedited one), then fixed for the whole arm. Every arm reports the achieved
+  median face red over blue and the change of the median face grey (it must stay within 1.0; otherwise the arm is
+  named and not read).
+  - **Arm R+** on `lens_black_centred_P0`: face red over blue from 1.08 to about 1.35.
+  - **Arm R-** on `control_y188_P0`: from 1.39 to about 1.08.
+  - **Control I** on each clip: `g` = 1.0, `k` = 1.0, the same pipeline (float, clip, round). It must give the clip's
+    own V1SE live share within 5 points (E67 0.0 %, D108 100.0 %); otherwise E69 is void.
+  - **Control G** on each clip: the same `g` as that clip's red arm, applied to green, with `k` found so the face grey
+    is kept.
+  - **Replay:** Arm R+ with the same `g` as on the 17 Dec clip and its own `k`, and its own Control I; report only.
+- **Rule (fixed), V1SE live share, changes against each clip's Control I.** "A red-over-blue cast moves V1SE": Arm R+
+  lifts the 17 Dec clip to 70 % or more and Arm R- drops the 31 Dec clip to 30 % or less, both Controls I valid, and
+  Control G moves each clip by less than 15 points. "One way only": exactly one of the two moves as stated (with
+  Controls I valid and Control G under 15 points for that clip). "No": neither arm moves its clip by 30 points or more.
+  "Void": a Control I fails. Otherwise "in between", with the numbers. V2 and combined are given beside V1SE.
+- **Consequence.** None on the product. "Moves V1SE": the evening clips' face red over blue is reported first (E68
+  features) and a candidate question, not a fix, goes to the reviewer. A replay lifted by Arm R+ (V1SE or combined up
+  30 points or more) is said in the first line.
+- **Prediction Q29 (before the run).** "No", low confidence (about 50 %). A channel gain on the whole frame is a small
+  change next to the light level, noise and contrast the camera produced that evening, and V1SE sees a crop four times
+  the face; but the two models were trained on faces under mixed lighting, so a red shift may matter more than I think.
+  "One way only" with R- dropping the 31 Dec clip is my second guess.
+
+**Set D2-day, the stripes beside a black clip in one daylight sitting (rules of handoff 40a, frozen now).**
+- **Steps.** D108's (ffprobe; E60a frames at 1.5, 7.5 and 13.5 s in the fixed vocabulary; `eval_clip` with `small` and
+  `full`; per-model scores on the `small_then_full` boxes, every frame; face and beside-head luma, the image-left and
+  image-right bands; the login share, report only), plus E68's features per clip. Private script `h40a_d2.py`.
+- **One box for every clip.** Median centre x within 19.8 px of 352, median centre y within 19.8 px of 240, median width
+  within 19.8 px of 198; outside: "not comparable", kept, repeat asked. Whole clip read; the numbers from 3.0 s on are
+  report only (above).
+- **First line of the report, whatever else:** if `black_y240_P0` has V1SE live 30 % or less, it is said, because it
+  would be the December failure in daylight.
+- **Rule for the striped clip.** "Replicates" if V2 live is 30 % or less; "does not" if 70 % or more; otherwise "in
+  between".
+- **Within-sitting contrast (only if both clips are valid).** "The striped top lowers V2": the black clip's V2 live 70 %
+  or more and the striped one's 30 % or less. "No difference": both 70 % or more or both 30 % or less. Otherwise "in
+  between".
+- **Plain dark top.** "No clip"; "the stripes, not the darkness" is not tested.
+- **Consequence.** None on the product. The results only strengthen or weaken the limitations sentence of D109; the
+  owner decides the wording.
+- **Prediction Q30 (before any of these clips is looked at).** "The striped top lowers V2", moderate confidence (about
+  65 %): in the 31 Dec sitting the black T-shirt gave V2 98.2 to 99.3 % and the striped one 11.8 %, and the striped one
+  gave 2.2 % on 30 Dec at this height. The risk is "in between" for the striped clip (V2 between 30 and 70 %), since its
+  V2 rose over the 31 Dec clip (6.0 % in the first 5 s, 14.6 % in the last 10 s).
+
+**Order and pack.** This entry first. Then E69, then Set D2-day. Pack `result_pack_1231d` (A17, C17, D17) for both;
+Set D1 later in its own pack. Numbers only: no image, no embedding, no per-image label, no names.
+
+**Result E69 (2026-12-31, [log 7zzzq](benchmarks/m0_baseline.md#7zzzq-a-colour-cast-alone-e69-2026-12-31)).** **"No".** Arm R+ (face red over blue 1.08 to 1.35, face grey kept within
+0.02) lifts V1SE on the 17 Dec clip from 0.0 to 22.0 %; Arm R- (1.39 to 1.08) leaves the 31 Dec clip at 92.2 % (from
+100.0). Neither moves by 30 points. Controls I valid (0.0 and 100.0 %). Q29 was right. Report only, not read: on the 17 Dec
+clip Arm R+ lifts V2 from 60.7 to 95.3 % and combined from 2.4 to 73.3 %, but Control G lifts V2 too (87.6 %, combined
+38.7 %), so a channel change of this size moves V2 whichever channel it is; on the 31 Dec clip Control G lowers V1SE by
+20.9 points. The replay is not lifted (V1SE 0.7 %, combined 0.7 to 0.0 %). Consequence: none; the red over blue of the
+evening clips is reported with E68's features as planned, not first.
+
