@@ -131,6 +131,7 @@ the entry). Numbers and tables are in the [log](benchmarks/m0_baseline.md); the 
 | [D104](#d104-why-are-real-people-judged-not-live-e60a-frames-in-words-e60-offline-features-and-the-frozen-reading-of-the-clothing-series-method-fixed-2026-12-29-before-any-run-or-new-clip-rules-by-the-reviewer) | Why are real people judged not live? | open (E60, clothing series) |
 | [D105](#d105-is-it-the-top-or-the-top-at-a-close-distance-e61-e61b-and-e62-offline-the-frozen-reading-of-the-rollback-clips-and-of-black_top_dim_p0-method-fixed-2026-12-30-before-any-run-or-new-clip-rules-by-the-reviewer-handoffs-37-and-37a) | Is it the top, or the top at a close distance? | open (E61, E62, rollback clips) |
 | [D106](#d106-the-replay-at-the-same-width-e63-e64-offline-the-frozen-reading-of-replay_black_top_rollback_p0-the-joint-table-the-six-clips-of-2026-12-30-and-the-p1-session-method-fixed-2026-12-30-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoffs-38-and-38a) | The replay at the same width | open (E63, E64, replay clip, P1) |
+| [D107](#d107-the-borderline-and-the-stripes-e65-e66-offline-the-v1se-crop-at-close-range-the-frozen-readings-of-the-same-day-control-pair-the-stripe-clips-and-the-p1-stripe-clip-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-39) | The borderline and the stripes | open (E65, E66, control pair, stripes) |
 <!-- index end -->
 
 ## D1. Time-based vote (B8)
@@ -3860,6 +3861,12 @@ less and not monotonically (combined 62.2, 33.7, 57.8, 56.7 %). Read as fixed be
 the distance"**. Decision: no distance advice and no product change from E62; the rollback clips decide (D), and any
 distance hint they support must first be checked against replays at the same width (D59, E26).
 
+**E62 superseded (added 2026-12-31, handoff 39 note 1; the paragraphs above stay as written).** E64 (D106) showed that
+an input built with a replicated-border fill lifts every clip it was tried on (both black clips, the teal reference and
+both replays), while a black fill lifts nothing and breaks the teal reference. E62's shrunk frames are filled the same
+way, so E62's reading "consistent with distance" and the replay reading "the scaled frame, not only the distance" are
+both superseded: E62 is an input artefact, and no inference on distance or on replays at small widths is drawn from it.
+
 ## D106. The replay at the same width (E63, E64 offline; the frozen reading of `replay_black_top_rollback_P0`, the joint table, the six clips of 2026-12-30 and the P1 session; method fixed 2026-12-30 before any run or new clip is looked at; rules by the reviewer, handoffs 38 and 38a)
 
 **Context.** D105 found that a synthetic shrink lifts the close black clips (V1SE 0 to 100 %) and also a stored close
@@ -4050,3 +4057,168 @@ to the camera (face about 200 px wide) was judged not live almost always in one 
 in the same session and set-up passed (V1SE 98.7 %); on a third day the same black T-shirt at the same distance, with
 the face lower in the picture, passed. The cause is not yet known." Decision: the README is not changed in this
 handoff; the row of the joint table gives no consequence.
+
+**E62 superseded (added 2026-12-31, handoff 39 note 1; the paragraphs above stay as written).** The context of this entry
+cites E62's lift of a stored close screen replay (37.8 to 97.8 % combined at about 118 px) as a reason to fear replays at
+small widths. E64 above shows that lift is the replicated fill, an input artefact; E62 says nothing about distance or
+about replays at small widths. The replay question at small widths is open, not alarming: E63 has no power, and
+`replay_black_top_rollback_P0` is still its only real test.
+
+## D107. The borderline and the stripes (E65, E66 offline; the V1SE crop at close range; the frozen readings of the same-day control pair, the stripe clips and the P1 stripe clip; method fixed 2026-12-31 before any run or new clip is looked at; rules by the reviewer, handoff 39)
+
+**Context.** D106 found that the close black-top failure of 2026-12-15 and 2026-12-17 did not occur on 2026-12-30 (V1SE
+64.7 and 98.0 % at 192 and 215 px, against 0.0 %), with the face 38 to 52 px lower in the picture; that E64's lift is a
+fill artefact; and, read after the run, that the two tops with horizontal stripes gave V2 2.2 and 20.6 % while the plain
+tops of the same session gave 94 to 100 %. Two questions now: is the close black-top failure a set-up effect (Set A), and
+do stripes below the face make V2 fail (E65, E66, Set B, Set C).
+
+**Note 3, the crop at close range, from the code (numbers only).** `to_model_frame` squashes the 640 by 480 frame to 360
+by 480 (box width times 0.5625, height unchanged); `expanded_crop_box` grows the box by
+`effective_scale = min(479 / h, 359 / w_model, scale)` around its centre and shifts it inside the frame. With the box
+height equal to the width (the measured median height over width of the stored close boxes is 1.015 to 1.102):
+
+| face width px (frame) | V1SE effective scale | V1SE crop, share of model frame width x height | V2 effective scale | V2 crop, share of width x height |
+|---|---|---|---|---|
+| 150 | 3.19 | 74.5 % x 99.8 % | 2.70 | 63.0 % x 84.4 % |
+| 170 | 2.82 | 74.4 % x 99.8 % | 2.70 | 71.2 % x 95.6 % |
+| 200 | 2.40 | 74.5 % x 99.8 % | 2.40 | 74.5 % x 99.8 % |
+| 215 | 2.23 | 74.3 % x 99.8 % | 2.23 | 74.3 % x 99.8 % |
+
+With height 1.1 times the width the crops are 67.4 to 67.7 % of the width and 99.8 % of the height (V2 63.0 % x 92.8 %
+at 150 px). So from about 120 px of box height the V1SE crop is the full height of the picture and about three quarters
+of its width, whatever the face's height in the frame; from about 178 px V2 gets exactly the same pixels as V1SE (both
+resized to 80 by 80). A face at y 188 or at y 232 is the same crop window vertically; what changes is how much of the
+chest and of the wall above it the full-height window contains.
+
+**E65, do horizontal stripes lower V2 in the stored recordings (stored rows, no model, 1 CPU, cap 15 minutes).** Private
+script `h39_e65.py`.
+- Striped units, from E60a and the user's words: the striped open cardigan over the black T-shirt (`swap_photo_P0` real
+  part, `real_cardigan_P0`, `sweep_lossless`, `far_upright_P0`, `accessories_P0`, `pose_grid_P0`, `real_dark_P0`; not
+  `sweep_stream`, the same recording as `sweep_lossless`), and today's `top_dark_textured_P0` and
+  `black_top_patterned_cloth_P0`. Plain units: every other P0 unit.
+- **Pair construction (mine, fixed now, from session, set-up and width only):** a pair is a striped and a plain unit of the
+  same session (D104 table) and the same set-up by E60a (room, chair position, light), both frontal (the S3 and
+  `sweep_tilt` tilt clips are not frontal: head rotation lowers both models whatever the top); each unit in one pair at
+  most; within a session the pairs are formed greedily by the smallest difference of median width. A pair counts only
+  if both units have at least 150 faces of 85 px or more (every frame, `small_then_full` boxes) and the widths differ by
+  less than 25 % (of the larger).
+- **The pair list, written before any V2 number of E65 is computed:**
+
+| pair | session | striped unit (median width px) | plain unit (median width px) |
+|---|---|---|---|
+| E1 | S5b | `real_cardigan_P0` (193) | `real_nocardigan_P0` (192) |
+| E2 | S1 | `sweep_lossless` (108) | `sweep_dim` (126) |
+| E3 | 2026-12-30 | `black_top_patterned_cloth_P0` (214) | `top_light_plain_P0` (215) |
+| E4 | 2026-12-30 | `top_dark_textured_P0` (198) | `black_top_white_towel_P0` (195) |
+
+  Not a pair, said here: S2 (`far_upright_P0`, `pose_grid_P0`, `accessories_P0`) has no plain unit; the handoff's
+  candidate list names these as plain partners, but they are cardigan units. `swap_photo_P0` (S5a) has no other unit in
+  its session. `real_dark_P0` is the only dark-room unit of S6. S3 (teal) and S4 (black patterned T-shirt) have no
+  striped unit. `black_top_rollback_b_P0` first 15 s is not used (the greedy width rule pairs today's two striped units
+  first). Report only, not in the rule: `sweep_lossless` against `sweep_tilt` (118 px), and `swap_photo_P0` against
+  `real_nocardigan_P0` (S5a and S5b, the same set-up by E60a, two sessions of one evening).
+- Statistic: V2 live share per unit (stored per-model scores: E44b rows, every 3rd face of 85 px or more for the old
+  units; every frame for the six clips of D106, their stored table), the difference striped minus plain; the 200-draw
+  login share as report only (E63 Part C at gate 85 for the old units, the D106 table for today's).
+- **Rule (fixed, the reviewer's).** "No power" if fewer than 3 pairs qualify. "Stripes lower V2" if in at least 3 pairs
+  the striped unit's V2 is 30 points or more lower and in no pair 30 points or more higher. "No" if in every pair the
+  absolute difference is under 15 points. Otherwise "in between", with the numbers. Stated with any outcome: the number
+  of sessions among the pairs that lower V2.
+- Confounds: one person, three sessions; the striped tops are also different colours from their partners; the cardigan
+  is open (stripes at the sides, the black T-shirt in the middle), today's stripes are across the chest; E2's faces are
+  small (108 px, the V2 crop not clamped). **Not blind:** the V2 shares of these units were printed before (E60, log
+  7zzzk; D106); the pairs above are fixed from session, set-up and width only, and the rule is the reviewer's.
+- Prediction: E3 and E4 lower V2 by 30 points or more (known from D106); E1 and E2 by less (the open cardigan leaves the
+  middle of the chest plain), so "in between" is the most likely outcome; moderate confidence.
+
+**E66, is it the stripes below the face (V2 re-scored, 2 CPUs, cap 15 minutes).** Private script `h39_e66.py`.
+- Clips and rows: `top_dark_textured_P0`, `black_top_patterned_cloth_P0` (striped); validity controls
+  `top_light_plain_P0`, `black_top_white_towel_P0`, `black_top_rollback_b_P0` (plain); all frames before 15.0 s with a
+  `small_then_full` face of 85 px or more (the D106 boxes). Replay controls: `spoof_screen_fullframe_P0` 4.0 to 7.0 s and
+  `spoof_screen_close_dark_P0` 3.0 to 6.0 s (the stored boxes of E64).
+- Fills, on the original 640 by 480 frame before the code builds any input: **default** (unchanged); **blur**: the full
+  width band from row `round(y + h + 0.05 h)` of the face box to the bottom of the frame replaced by
+  `cv2.GaussianBlur(band, (0, 0), 8)` of the band itself (OpenCV's default reflected border); **flat**, report only: the
+  same band filled with its own mean colour per channel. A frame whose band is empty keeps its default score and is
+  counted. Then `score_models` (the code path, V2 at 2.7 in column 0); V1SE is not re-scored or read.
+- **Control (mine):** the default V2 live share of the four 15 s clips must equal the D106 table within 1 point (2.2, 20.6,
+  100, 100 %), else E66 is "void, control fails".
+- **Validity (the reviewer's):** the blur keeps V2 live at 90 % or more on each plain clip; otherwise E66 is "void, the
+  blur breaks V2". A plain clip whose default V2 is already under 90 % is reported and not used for validity (said).
+- **Replay control (lesson 46):** under the blur the V2 live share of each replay is at most 10 points above its default.
+- **Rule (fixed, the reviewer's).** "The stripes below the face drive V2" if V2 live is 70 % or more in both striped clips
+  after the blur, the validity holds and both replays are within +10 points. "Not the region below the face" if V2 is
+  under 30 % in both striped clips. Otherwise "in between", with the numbers; if the striped clips pass 70 % and a replay
+  rises more than 10 points, it is "in between: the blur lifts the replays too".
+- **Predictions (Q24, written before the run).** At about 200 px the V2 crop is the full picture height (note 3), and the
+  band below the face is about a third of it; a sigma of 8 px removes stripes a few pixels wide. The plain tops pass V2
+  with a smooth chest, so I expect the blur to **lift** `top_dark_textured_P0` to 70 % or more (moderate confidence) and
+  `black_top_patterned_cloth_P0` too (lower confidence: its stripes lie on the shoulders, and the band starts below the
+  chin). The plain clips stay at 90 % or more (high for white and the towel, moderate for the rollback take). The
+  replays are the weak point: blurring the band also removes moire below the replayed face, so I expect the full-frame
+  replay to rise by 5 to 15 points and the close dark replay by less; my single most likely outcome is "the stripes
+  below the face drive V2", the second "in between: the blur lifts the replays too". The flat fill, report only: like the
+  black pad of E64, I expect it to break V2 on at least one plain clip.
+
+**Set A, the same-day control pair (the reviewer's rules, frozen now; the user records; read only after the user's message
+"the pair is copied").** The black T-shirt of `lens_black_centred_P0`, no cardigan, the control's distance (median width
+178 to 218 px), the room light as in the control's evening session (the user reports which lights are on). Nose bridge on
+a red line at y 188 in the preview, or on a blue line at y 232: `control_y188_P0`, `control_y232_P0`, `control_y188_b_P0`,
+one sitting, nothing else touched (A, B, A).
+- Evaluated as the six clips of D106 (`ffprobe`, E60a frames at 1.5, 7.5, 13.5 s, `eval_clip run` with `small` and `full`,
+  per-model scores on the `small_then_full` boxes every frame, faces of 85 px or more).
+- Valid clip: median box centre y within 10 px of its target and median width within 10 % of 198 px; otherwise "not
+  comparable", kept, and the user is asked to repeat it.
+- **Rule, V1SE live share.** "Face position matters": both y 188 clips at 30 % or less and the y 232 clip at 70 % or more.
+  "Not reproduced": all three at 70 % or more. "Reproduces at any position": all three at 30 % or less. Otherwise
+  "unstable", with the numbers, the first 5 s against the last 10 s of each clip, V2 and the combined share beside them.
+- **Consequences.** "Position matters": the README says the failure depends on where the face sits in the picture; a
+  fixed V1SE input rule when the crop is clamped goes into the roadmap as a proposal, not built. "Not reproduced": the
+  clothing sentence becomes "observed on 15 and 17 Dec in one set-up, not reproduced on 30 Dec; cause unknown", the
+  close black-top investigation is closed and `black_top_dim_P0` is not recorded. "Reproduces": `black_top_dim_P0` is
+  recorded at that set-up (its D105 rule, with this pair as its control). "Unstable": said so; no consequence.
+- My prediction (not a rule): "not reproduced" or "unstable". Note 3 says the V1SE window is the full height at both
+  positions, so a pure position effect would have to come from what the window contains.
+
+**Set B, the stripes (frozen now).** The set-up of `top_dark_textured_P0` (face centre y about 232, no repositioning).
+- `top_striped_navy_P0` (15 s), the navy striped T-shirt again: "replicates" if V2 live is 30 % or less; "does not" if 70 %
+  or more; otherwise "in between".
+- `top_plain_dark_P0` (15 s), a plain dark top without stripes: with the striped clip, "the stripes, not the darkness" if
+  the plain clip's V2 is 80 % or more and the striped clip's 30 % or less; otherwise said with the numbers.
+- `top_striped_navy_rollback_P0` (25 s, optional), report only: V2 by the width bins of D105.
+- Evaluated as Set A, with the D106 set-up control against `top_dark_textured_P0` (centre and width).
+
+**Set C, P1 (frozen now; consent first; the set-up of Set B unless said).** The rules of D106 for the P1 session stay;
+the priority changes. (1) `top_striped_navy_P1` (15 s), P1 in the navy striped T-shirt: V2 live 30 % or less, "a second
+person too" (a clothing effect; a README line and a user hint are proposed to the owner); 80 % or more, "P0 only";
+otherwise "in between". (2) `black_top_P1` as in D106, now read against today's set-up. (3) `own_top_P1` as before. The
+rest of D106's P1 section is unchanged.
+
+**Note 4.** `replay_black_top_rollback_P0` stays frozen (D106) at a lower priority. `black_top_dim_P0` is on hold: it is
+recorded only if Set A reproduces the failure, then at that exact set-up.
+
+**Order.** This entry is committed first; then E65, E66; then the docs. Each set of clips only after the user's message
+that it is copied, read by its frozen rule only, each its own pack.
+
+**Result E65 (2026-12-31, [log 7zzzn](benchmarks/m0_baseline.md#7zzzn-the-borderline-and-the-stripes-e65-e66-the-v1se-crop-at-close-range-2026-12-31)).** All four pairs qualify. V2 striped minus plain: E1 (S5b, the open
+cardigan) +24.5, E2 (S1, the cardigan) -9.1, E3 (the draped striped T-shirt) -79.4, E4 (the striped T-shirt worn) -97.8.
+**Rule: "in between"**: two pairs lower V2 by 30 points or more, both from one session (2026-12-30); none raises it by 30.
+The open cardigan does not lower V2 against the black T-shirt of its own session; the cardigan units' failures are not
+the same effect as today's stripes on this evidence.
+
+**Result E66 (same log).** Control holds. **Rule: "void, the blur breaks V2"**: the blur takes the plain rollback take
+from V2 92.2 to 88.4 %, under the 90 % of the validity control; white and the towel stay at 98.9 and 100 %. Not read,
+said for the record: under the blur the striped T-shirt worn rises only to 11.6 % and the draped one to 80.2 %; the replays
+fall (-14.4, -8.9 points); the report-only flat fill lifts both striped clips (84.2, 100 %) and the full-frame replay by
+16.6 points. So E66 does not say whether the region below the face drives V2.
+
+**Q24, predictions against the outcome.** Wrong: the blur did not lift `top_dark_textured_P0` (11.6 %), so a sigma of
+8 px does not remove what V2 reacts to in that clip (the stripes may be wider than I assumed, or the cue lies above the
+band, such as the collar); the plain rollback take fell under 90 %; the replays fell instead of rising; the flat fill did
+not break any plain clip, it lifted everything, a replay included. Right: the draped stripes rose (80.2 %), white and the
+towel stayed.
+
+**Decisions.** No product consequence and no README change. E65 "in between" and E66 void leave the stripe effect as
+it was: two clips of one session, read after the run. Set B (`top_striped_navy_P0`, `top_plain_dark_P0`) and Set C
+(`top_striped_navy_P1`) are the tests that can confirm it; Set A decides the close black-top question. No new offline
+test of the stripes is added before Set B: another fill would repeat the artefact lesson of E62 and E64.
