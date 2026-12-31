@@ -134,7 +134,7 @@ the entry). Numbers and tables are in the [log](benchmarks/m0_baseline.md); the 
 | [D107](#d107-the-borderline-and-the-stripes-e65-e66-offline-the-v1se-crop-at-close-range-the-frozen-readings-of-the-same-day-control-pair-the-stripe-clips-and-the-p1-stripe-clip-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-39) | The borderline and the stripes | open (E65, E66, control pair, stripes) |
 | [D108](#d108-the-same-day-control-pair-and-the-stripe-repeat-sets-a-and-b-of-d107-a-light-deviation-stated-before-any-clip-is-looked-at-method-fixed-2026-12-31-rules-by-the-reviewer-handoff-39-and-by-the-user) | The same-day control pair and the stripe repeat | open (control pair not reproduced in daylight; stripe repeat not comparable) |
 | [D109](#d109-the-evening-control-e67-e68-offline-the-post-hoc-stripe-contrast-the-frozen-readings-of-sets-d1-and-d2-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-40) | The evening control | open (E67 confirmed; evening clips) |
-| [D110](#d110-a-colour-cast-alone-and-the-stripes-beside-a-black-clip-in-one-daylight-sitting-e69-offline-the-frozen-reading-of-set-d2-day-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-40a) | A colour cast alone, and the stripes beside a black clip in one daylight sitting | open (E69, Set D2-day) |
+| [D110](#d110-a-colour-cast-alone-and-the-stripes-beside-a-black-clip-in-one-daylight-sitting-e69-offline-the-frozen-reading-of-set-d2-day-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-40a) | A colour cast alone, and the stripes beside a black clip in one daylight sitting | open (E69 no; Set D2-day clips not yet on the machine) |
 <!-- index end -->
 
 ## D1. Time-based vote (B8)
@@ -4528,3 +4528,12 @@ used as a reading window; its numbers are report only. The striped clip was not 
 
 **Order and pack.** This entry first. Then E69, then Set D2-day. Pack `result_pack_1231d` (A17, C17, D17) for both;
 Set D1 later in its own pack. Numbers only: no image, no embedding, no per-image label, no names.
+
+**Result E69 (2026-12-31, [log 7zzzq](benchmarks/m0_baseline.md#7zzzq-a-colour-cast-alone-e69-2026-12-31)).** **"No".** Arm R+ (face red over blue 1.08 to 1.35, face grey kept within
+0.02) lifts V1SE on the 17 Dec clip from 0.0 to 22.0 %; Arm R- (1.39 to 1.08) leaves the 31 Dec clip at 92.2 % (from
+100.0). Neither moves by 30 points. Controls I valid (0.0 and 100.0 %). Q29 was right. Report only, not read: on the 17 Dec
+clip Arm R+ lifts V2 from 60.7 to 95.3 % and combined from 2.4 to 73.3 %, but Control G lifts V2 too (87.6 %, combined
+38.7 %), so a channel change of this size moves V2 whichever channel it is; on the 31 Dec clip Control G lowers V1SE by
+20.9 points. The replay is not lifted (V1SE 0.7 %, combined 0.7 to 0.0 %). Consequence: none; the red over blue of the
+evening clips is reported with E68's features as planned, not first.
+

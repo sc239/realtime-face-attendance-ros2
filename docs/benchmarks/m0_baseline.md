@@ -3909,3 +3909,26 @@ other clips the image-right band lies outside the frame. **Rule (control): "stor
 
 CPU (i5-4570, CPU only): `eval_clip` for the three clips with `small` and `full`, one after another under nice, 15:30:25
 to 15:42:27 by the host's clock, two CPUs; E67 reading 63 s and E68 33 s wall time on two CPUs.
+
+## 7zzzq. A colour cast alone: E69 (2026-12-31)
+
+Method and rules: [D110](../decisions.md#d110-a-colour-cast-alone-and-the-stripes-beside-a-black-clip-in-one-daylight-sitting-e69-offline-the-frozen-reading-of-set-d2-day-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-40a). Private script `h40a_e69.py`. **Synthetic:** a
+channel gain on the full frame before the model inputs are built, the boxes of the unedited frame. Numbers only.
+Largest face of 85 px or more, every frame; 450 rows per arm; face red over blue and face grey change are medians over
+every 3rd row.
+
+| clip | arm | channel, g, k | face R/B | face grey change | V1SE live % | V2 live % | combined live % |
+|---|---|---|---|---|---|---|---|
+| `lens_black_centred_P0` (17 Dec), 0 to 15 s | I | none, 1.000, 1.000 | 1.08 | +0.00 | 0.0 | 60.7 | 2.4 |
+| | R+ | red, 1.254, 0.926 | 1.35 | -0.02 | 22.0 | 95.3 | 73.3 |
+| | G | green, 1.254, 0.873 | 1.08 | +0.04 | 3.8 | 87.6 | 38.7 |
+| `control_y188_P0` (31 Dec), 0 to 15 s | I | none, 1.000, 1.000 | 1.39 | +0.00 | 100.0 | 99.1 | 100.0 |
+| | R- | red, 0.778, 1.085 | 1.08 | +0.01 | 92.2 | 100.0 | 100.0 |
+| | G | green, 0.778, 1.140 | 1.38 | +0.00 | 79.1 | 100.0 | 100.0 |
+| `spoof_screen_close_P0` (replay), 8 to 23 s | I | none, 1.000, 1.000 | 1.33 | +0.00 | 0.7 | 4.2 | 0.7 |
+| | R+ | red, 1.254, 0.918 | 1.67 | +0.08 | 0.7 | 0.0 | 0.0 |
+
+Controls I give the clips' own V1SE (0.0 and 100.0 %). V1SE change against Control I: R+ +22.0, R- -7.8; Control G
++3.8 and -20.9 points. Replay R+: V1SE +0.0, combined -0.7 points. **Rule: "no".**
+
+CPU (i5-4570, CPU only): 16:28:30 to 16:31:10 by the host's clock, two CPUs.
