@@ -133,7 +133,7 @@ the entry). Numbers and tables are in the [log](benchmarks/m0_baseline.md); the 
 | [D106](#d106-the-replay-at-the-same-width-e63-e64-offline-the-frozen-reading-of-replay_black_top_rollback_p0-the-joint-table-the-six-clips-of-2026-12-30-and-the-p1-session-method-fixed-2026-12-30-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoffs-38-and-38a) | The replay at the same width | open (E63, E64, replay clip, P1) |
 | [D107](#d107-the-borderline-and-the-stripes-e65-e66-offline-the-v1se-crop-at-close-range-the-frozen-readings-of-the-same-day-control-pair-the-stripe-clips-and-the-p1-stripe-clip-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-39) | The borderline and the stripes | open (E65, E66, control pair, stripes) |
 | [D108](#d108-the-same-day-control-pair-and-the-stripe-repeat-sets-a-and-b-of-d107-a-light-deviation-stated-before-any-clip-is-looked-at-method-fixed-2026-12-31-rules-by-the-reviewer-handoff-39-and-by-the-user) | The same-day control pair and the stripe repeat | open (control pair not reproduced in daylight; stripe repeat not comparable) |
-| [D109](#d109-the-evening-control-e67-e68-offline-the-post-hoc-stripe-contrast-the-frozen-readings-of-sets-d1-and-d2-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-40) | The evening control | open (E67, E68, evening clips) |
+| [D109](#d109-the-evening-control-e67-e68-offline-the-post-hoc-stripe-contrast-the-frozen-readings-of-sets-d1-and-d2-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-40) | The evening control | open (E67 confirmed; evening clips) |
 <!-- index end -->
 
 ## D1. Time-based vote (B8)
@@ -4434,3 +4434,22 @@ daylight." Set D1 may change its second half (see its consequences).
 **Order and packs.** This entry is committed first. Then E67, then E68 only if E67 does not read "not confirmed" for the
 control. Pack `result_pack_1231c` (A16, C16, D16) for E67 and E68; `result_pack_1231d` for Sets D1 and D2 when they
 come. Numbers only: no image, no embedding, no per-image label, no names.
+
+**Result E67 (2026-12-31, [log 7zzzp](benchmarks/m0_baseline.md#7zzzp-the-evening-control-offline-e67-and-e68-2026-12-31)).** **"Stored value confirmed"** for the control and for both other
+clips. Scored today with the D108 loop on fresh `eval_clip` outputs: `lens_black_centred_P0` V1SE live 0.0 % (stored
+0.0), V2 60.5 % (stored 58.3, every 3rd row), combined 2.4 %, login 0.0 %, centre 340, 188, width 198, face luma 77.8;
+`lens_black_weak_P0` 1.1 % (stored 0.7); `real_nocardigan_P0` 0.0 % (stored 0.0). First 5 s against the last 10 s: 0.0
+against 0.0 % for the control. Score check failures 0. So "0.0 against 100.0" no longer mixes two scripts or two code
+states: the same code and loop give 0.0 % on the 2026-12-17 clip and 100 % on the 2026-12-31 clips. Q25 was right.
+Consequence: go on; Sets D1 and D2 stay frozen as above. New, not a correction: the control's beside-head bands apart
+are image left 214.3 and image right 226.2 (D108 had them as not stored).
+
+**Result E68 (same log), report only, no reading.** Face red over blue: 1.08 in the control against 1.32 to 1.39 in the
+three daylight clips (and 1.35, 1.40 for the two striped clips); the control's face blue is the highest of the six
+(76.0 against 52.4 to 69.7). Whole-frame grey 127.5 to 133.3 in the control and the daylight clips; the share above
+grey 230 is 9.4 to 11.0 % in both. Torso red over blue 1.48 in the control against 1.62 to 1.71. No cause is drawn
+(lesson 48: one control against three clips). For Set D1 these features are computed again, so the evening clips can
+be set beside both.
+
+**Decisions.** No product, parameter or README change. The limitations sentence stays a draft. Sets D1 and D2 are read
+when the user says they are copied.
