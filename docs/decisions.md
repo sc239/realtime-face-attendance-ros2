@@ -133,6 +133,7 @@ the entry). Numbers and tables are in the [log](benchmarks/m0_baseline.md); the 
 | [D106](#d106-the-replay-at-the-same-width-e63-e64-offline-the-frozen-reading-of-replay_black_top_rollback_p0-the-joint-table-the-six-clips-of-2026-12-30-and-the-p1-session-method-fixed-2026-12-30-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoffs-38-and-38a) | The replay at the same width | open (E63, E64, replay clip, P1) |
 | [D107](#d107-the-borderline-and-the-stripes-e65-e66-offline-the-v1se-crop-at-close-range-the-frozen-readings-of-the-same-day-control-pair-the-stripe-clips-and-the-p1-stripe-clip-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-39) | The borderline and the stripes | open (E65, E66, control pair, stripes) |
 | [D108](#d108-the-same-day-control-pair-and-the-stripe-repeat-sets-a-and-b-of-d107-a-light-deviation-stated-before-any-clip-is-looked-at-method-fixed-2026-12-31-rules-by-the-reviewer-handoff-39-and-by-the-user) | The same-day control pair and the stripe repeat | open (control pair not reproduced in daylight; stripe repeat not comparable) |
+| [D109](#d109-the-evening-control-e67-e68-offline-the-post-hoc-stripe-contrast-the-frozen-readings-of-sets-d1-and-d2-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-40) | The evening control | open (E67, E68, evening clips) |
 <!-- index end -->
 
 ## D1. Time-based vote (B8)
@@ -4311,3 +4312,125 @@ because V1SE and the combined score were higher.
 **Decisions.** No product change, no README change, no parameter change. The README draft of D106 stays a draft. Next
 clips proposed (not frozen until the reviewer accepts them): the control in its own evening light (above); for Set B, a
 repeat at the face height of `top_dark_textured_P0` (centre y about 240) with `top_plain_dark_P0` in the same sitting.
+
+## D109. The evening control (E67, E68 offline; the post hoc stripe contrast; the frozen readings of Sets D1 and D2; method fixed 2026-12-31 before any run or new clip is looked at; rules by the reviewer, handoff 40)
+
+**Context.** In daylight the black T-shirt passed at both face heights in three clips of one sitting (D108, Set A:
+V1SE live 100 %), while on 2026-12-17 the same top at the same position and face brightness gave 0.0 %. That 0.0 % is a
+stored number (E60 rows, every 3rd face of the stored E44 rows); no run has scored the control with the D108 script in
+the same run as the daylight clips. E67 does that, offline, first. E68 describes colour and exposure (report only).
+Sets D1 and D2 are clips the user records after dark; they are frozen here and read only when the user says they are
+copied.
+
+**Code between the clips (Q28).** No commit after the control was recorded (2026-12-17 17:40) touches `face_attendance/`.
+The last commit there is `7663e99` (2026-12-16), before both December sessions' clips. The runner's checkout `b4f5a8a`
+has the same package code as `main`. So no change of detector, crop, resize, colour order or `detector_input` lies
+between 2026-12-17 and today.
+
+**Post hoc, reviewer's reading, not a rule result (note 2).** The sitting of 2026-12-31 (daylight from the left, room
+lights off), stored D108 numbers, whole clip, `small_then_full` boxes, largest face of 85 px or more, every frame;
+face luma is E60's (median over every 3rd row).
+
+| clip | centre x, y | width px | V1SE live % | V2 live % | combined live % | login % | face luma |
+|---|---|---|---|---|---|---|---|
+| `control_y188_P0` | 345.0, 188.0 | 195 | 100.0 | 99.1 | 100.0 | 100.0 | 78.7 |
+| `control_y232_P0` | 356.0, 230.0 | 182 | 100.0 | 98.2 | 100.0 | 100.0 | 78.4 |
+| `control_y188_b_P0` | 349.5, 195.0 | 198 | 100.0 | 99.3 | 100.0 | 100.0 | 78.7 |
+| `top_striped_navy_P0` | 357.5, 218.0 | 194 | 90.9 | 11.8 | 57.4 | 90.5 | 66.6 |
+
+Inside the range of the three black clips: **no**. Width (194 in 182 to 198) and centre y (218 in 188 to 230) are
+inside, but centre x (357.5) is 1.5 px right of the range (345.0 to 356.0). By note 2 the reading stops here: no
+within-sitting stripe contrast is drawn from this table.
+
+**E67, does the current script reproduce the 2026-12-17 failure? (offline, first, cap 15 minutes a clip, 2 CPUs).**
+Private scripts `h40_run.sh` and `h40_e67.py`; outputs `/out/h40/`.
+- **Clips.** The control `lens_black_centred_P0` (2026-12-17). The other close black T-shirt units with V1SE live 30 % or
+  less in E61's L list: `lens_black_weak_P0` (2026-12-17, stored 0.7 %) and `real_nocardigan_P0` (2026-12-15, stored
+  0.0 %). Not included, from the same L list: `real_cardigan_P0` and the real part of `swap_photo_P0` (both 2026-12-15),
+  because their top is the striped cardigan over the T-shirt, not the black T-shirt as worn. All three clips are stored.
+- **Method.** Exactly D108's steps and code: `eval_clip run` with `small` and with `full` again today (the enrolled P0
+  face set read-only, the console log mapped to P0), into `/out/h40/clips/`, not the stored outputs; per-model scores
+  on the `small_then_full` boxes with `score_models`, the largest face (detector 0.6 or more) of 85 px or more, every
+  frame; the per-clip loop of `h39_ab.py`, copied unchanged. Per clip: rows, median width and centre, V1SE, V2 and
+  combined live shares, the first 5 s against the last 10 s, face luma, the 200-draw login share (report only), the
+  score check (combined score against the CSV's liveness), and the stored E60 values beside them (V1SE 0.0, 0.7, 0.0 %;
+  V2 58.3, 23.8, 9.3 %; every 3rd row, not every frame, said).
+- **Rule (fixed), V1SE live share, each clip.** "Stored value confirmed" if 30 % or less; "not confirmed" if 70 % or
+  more; otherwise "unstable", with the first 5 s against the last 10 s. A clip not stored: "no clip".
+- **Consequence (keyed on the control).** "Not confirmed": stop, say it in the first line of the report, and do not
+  touch Sets D1 and D2 (Set D1 is then reported as numbers only, not read by its rule). The 2026-12-17 failure would
+  then belong to an earlier code or pipeline state. "Confirmed" or "unstable": go on. The other two clips are reported
+  with the same words; they do not change the consequence.
+- **Prediction Q25 (before the run).** "Stored value confirmed" for all three, high confidence: no package commit lies
+  between the stored run and today, the models and detector are deterministic on the CPU, and only the row sampling
+  (every frame against every 3rd row) differs.
+
+**E68, colour and exposure (report only; no rule, no consequence; cap 15 minutes, 2 CPUs).** Private script
+`h40_e68.py`.
+- **Clips and boxes.** `lens_black_centred_P0` (E67's boxes), the three Set A clips and `top_striped_navy_P0` (D108's
+  boxes), `top_dark_textured_P0` (D106's boxes). The largest face of 85 px or more on the `small_then_full` boxes,
+  every 3rd such row.
+- **Features, fixed now, per row then the median over the rows.** Face box (clipped to the frame): mean blue, green
+  and red, and red over blue as the ratio of those two means. Torso band: rows from the box bottom to 0.5 box heights
+  below it, columns from 0.2 to 0.8 of the box width (the middle 60 %), clipped to the frame, skipped in a row where
+  less than 100 pixels remain: the same four. Whole frame: mean grey, and the share of pixels with grey above 230.
+- **Reading.** None. One person and one room: any feature separates one control from three clips (lesson 48). The table
+  describes the light of the clips and helps choose what to record next; no cause is written.
+
+**Set D1, the control pair in the evening (frozen now; read only when the user says the clips are copied).**
+`control_eve_y188_P0`, `control_eve_y232_P0`, `control_eve_y188_b_P0`: the black T-shirt with its print, no
+cardigan, the control's distance, room lights on, after dark, 15 s each, preview lines at y 188 and 232. The user
+states what lit their face (ceiling light, lamp, monitors) and the time; both go into the report. The 3.0 s window is
+used only if the user confirms they were on the line from about 3 s.
+- **Steps.** D108's (ffprobe; E60a frames at 1.5, 7.5, 13.5 s in the fixed vocabulary; `eval_clip` `small` and `full`;
+  per-model scores on every frame; face and beside-head luma with the image-left and image-right bands; login share,
+  report only), and E68's features for each clip.
+- **Validity and window.** D108's: median centre y within 10 px of the target and median width within 10 % of 198 px;
+  whole clip first, then from 3.0 s; the "not comparable" text and the first 5 s against the last 10 s unchanged.
+- **Rule (fixed), V1SE live share of the read rows.** "The failure reproduces in the evening light": all three at 30 %
+  or less. "Not reproduced": all three at 70 % or more. "Face position matters": both y 188 clips at 30 % or less and
+  the y 232 clip at 70 % or more. Otherwise "unstable", with the numbers, V2 and combined beside them.
+- **Consequences (frozen).**
+  - "Reproduces in the evening light": the daylight clips and these differ only in light (same top, person, chair and
+    positions). No product change. The limitations draft gets a sentence on dark tops under room light; the open
+    question becomes which part of the light (level, direction, colour), as a proposal, not frozen.
+    `black_top_dim_P0` stays on hold.
+  - "Not reproduced": the failure of 2026-12-15 and 2026-12-17 has not come back in daylight, in the evening, or at
+    any position in later clips. The investigation closes as "observed on two days in December, not reproduced later,
+    cause unknown"; the limitations sentence as drafted below; no parameter change.
+  - "Face position matters": the D107 consequence applies (README sentence; a fixed V1SE input rule when the crop is
+    clamped, as a roadmap proposal, not built), with the light stated beside it.
+  - "Unstable": said, with the numbers; the next clip is proposed to the reviewer.
+  - If E67 reads "not confirmed", Set D1 is not read by this rule and is reported as numbers only.
+- **Prediction Q26 (not a rule).** "The failure reproduces in the evening light", low confidence (about 55 %): all three
+  failing black T-shirt units come from evening sessions with room lights on, and every passing black T-shirt clip in
+  room W was in daylight or another light. The main risk is "not reproduced": the camera's automatic exposure and white
+  balance may settle differently on another evening, and "the day" has not been separated from "the light".
+
+**Set D2, the stripes at the reference height in the same sitting (frozen now; second priority).** Straight after D1,
+same chair and light: `top_striped_navy_b_P0` (the navy striped T-shirt, face centre y about 240, preview line at 240;
+target `top_dark_textured_P0`: centre 352, 240, width 198) and `top_plain_dark_P0` (any plain dark top without
+stripes, same line; the user says if they have none). Steps as D1.
+- **Set-up control (D106).** Median centre x, centre y and width each within 10 % of the median width of
+  `top_dark_textured_P0` (19.8 px); otherwise "not comparable", kept, repeat asked.
+- **Rule for the striped clip (fixed).** "Replicates" if V2 live is 30 % or less; "does not" if 70 % or more; otherwise
+  "in between".
+- **Rule for the pair (fixed), only if both clips are valid.** "The stripes, not the darkness": the plain dark top at
+  70 % or more V2 live and the striped one at 30 % or less. "The colour or the cloth, not the stripes": both at 30 % or
+  less. Otherwise "in between". No clip of the plain top: "no clip".
+- **Within-sitting contrast (report, not a rule).** The striped clip against the three evening black clips, V2 and
+  V1SE, in the format of the post hoc table above, with the same range check stated first.
+- **Consequence.** None on the product. "The stripes, not the darkness" or "replicates" only strengthens the
+  limitations sentence; the owner decides the wording.
+
+**README limitations draft (note 3; not in the README; the owner decides).** "In tests with one person, a navy striped
+T-shirt gave a low score from one of the two anti-spoofing models and an unstable login across two sessions, and a
+close dark top under room light was judged not live on two days in December but passed in three later clips in
+daylight." Set D1 may change its second half (see its consequences).
+
+**What stays as it was.** `replay_black_top_rollback_P0` (lower priority), Set C (P1, when P1 comes),
+`black_top_dim_P0` (on hold), the two walk-in clips and the three hold-out clips. No timing run.
+
+**Order and packs.** This entry is committed first. Then E67, then E68 only if E67 does not read "not confirmed" for the
+control. Pack `result_pack_1231c` (A16, C16, D16) for E67 and E68; `result_pack_1231d` for Sets D1 and D2 when they
+come. Numbers only: no image, no embedding, no per-image label, no names.
