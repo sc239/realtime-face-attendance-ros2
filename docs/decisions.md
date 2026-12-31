@@ -3861,6 +3861,12 @@ less and not monotonically (combined 62.2, 33.7, 57.8, 56.7 %). Read as fixed be
 the distance"**. Decision: no distance advice and no product change from E62; the rollback clips decide (D), and any
 distance hint they support must first be checked against replays at the same width (D59, E26).
 
+**E62 superseded (added 2026-12-31, handoff 39 note 1; the paragraphs above stay as written).** E64 (D106) showed that
+an input built with a replicated-border fill lifts every clip it was tried on (both black clips, the teal reference and
+both replays), while a black fill lifts nothing and breaks the teal reference. E62's shrunk frames are filled the same
+way, so E62's reading "consistent with distance" and the replay reading "the scaled frame, not only the distance" are
+both superseded: E62 is an input artefact, and no inference on distance or on replays at small widths is drawn from it.
+
 ## D106. The replay at the same width (E63, E64 offline; the frozen reading of `replay_black_top_rollback_P0`, the joint table, the six clips of 2026-12-30 and the P1 session; method fixed 2026-12-30 before any run or new clip is looked at; rules by the reviewer, handoffs 38 and 38a)
 
 **Context.** D105 found that a synthetic shrink lifts the close black clips (V1SE 0 to 100 %) and also a stored close
@@ -4052,6 +4058,12 @@ in the same session and set-up passed (V1SE 98.7 %); on a third day the same bla
 the face lower in the picture, passed. The cause is not yet known." Decision: the README is not changed in this
 handoff; the row of the joint table gives no consequence.
 
+**E62 superseded (added 2026-12-31, handoff 39 note 1; the paragraphs above stay as written).** The context of this entry
+cites E62's lift of a stored close screen replay (37.8 to 97.8 % combined at about 118 px) as a reason to fear replays at
+small widths. E64 above shows that lift is the replicated fill, an input artefact; E62 says nothing about distance or
+about replays at small widths. The replay question at small widths is open, not alarming: E63 has no power, and
+`replay_black_top_rollback_P0` is still its only real test.
+
 ## D107. The borderline and the stripes (E65, E66 offline; the V1SE crop at close range; the frozen readings of the same-day control pair, the stripe clips and the P1 stripe clip; method fixed 2026-12-31 before any run or new clip is looked at; rules by the reviewer, handoff 39)
 
 **Context.** D106 found that the close black-top failure of 2026-12-15 and 2026-12-17 did not occur on 2026-12-30 (V1SE
@@ -4187,3 +4199,26 @@ recorded only if Set A reproduces the failure, then at that exact set-up.
 
 **Order.** This entry is committed first; then E65, E66; then the docs. Each set of clips only after the user's message
 that it is copied, read by its frozen rule only, each its own pack.
+
+**Result E65 (2026-12-31, [log 7zzzn](benchmarks/m0_baseline.md#7zzzn-the-borderline-and-the-stripes-e65-e66-the-v1se-crop-at-close-range-2026-12-31)).** All four pairs qualify. V2 striped minus plain: E1 (S5b, the open
+cardigan) +24.5, E2 (S1, the cardigan) -9.1, E3 (the draped striped T-shirt) -79.4, E4 (the striped T-shirt worn) -97.8.
+**Rule: "in between"**: two pairs lower V2 by 30 points or more, both from one session (2026-12-30); none raises it by 30.
+The open cardigan does not lower V2 against the black T-shirt of its own session; the cardigan units' failures are not
+the same effect as today's stripes on this evidence.
+
+**Result E66 (same log).** Control holds. **Rule: "void, the blur breaks V2"**: the blur takes the plain rollback take
+from V2 92.2 to 88.4 %, under the 90 % of the validity control; white and the towel stay at 98.9 and 100 %. Not read,
+said for the record: under the blur the striped T-shirt worn rises only to 11.6 % and the draped one to 80.2 %; the replays
+fall (-14.4, -8.9 points); the report-only flat fill lifts both striped clips (84.2, 100 %) and the full-frame replay by
+16.6 points. So E66 does not say whether the region below the face drives V2.
+
+**Q24, predictions against the outcome.** Wrong: the blur did not lift `top_dark_textured_P0` (11.6 %), so a sigma of
+8 px does not remove what V2 reacts to in that clip (the stripes may be wider than I assumed, or the cue lies above the
+band, such as the collar); the plain rollback take fell under 90 %; the replays fell instead of rising; the flat fill did
+not break any plain clip, it lifted everything, a replay included. Right: the draped stripes rose (80.2 %), white and the
+towel stayed.
+
+**Decisions.** No product consequence and no README change. E65 "in between" and E66 void leave the stripe effect as
+it was: two clips of one session, read after the run. Set B (`top_striped_navy_P0`, `top_plain_dark_P0`) and Set C
+(`top_striped_navy_P1`) are the tests that can confirm it; Set A decides the close black-top question. No new offline
+test of the stripes is added before Set B: another fill would repeat the artefact lesson of E62 and E64.

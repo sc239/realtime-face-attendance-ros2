@@ -3779,3 +3779,58 @@ that its top lifts V1SE. C4: no clip. The reading table of D104 is not applied.
 Read after the run, not a rule: in this session V1SE passes on every top; what differs between the tops is **V2**. The two
 clips with horizontal stripes on the chest (the striped T-shirt worn, and draped) give V2 2.2 and 20.6 % and are logged in
 0.5 and 0.0 % of draws, while white, the towel and the black top give V2 94 to 100 % and are logged in 96.5 to 100 %.
+
+## 7zzzn. The borderline and the stripes (E65, E66, the V1SE crop at close range) (2026-12-31)
+
+Method and rules: [D107](../decisions.md#d107-the-borderline-and-the-stripes-e65-e66-offline-the-v1se-crop-at-close-range-the-frozen-readings-of-the-same-day-control-pair-the-stripe-clips-and-the-p1-stripe-clip-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-39).
+Private scripts `h39_e65.py`, `h39_e66.py`. Numbers only.
+
+**The V1SE and V2 crops at close range, from the code** (`to_model_frame` and `expanded_crop_box`; box height equal to
+the width; no run). Share of the 360 by 480 model frame, width x height:
+
+| face width px | V1SE effective scale | V1SE crop | V2 effective scale | V2 crop |
+|---|---|---|---|---|
+| 150 | 3.19 | 74.5 % x 99.8 % | 2.70 | 63.0 % x 84.4 % |
+| 170 | 2.82 | 74.4 % x 99.8 % | 2.70 | 71.2 % x 95.6 % |
+| 200 | 2.40 | 74.5 % x 99.8 % | 2.40 | 74.5 % x 99.8 % |
+| 215 | 2.23 | 74.3 % x 99.8 % | 2.23 | 74.3 % x 99.8 % |
+
+With the box 1.1 times as high as wide (the stored close boxes are 1.015 to 1.102): 67.4 to 67.7 % x 99.8 % for both from
+170 px; V2 63.0 % x 92.8 % at 150 px.
+
+**E65, striped against plain units of one session and set-up** (stored per-model rows, no model run, not timed). Faces:
+every frame with a `small_then_full` face of 85 px or more; V2 rows: the stored per-model rows (every 3rd face for the old
+units, every frame for 2026-12-30).
+
+| pair | session | striped unit: faces, width px, V2 rows, V2 live %, login % | plain unit: the same | V2 striped minus plain |
+|---|---|---|---|---|
+| E1 | S5b | `real_cardigan_P0`: 451, 193, 151, 33.8, 0.0 | `real_nocardigan_P0`: 451, 192, 151, 9.3, 0.0 | +24.5 |
+| E2 | S1 | `sweep_lossless`: 1787, 109, 596, 46.5, 100.0 | `sweep_dim`: 1620, 126, 540, 55.6, 100.0 | -9.1 |
+| E3 | 2026-12-30 | `black_top_patterned_cloth_P0`: 451, 214, 451, 20.6, 0.0 | `top_light_plain_P0`: 451, 215, 451, 100.0, 96.5 | -79.4 |
+| E4 | 2026-12-30 | `top_dark_textured_P0`: 451, 198, 451, 2.2, 0.5 | `black_top_white_towel_P0`: 451, 195, 451, 100.0, 100.0 | -97.8 |
+| R1, report only | S1 | `sweep_lossless` as above | `sweep_tilt`: 1801, 116, 601, 8.0, 0.5 | +38.5 |
+| R2, report only | S5a and S5b | `swap_photo_P0` real part: 358, 172, 120, 60.8, 1.5 | `real_nocardigan_P0` as above | +51.6 |
+
+All four pairs qualify; two (E3, E4, one session) lower V2 by 30 points or more, none raises it by 30 or more, and E1 and
+E2 differ by 15 points or more. **Rule: "in between".** The open striped cardigan does not lower V2 against the black
+T-shirt of its own session (E1 +24.5, E2 -9.1).
+
+**E66, the band below the face blurred** (V2 at 2.7 re-scored by the code path on the original frame; frames before
+15.0 s with a face of 85 px or more; replays in their E64 windows; 3 min 9 s wall time on two CPUs, i5-4570, CPU only).
+The band runs from 5 % of the box height below the box to the bottom of the frame, full width; no band was empty.
+
+| clip | role | rows | band, median share of frame height % | V2 live % default | blur (sigma 8) | flat mean colour (report only) |
+|---|---|---|---|---|---|---|
+| `top_dark_textured_P0` | striped | 450 | 27 | 2.2 | 11.6 | 84.2 |
+| `black_top_patterned_cloth_P0` | striped | 450 | 26 | 20.7 | 80.2 | 100.0 |
+| `top_light_plain_P0` | validity | 450 | 26 | 100.0 | 98.9 | 100.0 |
+| `black_top_white_towel_P0` | validity | 450 | 30 | 100.0 | 100.0 | 100.0 |
+| `black_top_rollback_b_P0` (first 15 s) | validity | 450 | 27 | 92.2 | **88.4** | 100.0 |
+| `spoof_screen_fullframe_P0` 4.0 to 7.0 s | replay | 90 | 33 | 36.7 | 22.2 | 53.3 |
+| `spoof_screen_close_dark_P0` 3.0 to 6.0 s | replay | 90 | 15 | 45.6 | 36.7 | 40.0 |
+
+Control holds (the default equals D106 within 1 point; 20.7 against 20.6 % because the first 15.0 s has 450 of the 451
+frames). Validity fails: the blur takes `black_top_rollback_b_P0` from 92.2 to 88.4 %, under 90 %. The replays fall under
+the blur (-14.4 and -8.9 points). **Rule: "void, the blur breaks V2".** Not read: under the blur the two striped clips
+move apart (11.6 and 80.2 %); the flat fill lifts both (84.2 and 100 %) and every plain clip to 100 %, and also the full-frame
+replay by 16.6 points.
