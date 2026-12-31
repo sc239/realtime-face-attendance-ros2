@@ -132,7 +132,7 @@ the entry). Numbers and tables are in the [log](benchmarks/m0_baseline.md); the 
 | [D105](#d105-is-it-the-top-or-the-top-at-a-close-distance-e61-e61b-and-e62-offline-the-frozen-reading-of-the-rollback-clips-and-of-black_top_dim_p0-method-fixed-2026-12-30-before-any-run-or-new-clip-rules-by-the-reviewer-handoffs-37-and-37a) | Is it the top, or the top at a close distance? | open (E61, E62, rollback clips) |
 | [D106](#d106-the-replay-at-the-same-width-e63-e64-offline-the-frozen-reading-of-replay_black_top_rollback_p0-the-joint-table-the-six-clips-of-2026-12-30-and-the-p1-session-method-fixed-2026-12-30-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoffs-38-and-38a) | The replay at the same width | open (E63, E64, replay clip, P1) |
 | [D107](#d107-the-borderline-and-the-stripes-e65-e66-offline-the-v1se-crop-at-close-range-the-frozen-readings-of-the-same-day-control-pair-the-stripe-clips-and-the-p1-stripe-clip-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-39) | The borderline and the stripes | open (E65, E66, control pair, stripes) |
-| [D108](#d108-the-same-day-control-pair-and-the-stripe-repeat-sets-a-and-b-of-d107-a-light-deviation-stated-before-any-clip-is-looked-at-method-fixed-2026-12-31-rules-by-the-reviewer-handoff-39-and-by-the-user) | The same-day control pair and the stripe repeat | open (control pair, stripe repeat) |
+| [D108](#d108-the-same-day-control-pair-and-the-stripe-repeat-sets-a-and-b-of-d107-a-light-deviation-stated-before-any-clip-is-looked-at-method-fixed-2026-12-31-rules-by-the-reviewer-handoff-39-and-by-the-user) | The same-day control pair and the stripe repeat | open (control pair not reproduced in daylight; stripe repeat not comparable) |
 <!-- index end -->
 
 ## D1. Time-based vote (B8)
@@ -4287,3 +4287,27 @@ D15): numbers only, no image, no embedding, no per-image label, no names.
 
 **Prediction (not a rule).** Set A: "not reproduced" or "unstable" (D107). Set B: "replicates" (V2 2.2 % on 2026-12-30),
 moderate confidence, the light being the main risk.
+
+**Result Set A (2026-12-31, [log 7zzzo](benchmarks/m0_baseline.md#7zzzo-the-same-day-control-pair-and-the-stripe-repeat-sets-a-and-b-2026-12-31)).** All three clips valid on the whole clip (centre y 188, 230
+and 195; width 195, 182 and 198 px), read on the whole clip. V1SE live 100.0 % in all three, V2 98.2 to 99.3 %, logged in
+100 % of draws. **Rule: "not reproduced".** In the same top, at the control's position (`control_y188_P0`: centre 345, 188,
+width 195 against 340, 188, 198) and with the control's face brightness (face luma 78.4 to 78.7 against 77.8), V1SE is
+100 % against 0.0 %. What differs from 2026-12-17 is the light (daylight from a window, room lights off, against the
+room lights in the evening), the day, and whatever the camera's automatic settings did with that light; face brightness
+and position do not explain the difference.
+- **Consequence not applied (the user's instruction; D108).** Proposal to the reviewer: the close black-top failure
+  is not reproduced in daylight at either face height, and face brightness and position are excluded as its cause;
+  the clothing sentence of the README is not changed and the investigation is not closed. The one clip that can close
+  or reopen it: the control repeated in the control's own light (evening, room lights on, the light reported), at y
+  188, 15 s. If it passes, the D107 "not reproduced" consequence applies; if it fails, the light is the remaining
+  difference and `black_top_dim_P0` is no longer needed for that question. `black_top_dim_P0` stays on hold.
+
+**Result Set B (same log).** **"Not comparable"**: the face centre is 22 px higher than in `top_dark_textured_P0` (y 218
+against 240; tolerance 19.8 px); not read. Report only: V2 11.8 %, V1SE 90.9 %, combined 57.4 %, logged in 90.5 % of
+draws (2026-12-30: V2 2.2 %, logged in 0.5 %). `top_plain_dark_P0`: "no clip", so "the stripes, not the darkness" is not
+tested. The navy striped T-shirt again gave a low V2, read after the rule and not as a result; it was logged this time
+because V1SE and the combined score were higher.
+
+**Decisions.** No product change, no README change, no parameter change. The README draft of D106 stays a draft. Next
+clips proposed (not frozen until the reviewer accepts them): the control in its own evening light (above); for Set B, a
+repeat at the face height of `top_dark_textured_P0` (centre y about 240) with `top_plain_dark_P0` in the same sitting.

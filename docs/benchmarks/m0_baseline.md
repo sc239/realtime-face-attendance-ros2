@@ -3834,3 +3834,46 @@ frames). Validity fails: the blur takes `black_top_rollback_b_P0` from 92.2 to 8
 the blur (-14.4 and -8.9 points). **Rule: "void, the blur breaks V2".** Not read: under the blur the two striped clips
 move apart (11.6 and 80.2 %); the flat fill lifts both (84.2 and 100 %) and every plain clip to 100 %, and also the full-frame
 replay by 16.6 points.
+
+## 7zzzo. The same-day control pair and the stripe repeat (Sets A and B) (2026-12-31)
+
+Method and rules: [D108](../decisions.md#d108-the-same-day-control-pair-and-the-stripe-repeat-sets-a-and-b-of-d107-a-light-deviation-stated-before-any-clip-is-looked-at-method-fixed-2026-12-31-rules-by-the-reviewer-handoff-39-and-by-the-user) (with D107). Private script `h39_ab.py`. Numbers only.
+Recorded 2026-12-31 in daytime, room lights off, a window on the user's left (the user); the control was recorded on
+2026-12-17 in the evening with the room lights on. All four clips 640 by 480, 30 fps, 451 frames (15.03 s). E60a: room W,
+chair centred, glasses, lit evenly with daylight from the left; Set A the black T-shirt with its print, no cardigan; Set B
+the navy T-shirt with light blue horizontal stripes and a collar; both agree with the user's words. `small_then_full` face
+in every frame of all four; `small` alone 87.8 to 100 %.
+
+**Set A** (largest face of 85 px or more, every frame; validity: centre y within 10 px of the target, width 178.2 to
+217.8 px):
+
+| clip | target y | whole clip: centre x, y; width | valid | from 3.0 s: centre y; width | valid | read | V1SE live % | V2 live % | combined live % | login % (report) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `control_y188_P0` | 188 | 345, 188; 195 | yes | 188; 195 | yes | whole clip | 100.0 | 99.1 | 100.0 | 100.0 |
+| `control_y232_P0` | 232 | 356, 230; 182 | yes | 230; 182 | yes | whole clip | 100.0 | 98.2 | 100.0 | 100.0 |
+| `control_y188_b_P0` | 188 | 350, 195; 198 | yes | 194; 197 | yes | whole clip | 100.0 | 99.3 | 100.0 | 100.0 |
+| control `lens_black_centred_P0` (2026-12-17) | | 340, 188; 198 | | | | | 0.0 | 60.5 | 2.4 | 0.0 |
+
+From 3.0 s on (report only): V1SE 100.0 % in all three, V2 100.0, 99.4 and 99.2 %. First 5 s against the last 10 s: V1SE
+100.0 against 100.0 % in all three (the first 5 s include the settling seconds; `control_y188_b_P0` is 216 px wide in
+its first 5 s). **Rule: "not reproduced".**
+
+Light, per clip (E60 definitions, median over every 3rd row; the beside-head bands also given apart, image left and
+image right):
+
+| clip | face luma | beside-head luma | image left | image right |
+|---|---|---|---|---|
+| `control_y188_P0` | 78.7 | 213.2 | 196.5 | 243.5 |
+| `control_y232_P0` | 78.4 | 212.6 | 197.6 | 243.8 |
+| `control_y188_b_P0` | 78.7 | 209.4 | 194.3 | 244.4 |
+| `top_striped_navy_P0` | 66.6 | 193.9 | 177.9 | 233.6 |
+| control `lens_black_centred_P0` (stored E60) | 77.8 | 218.9 | not stored | not stored |
+| `top_dark_textured_P0` (D106) | 61.7 | 204.8 | not stored | not stored |
+
+**Set B.** `top_striped_navy_P0`: centre 358, 218, width 194, against `top_dark_textured_P0` 352, 240, width 198; tolerance
+19.8 px; the height differs by 22 px. **Rule: "not comparable"**, not read. Report only: V1SE 90.9 %, V2 11.8 % (first 5 s
+6.0 %, last 10 s 14.6 %), combined 57.4 %, login share 90.5 % (`top_dark_textured_P0`: V2 2.2 %, combined 37.9 %, login
+0.5 %). `top_plain_dark_P0`: no clip. `top_striped_navy_rollback_P0`: not recorded.
+
+CPU (i5-4570, CPU only): `eval_clip` for the four clips with `small` and `full`, one after another under nice, 13:02:34
+to 13:34:28 by the runner's clock; the reading 62 s wall time on two CPUs.
