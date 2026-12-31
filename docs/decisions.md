@@ -4180,8 +4180,19 @@ one sitting, nothing else touched (A, B, A).
 - My prediction (not a rule): "not reproduced" or "unstable". Note 3 says the V1SE window is the full height at both
   positions, so a pure position effect would have to come from what the window contains.
 
+**Set A, the reading window (added 2026-12-31 by the user, before any Set A clip exists or is looked at).** In each
+Set A clip the user was on the line from about 3 s; the first 3 s are settling. That is the stated position, not a
+measurement. The frozen validity rule (median box centre y within 10 px of the target, median width within 10 % of
+198 px) is applied to the whole clip as written, and the same numbers are reported for the frames from 3.0 s on.
+- Valid on the whole clip: the clip is read on the whole clip; the numbers from 3.0 s on are report only.
+- Not valid on the whole clip, valid from 3.0 s on: the clip is read from 3.0 s on, and the report's first line says so.
+- Not valid either way: "not comparable", kept, repeated, as frozen.
+- The "unstable" split (the first 5 s against the last 10 s) stays as frozen; the report says when the first 5 s include
+  the settling seconds.
+
 **Set B, the stripes (frozen now).** The set-up of `top_dark_textured_P0` (face centre y about 232, no repositioning).
-- `top_striped_navy_P0` (15 s), the navy striped T-shirt again: "replicates" if V2 live is 30 % or less; "does not" if 70 %
+- `top_striped_navy_P0` (15 s), the navy striped T-shirt again (the user, 2026-12-31: the same T-shirt as
+  `top_dark_textured_P0`, so this pair is a true repeat of the top): "replicates" if V2 live is 30 % or less; "does not" if 70 %
   or more; otherwise "in between".
 - `top_plain_dark_P0` (15 s), a plain dark top without stripes: with the striped clip, "the stripes, not the darkness" if
   the plain clip's V2 is 80 % or more and the striped clip's 30 % or less; otherwise said with the numbers.
