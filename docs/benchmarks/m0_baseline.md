@@ -3877,3 +3877,35 @@ image right):
 
 CPU (i5-4570, CPU only): `eval_clip` for the four clips with `small` and `full`, one after another under nice, 13:02:34
 to 13:34:28 by the runner's clock; the reading 62 s wall time on two CPUs.
+
+## 7zzzp. The evening control, offline: E67 and E68 (2026-12-31)
+
+Method and rules: [D109](../decisions.md#d109-the-evening-control-e67-e68-offline-the-post-hoc-stripe-contrast-the-frozen-readings-of-sets-d1-and-d2-method-fixed-2026-12-31-before-any-run-or-new-clip-is-looked-at-rules-by-the-reviewer-handoff-40). Private scripts `h40_run.sh`, `h40_e67.py` (the loop of
+`h39_ab.py`, run unchanged), `h40_e68.py`. Numbers only.
+
+**E67** (fresh `eval_clip` with `small` and `full` today; largest face of 85 px or more on the `small_then_full` boxes,
+every frame; `small_then_full` face in every frame of all three; score check failures 0):
+
+| clip | session | centre x, y; width | V1SE live % | V2 live % | combined live % | login % (report) | face luma | stored E60 V1SE, V2 % | rule |
+|---|---|---|---|---|---|---|---|---|---|
+| `lens_black_centred_P0` (control) | 2026-12-17 | 340, 188; 198 | 0.0 | 60.5 | 2.4 | 0.0 | 77.8 | 0.0, 58.3 | stored value confirmed |
+| `lens_black_weak_P0` | 2026-12-17 | 424, 188; 205 | 1.1 | 25.9 | 2.7 | 0.0 | 68.6 | 0.7, 23.8 | stored value confirmed |
+| `real_nocardigan_P0` | 2026-12-15 | 430, 222; 192 | 0.0 | 10.9 | 0.4 | 0.0 | 67.2 | 0.0, 9.3 | stored value confirmed |
+
+First 5 s against the last 10 s, V1SE: 0.0 against 0.0, 2.0 against 0.7, 0.0 against 0.0 %. The stored E60 values are over
+every 3rd row, these over every frame. Control beside-head luma 218.9 (image left 214.3, image right 226.2); for the two
+other clips the image-right band lies outside the frame. **Rule (control): "stored value confirmed".**
+
+**E68** (report only, no reading; median over every 3rd row of the largest face of 85 px or more):
+
+| clip | face B, G, R | face R/B | torso B, G, R | torso R/B | frame grey | frame above 230 % |
+|---|---|---|---|---|---|---|
+| `lens_black_centred_P0` (2026-12-17, evening, room lights) | 76.0, 76.2, 81.8 | 1.08 | 52.3, 60.9, 77.7 | 1.48 | 129.2 | 11.04 |
+| `control_y188_P0` (2026-12-31, daylight) | 67.4, 73.4, 93.6 | 1.39 | 61.6, 75.4, 105.8 | 1.71 | 127.5 | 10.42 |
+| `control_y232_P0` (same sitting) | 68.9, 72.6, 93.6 | 1.36 | 64.1, 75.5, 103.9 | 1.62 | 133.3 | 9.39 |
+| `control_y188_b_P0` (same sitting) | 69.7, 73.3, 92.8 | 1.32 | 65.0, 76.3, 106.6 | 1.62 | 128.4 | 10.03 |
+| `top_striped_navy_P0` (same sitting) | 58.9, 61.5, 79.6 | 1.35 | 44.5, 49.0, 65.4 | 1.47 | 120.5 | 6.45 |
+| `top_dark_textured_P0` (2026-12-30) | 52.4, 57.6, 73.5 | 1.40 | 37.3, 43.8, 58.4 | 1.56 | 129.7 | 4.59 |
+
+CPU (i5-4570, CPU only): `eval_clip` for the three clips with `small` and `full`, one after another under nice, 15:30:25
+to 15:42:27 by the host's clock, two CPUs; E67 reading 63 s and E68 33 s wall time on two CPUs.
